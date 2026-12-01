@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.111.0, src/obsidian/file-snapshot.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.115.0, src/obsidian/file-snapshot.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Herkunft: obsidian-transmute `src/obsidian/snapshot-io.ts` (`snapshotRoot`, `ensureDir`, `writeSnapshot`, `rotateSnapshots`) und `src/core/vault/snapshot.ts`
 // (`snapshotDirName`), auf eine Einzeldatei zugeschnitten; REGISTRY „Rückholbarkeit für Schreibvorgänge“ führte transmute als Kit-Kandidaten, svg-studio ist
 // der zweite Träger (K15, bedingt durch die Messung A4 vom 2026-11-04: Obsidians Dateiwiederherstellung erfasst nur Markdown, `.svg` und andere Dateien nicht).
@@ -36,7 +36,8 @@
 // Alt ist ein Ordner DIREKT unter `snapshots/` mit vollem, lesbarem Stempelnamen. Jede Datei darin wird nach `by-file/<Vault-Pfad>/<Stempel><Endung>` überführt:
 // kopieren, das Ziel zurücklesen und Byte für Byte vergleichen, erst dann die Quelle löschen. Liegt das Ziel schon da, entscheidet der Byte-Vergleich (gleich: nur die
 // Quelle löschen; ungleich: `conflicts`, beide bleiben). Wiederholbar und unterbrechbar: ein Abbruch an jeder Stelle lässt höchstens eine Datei doppelt, der nächste
-// Aufruf räumt sie weg. Alles andere direkt unter `snapshots/` außer `by-file` (Ordner ohne lesbaren Stempel, Dateien) bleibt liegen und zählt als `unreadable`. Die
+// Aufruf räumt sie weg. Nie übernommen und nicht gezählt: `by-run` (Läufe von `run-snapshot`) und jeder Ordner mit einem `manifest.json` darin (ein Lauf; so legen
+// transmute und settings-assistant ihre Läufe an, Welle 39). Alles andere direkt unter `snapshots/` außer `by-file` (Ordner ohne lesbaren Stempel, Dateien) bleibt liegen und zählt als `unreadable`. Die
 // Übernahme ist für sich sicher: scheitert sie, wird trotzdem geschrieben und das Ergebnis nennt es (`migrationError`); scheitert das Schreiben, wird nichts gelöscht.
 // Danach greift die Staffelung je Datei sofort, ein übernommener Bestand kann dabei dünner werden.
 //
@@ -99,6 +100,13 @@ const DAY_MS = 86_400_000;
 const FULL_STAMP_RE = /^\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}-\d{3}Z$/;
 const LEAF_STAMP_RE = /^\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}-\d{3}Z(\..*)?$/;
 const STAT_BATCH = 32;
+/** Unterordner von `snapshots/` für die Läufe von `run-snapshot` (seit Welle 39); die Übernahme fasst ihn nicht an. */
+export const RUN_TREE = "by-run";
+
+/** Liegt ein `manifest.json` im Ordner, ist er ein Lauf, kein Einzelstand. Ein Fehler von `exists` heißt „Lauf“: unbekannt heißt liegen lassen. */
+async function isRunDir(adapter: DataAdapter, dir: string): Promise<boolean> {
+  try { return await adapter.exists(`${dir}/manifest.json`); } catch { return true; }
+}
 
 /** Ein Vault-Pfad, der sicher unter den Schnappschuss-Ordner passt: relativ, mit `/`, ohne leere, `.`- oder `..`-Teile. */
 function isSafeVaultPath(path: string): boolean {
@@ -147,7 +155,9 @@ async function migrateLegacy(adapter: DataAdapter, root: string, tree: string): 
   const legacy: string[] = [];
   for (const f of top.folders) {
     const name = f.slice(root.length + 1);
-    if (name === "by-file") continue;
+    if (name === "by-file" || name === RUN_TREE) continue;
+    // Ein Lauf-Ordner (Manifest darin) ist kein Einzelstand: transmute und settings-assistant legen ihre Läufe direkt unter snapshots/ an; eine Übernahme zerlegte den Lauf.
+    if (await isRunDir(adapter, f)) continue;
     if (FULL_STAMP_RE.test(name) && timeFromStampedName(name) !== null) legacy.push(name);
     else report.unreadable++;
   }

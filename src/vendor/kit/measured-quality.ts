@@ -1,7 +1,8 @@
-// vendored from code-kit@0.91.1, src/ts/pure/measured-quality.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from code-kit@0.96.0, src/ts/pure/measured-quality.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Origin: obsidian-plugins `3d-codeblocks/src/core/shapes/quality.ts` (`findMeasurement`, `qualityLine`, `failureHint`, `smallReference`, `best`;
 // the table `MEASUREMENTS` and the English sentences stay with the carrier), 2026-10; widened for svg-studio's table (model aliases, an extra
-// field, any task and mode string).
+// field, any task and mode string). Since Welle 39 (K19) the sentences have EN/DE defaults (`QUALITY_TEXTS_EN/DE`, `resolveQualityTexts`, at the end of
+// this file), after svg-studio `src/i18n/strings.ts` (`quality.*`); the carrier keeps only the words of each task.
 
 import { sha256HexUtf8 } from "./sha256";
 
@@ -28,7 +29,8 @@ export interface Measurement {
   source: string;
 }
 
-/** The sentences, in the caller's language and nouns ("test prompts gave a plausible model", "test change requests were applied correctly"). */
+/** The sentences, in the caller's language and nouns ("test prompts gave a plausible model", "test change requests were applied correctly"). Kit
+ *  defaults: `resolveQualityTexts({ lang, tasks })` below. */
 export interface QualityTexts {
   /** The line for a measured model. */
   measured(m: Measurement): string;
@@ -110,4 +112,80 @@ export function failureHint(model: string, task: string, table: readonly Measure
  *  The caller keeps the row's `promptSha` equal to this value in a test: change one word of the prompt and the row is no longer covered. */
 export function promptFingerprint(system: string, template: string): string {
   return sha256HexUtf8(`${system}\u0000${template}`).slice(0, 16);
+}
+
+/** The words of one task in the measured line and its failure sentence: what was counted ("test descriptions gave an SVG the sanitizer accepted"),
+ *  per what ("description": "n = 1 per description") and the bare failure sentence ("The answer could not be turned into an SVG."). */
+export interface QualityTaskWords {
+  counted: string;
+  unit: string;
+  failure: string;
+}
+
+/** Kit defaults for `QualityTexts` (Welle 39, K19): the sentences of svg-studio `src/i18n/strings.ts` (`quality.*`, the better exemplar: count, verdict,
+ *  thinking hint), without its nouns where the sentence does not need one. What stays the carrier's: the words of each task (`tasks`), the reading of
+ *  `Measurement.extra` (`extra`) and a measured thinking figure (override `thinkingNote`). 3d-codeblocks (`src/core/shapes/quality.ts`) repeated the
+ *  task noun in `failureOwn`/`failureBest`; that is drift and goes. A task without words falls back to neutral ones ("test cases passed"). */
+export interface QualityTextsOverride extends Partial<QualityTexts> {
+  lang?: "en" | "de";
+  /** The words per task string (`"create"`, `"refine"`, …). */
+  tasks?: Readonly<Record<string, QualityTaskWords>>;
+  /** Turns `Measurement.extra` into text appended to the counted words (with its own leading separator, e.g. `"; floor plans 1 of 3"`). Default: nothing. */
+  extra?: (extra: string | undefined, m: Measurement) => string;
+}
+
+interface QualityLang {
+  measured: (good: number, of: number, counted: string, extra: string, model: string, at: string, unit: string) => string;
+  notMeasured: string;
+  smallReference: (short: string, good: number, of: number) => string;
+  failureOwn: (good: number, of: number) => string;
+  failureBest: (model: string, good: number, of: number) => string;
+  thinkingNote: string;
+  fallback: QualityTaskWords;
+}
+
+const QUALITY_EN: QualityLang = {
+  measured: (good, of, counted, extra, model, at, unit) => `Measured: ${good} of ${of} ${counted}${extra} (${model}, ${at}, n = 1 per ${unit}).`,
+  notMeasured: "Not measured for this model.",
+  smallReference: (short, good, of) => `Not measured for this model; the small model ${short} managed ${good} of ${of} on the same task, bigger models usually do better.`,
+  failureOwn: (good, of) => `In the test this model got ${good} of ${of} — try a simpler wording or fewer details.`,
+  failureBest: (model, good, of) => `A larger model may do better — measured best: ${model} (${good} of ${of}).`,
+  thinkingNote: "Measured with thinking off; with thinking on, answers can take much longer.",
+  fallback: { counted: "test cases passed", unit: "case", failure: "The answer could not be used." },
+};
+
+const QUALITY_DE: QualityLang = {
+  measured: (good, of, counted, extra, model, at, unit) => `Gemessen: ${good} von ${of} ${counted}${extra} (${model}, ${at}, n = 1 je ${unit}).`,
+  notMeasured: "Für dieses Modell nicht gemessen.",
+  smallReference: (short, good, of) => `Für dieses Modell nicht gemessen; das kleine Modell ${short} schaffte ${good} von ${of} bei derselben Aufgabe, größere Modelle schneiden meist besser ab.`,
+  failureOwn: (good, of) => `Im Test schaffte dieses Modell ${good} von ${of} — versuche eine einfachere Formulierung oder weniger Details.`,
+  failureBest: (model, good, of) => `Ein größeres Modell kann es besser — am besten gemessen: ${model} (${good} von ${of}).`,
+  thinkingNote: "Gemessen mit Denken aus; mit Denken können Antworten deutlich länger dauern.",
+  fallback: { counted: "Testfälle bestanden", unit: "Fall", failure: "Die Antwort ließ sich nicht verwenden." },
+};
+
+function buildQualityTexts(l: QualityLang, tasks: Readonly<Record<string, QualityTaskWords>>, extra: QualityTextsOverride["extra"]): QualityTexts {
+  const words = (task: string): QualityTaskWords => (Object.prototype.hasOwnProperty.call(tasks, task) ? tasks[task] : undefined) ?? l.fallback;
+  return {
+    measured: (m) => { const w = words(m.task); return l.measured(m.good, m.of, w.counted, extra ? extra(m.extra, m) : "", m.model, m.measuredAt, w.unit); },
+    notMeasured: l.notMeasured,
+    smallReference: (ref, short) => l.smallReference(short, ref.good, ref.of),
+    failureBase: (task) => words(task).failure,
+    failureOwn: (m) => l.failureOwn(m.good, m.of),
+    failureBest: (top) => l.failureBest(top.model, top.good, top.of),
+    thinkingNote: l.thinkingNote,
+  };
+}
+
+/** English defaults, with the neutral words for every task. */
+export const QUALITY_TEXTS_EN: QualityTexts = buildQualityTexts(QUALITY_EN, {}, undefined);
+/** German defaults, with the neutral words for every task. */
+export const QUALITY_TEXTS_DE: QualityTexts = buildQualityTexts(QUALITY_DE, {}, undefined);
+
+/** The texts of `lang` (default English) with the carrier's task words and `extra`, single fields replaced (`undefined` replaces nothing). */
+export function resolveQualityTexts(override?: QualityTextsOverride): QualityTexts {
+  if (!override) return QUALITY_TEXTS_EN;
+  const { lang, tasks, extra, ...fields } = override;
+  const base = buildQualityTexts(lang === "de" ? QUALITY_DE : QUALITY_EN, tasks ?? {}, extra);
+  return { ...base, ...(Object.fromEntries(Object.entries(fields).filter(([, v]) => v !== undefined)) as Partial<QualityTexts>) };
 }

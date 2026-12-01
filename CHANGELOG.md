@@ -4,6 +4,17 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Fixed
+
+- **Two saves to the same new file name no longer overwrite each other** (shared library obsidian-kit 0.115.0, path reservation since 0.114.0): Obsidian's `vault.create` does not refuse a second create of the same path while the first is still running, so a second "As file" in another panel or plugin at the same moment could silently replace the first file. The name is now reserved while the file is written, and the second save gets the next free name.
+- **An embedded SVG whose file name contains `?` gets its edit button again**: the button used to cut the name at the `?` and looked for the wrong file. Links are now resolved the same way as in other plugins (shared `resolveLinkTarget`): alias, heading, percent encoding and `./` included; a cache-buster such as `bild.svg?v=2` still finds `bild.svg`.
+- **Inserting as a block into a note in a pop-out window** follows the note you used last, without a remembered fallback (shared `mainMarkdownView`).
+
+### Changed
+
+- The model bar shows the reason for its warning as a line below the bar instead of only as a tooltip on the warning sign (shared library obsidian-kit 0.115.0).
+- On phones, the panel keeps clear of the floating navigation bar also on devices without a home bar (shared library obsidian-kit 0.115.0).
+
 ## [0.3.0] — 2026-11-25
 
 ### Fixed

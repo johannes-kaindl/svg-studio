@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.111.0, src/obsidian/panel-accept.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.115.0, src/obsidian/panel-accept.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Herkunft: 3d-codeblocks `src/obsidian/panel-accept.ts:20-287` (Übernehmen im Prompt-Panel, Spec Modell per Prompt § 6.3/§ 5), dazu
 // `json-editor/src/obsidian/repair-flow.ts:70-76` (Anhangpfad nie überschreiben, Text und binär) — Kit-Kandidat aus der Extraktionsprüfung SVG Studio
 // (2026-11-02, Gegenleser K6). Das Format steckt in `AcceptSpec` (Zaun-Sprache, Berechnung, Prüfung, Haken vor dem Schreiben), die Texte in
@@ -61,6 +61,7 @@ import { MarkdownView, TFile, getFrontMatterInfo, type App } from "obsidian";
 import { BlockChangedError, writeBlockBody, type WritePorts } from "../kit/block-writer";
 import { editAtomic, readNoteText, swapNote } from "../kit/note-edit";
 import { createNote } from "./create-note";
+import { pathReserved, reservePath } from "./path-reservation";
 import { ACCEPT_STRINGS_DE, ACCEPT_STRINGS_EN } from "./panel-accept-strings";
 import { locateSpan, replaceSpan } from "../kit/editor-span";
 import { obsidianWritePorts } from "./write-ports";
@@ -76,13 +77,16 @@ export type SelectionTarget = Extract<Target, { kind: "selection" }>;
 /** Wo `insertAtCursor` den Text hingesetzt hat. */
 export type InsertWhere = "after-block-at-selection" | "after-block-at-cursor" | "after-frontmatter" | "after-selection" | "at-cursor";
 
-/** Der Zaun am Cursor oder am Ende der Auswahl wird nie geschlossen: hinter ihm einzufügen hieße, im Zaun einzufügen. */
+/** Der Zaun am Cursor oder am Ende der Auswahl wird nie geschlossen: hinter ihm einzufügen hieße, im Zaun einzufügen. `atEnd` (seit Welle 38, K9): die Notiz endet in diesem Zaun und es sollte
+ *  ans Ende angehängt werden (Lesemodus, `readingMode: "append"`); dort gibt es keinen Cursor. */
 export class UnclosedFenceError extends Error {
   readonly selected: boolean;
-  constructor(selected: boolean) {
-    super("the cursor or selection is in a code block that is never closed");
+  readonly atEnd: boolean;
+  constructor(selected: boolean, atEnd = false) {
+    super(atEnd ? "the note ends in a code block that is never closed" : "the cursor or selection is in a code block that is never closed");
     this.name = "UnclosedFenceError";
     this.selected = selected;
+    this.atEnd = atEnd;
   }
 }
 
@@ -133,7 +137,10 @@ export interface AcceptStrings {
   /** Lesemodus mit `readingMode: "append"`: Datei angelegt, Verweis am Ende der Notiz angehängt. */
   savedFileAppended(path: string): string;
   savedFileReferenceFailed(path: string, reason: string): string;
-  unclosedFence(selected: boolean): string;
+  /** `atEnd` (seit Welle 38, K9): beim Anhängen ans Notizende im Lesemodus endet die Notiz in einem offenen Zaun; es gibt keinen Cursor. Ein Plugin, das nur `(selected)` liest, bekommt dann `selected: false`. */
+  unclosedFence(selected: boolean, atEnd?: boolean): string;
+  /** Seit Welle 38, optional: dem Spec fehlt der Teil für den gewählten Schreibweg (`newNote` für eine neue Notiz, `newFile` für eine Datei); ein Fehler des Plugins, nicht des Nutzers. Fehlt der Text, gilt der englische Standard. */
+  missingSpec?(what: "note" | "file"): string;
   /** Seit 0.86.0, optional: Cursor oder Auswahlende liegt in einem Zaun in Zitat, Callout oder Liste (`NestedFenceError`). Fehlt der Text, gilt ein englischer Standard. */
   nestedFence?(selected: boolean): string;
   /** Seit 0.98.0, optional: der Block, in den geschrieben werden soll, öffnet nicht mit dem Zaun, sondern hinter einem Listenmarker (`- ```svg`). Das Panel liest ihn (Vorschau), schreibt aber nicht hinein; nichts wurde
@@ -143,6 +150,8 @@ export interface AcceptStrings {
   selectionChanged?: string;
   /** Seit 0.111.0, optional: der markierte Text steht nicht mehr an seiner Stelle und kommt mehrfach vor, die Stelle ist nicht eindeutig. Nichts geschrieben. Standard: `ACCEPT_STRINGS_EN.selectionMoved`. */
   selectionMoved?: string;
+  /** Seit Welle 38 (K2), optional: ein Block-Ziel (Block ersetzen, als Block einfügen), aber der Spec beschreibt keinen Zaun (`fenceLang` oder `wrap` fehlt). Nichts geschrieben. Standard: `ACCEPT_STRINGS_EN.noFence`. */
+  noFence?: string;
   /** Seit 0.111.0, optional: `where: "note"`, die neue Notiz ist angelegt. Standard: `ACCEPT_STRINGS_EN.savedNote`. */
   savedNote?(path: string): string;
   couldNotApply(reason: string): string;
@@ -151,10 +160,11 @@ export interface AcceptStrings {
 
 
 export interface AcceptSpec {
-  /** Sprache des Zauns, in dem der Block steht (`"svg"`); der Fingerabdruck prüft sie mit. */
-  fenceLang: string;
-  /** Der Block, wie er in die Notiz kommt (Zaun samt Sprache). */
-  wrap(text: string): string;
+  /** Sprache des Zauns, in dem der Block steht (`"svg"`); der Fingerabdruck prüft sie mit. Seit Welle 38 (K2) optional: ein Spec, der nur Datei, Markierung oder neue Notiz beschreibt (lingotuner), braucht
+   *  keinen Zaun. Für ein Block-Ziel (Block ersetzen, `where: "block"`) bleibt er Pflicht: fehlt er dort (oder `wrap`), schreibt `acceptPanel` nichts und meldet `strings.noFence` (kein Schreiben ohne Zaun). */
+  fenceLang?: string;
+  /** Der Block, wie er in die Notiz kommt (Zaun samt Sprache). Seit Welle 38 optional, wie `fenceLang` (für Block-Ziele Pflicht). */
+  wrap?(text: string): string;
   /** Seit 0.111.0, für `where: "note"`: die neue Notiz. `folder` vault-relativ (`""` = Wurzel, `.` und `..` werden abgelehnt), `name` ohne `.md`; ein belegter Name bekommt ` 2`, ` 3` … (`createNote`). Kein Verweis, kein Schnappschuss. */
   newNote?: (text: string) => { folder: string; name: string; content: string };
   /** Seit 0.111.0: Kennung des Plugins für `filename-sanitizer` beim Benennen der neuen Notiz (`where: "note"`). Standard `"obsidian-kit"`. */
@@ -201,21 +211,33 @@ export type CreateAttachmentResult =
 
 /** Legt eine Anhangdatei an und überschreibt nie: der Pfad kommt von Obsidian (`getAvailablePathForAttachment`, Anhangordner der Notiz oder der
  *  Standardordner bei `notePath: null`), und ein Pfad, den Vault oder Adapter schon kennen (auch in anderer Schreibweise), wird abgelehnt, falls die
- *  Pfadvergabe ihn übersieht. `ArrayBuffer` geht über `createBinary`. Wirft nie. */
+ *  Pfadvergabe ihn übersieht. `ArrayBuffer` geht über `createBinary`. Wirft nie.
+ *  Gleichzeitige Aufrufe (seit Welle 38, B2): Obsidians `create`/`createBinary` überschreiben bei zwei gleichzeitigen Aufrufen mit demselben Pfad still (Pilot `auswahl-notiz` B2, erster Lauf: beide ok,
+ *  ein Inhalt verloren). Der Pfad wird darum zwischen Prüfung und Anlegen reserviert (`path-reservation`); legt ein anderer Aufruf ihn gerade an, wird auf dessen Ende gewartet und Obsidian neu nach dem
+ *  Pfad gefragt (dann gibt es `Name 1.ext`). Ein Pfad, der danach immer noch reserviert ist (mehr als acht Runden), wird mit `exists` abgelehnt. */
 export async function createAttachmentFile(
   app: App,
   o: { name: string; notePath: string | null; content: string | ArrayBuffer },
 ): Promise<CreateAttachmentResult> {
   let path = "";
+  let release: (() => void) | null = null;
+  const onDisk = async (p: string): Promise<boolean> => app.vault.getAbstractFileByPath(p) !== null || (await app.vault.adapter.exists(p));
   try {
-    path = await app.fileManager.getAvailablePathForAttachment(o.name, o.notePath ?? "");
-    if (app.vault.getAbstractFileByPath(path) || (await app.vault.adapter.exists(path))) {
-      return { ok: false, code: "exists", path, message: `${path} already exists` };
+    for (let i = 0; ; i++) {
+      path = await app.fileManager.getAvailablePathForAttachment(o.name, o.notePath ?? "");
+      // Reservieren ohne `await` nach der Pfadvergabe; danach erst auf der Platte nachsehen (der zweite Gurt, falls die Pfadvergabe einen belegten Pfad übersieht).
+      release = reservePath(app, path);
+      if (release !== null) break;
+      if (i + 1 >= 8) return { ok: false, code: "exists", path, message: `${path} already exists` };
+      await pathReserved(app, path);
     }
+    if (await onDisk(path)) return { ok: false, code: "exists", path, message: `${path} already exists` };
     const file = typeof o.content === "string" ? await app.vault.create(path, o.content) : await app.vault.createBinary(path, o.content);
     return { ok: true, file, path };
   } catch (error) {
     return { ok: false, code: "error", path, message: errorMessage(error) };
+  } finally {
+    release?.();
   }
 }
 
@@ -337,6 +359,7 @@ export function blockAfterInsert(spec: Pick<AcceptSpec, "fenceLang" | "blockLabe
   const now = lines(after);
   let changed = 0;
   while (changed < was.length && changed < now.length && was[changed] === now[changed]) changed++;
+  if (spec.fenceLang === undefined) return null;
   const lang = spec.fenceLang.toLowerCase();
   const hit = listFences(after).find((f) => f.openLine >= changed && f.lang === lang && normBody(f.body) === normBody(body));
   if (hit === undefined) return null;
@@ -380,9 +403,17 @@ function refuse(env: AcceptEnv, spec: AcceptSpec, text: string): AcceptOutcome |
   return problem === null ? null : { ok: false, message: env.strings.notApplied(problem) };
 }
 
+/** Ein Block-Ziel braucht beide Teile des Zauns (K2): fehlt einer, wird nichts geschrieben, mit eigener Meldung, nie still ohne Zaun. */
+function fenceOf(spec: AcceptSpec): { lang: string; wrap: (text: string) => string } | null {
+  return spec.fenceLang === undefined || spec.wrap === undefined ? null : { lang: spec.fenceLang, wrap: spec.wrap.bind(spec) };
+}
+const noFence = (env: AcceptEnv): AcceptOutcome => ({ ok: false, message: env.strings.noFence ?? ACCEPT_STRINGS_EN.noFence });
+
 async function acceptIntoBlock(env: AcceptEnv, spec: AcceptSpec, t: BlockTarget): Promise<AcceptOutcome> {
   const { strings } = env;
-  const found = await locateBlock(env.ports, t, spec.fenceLang);
+  const fenceSpec = fenceOf(spec);
+  if (fenceSpec === null) return noFence(env);
+  const found = await locateBlock(env.ports, t, fenceSpec.lang);
   if ("problem" in found) return { ok: false, message: found.problem === "moved" ? strings.blockMoved : strings.blockChanged };
   const { fence, text } = found;
   // Ein Block hinter einem Listenmarker (`- ```svg`) wird gelesen (Vorschau, `retarget`), aber nicht beschrieben: `Fence` trägt den Einzug des Punkts nicht, der Schreiber prüft die Öffnungszeile und
@@ -401,7 +432,7 @@ async function acceptIntoBlock(env: AcceptEnv, spec: AcceptSpec, t: BlockTarget)
   await spec.beforeWrite?.(t.path, text);
   try {
     // `fence.body` ist der Text, gegen den der Schreiber vor dem Schreiben noch einmal prüft (Rumpf unverändert).
-    await writeBlockBody(env.ports, { path: t.path, lineStart: fence.openLine, lineEnd: fence.closeLine, fence: spec.fenceLang }, fence.body, result.text);
+    await writeBlockBody(env.ports, { path: t.path, lineStart: fence.openLine, lineEnd: fence.closeLine, fence: fenceSpec.lang }, fence.body, result.text);
   } catch (error) {
     if (error instanceof BlockChangedError) return { ok: false, message: strings.noteChanged };
     throw error;
@@ -509,7 +540,7 @@ async function acceptAsNew(env: AcceptEnv, spec: AcceptSpec, whereGiven?: "block
 async function appendToNote(env: AcceptEnv, path: string, text: string): Promise<void> {
   await env.ports.vault.process(path, (cur) => {
     const last = listFences(cur).at(-1);
-    if (last && !last.closed && last.closeLine === cur.split(/\r?\n/).length - 1) throw new UnclosedFenceError(false);
+    if (last && !last.closed && last.closeLine === cur.split(/\r?\n/).length - 1) throw new UnclosedFenceError(false, true);
     const eol = detectEol(cur);
     const gap = cur === "" ? "" : cur.endsWith("\n") ? eol : eol + eol;
     return `${cur}${gap}${text.replace(/\r?\n/g, eol)}${eol}`;
@@ -518,6 +549,8 @@ async function appendToNote(env: AcceptEnv, path: string, text: string): Promise
 
 async function insertAsBlock(env: AcceptEnv, spec: AcceptSpec, text: string): Promise<AcceptOutcome> {
   const { strings } = env;
+  const fenceSpec = fenceOf(spec);
+  if (fenceSpec === null) return noFence(env);
   const src = sourceViewOf(env.lastEditor());
   if ("none" in src) return { ok: false, message: strings.noNoteOpen };
   if ("reading" in src) {
@@ -527,7 +560,7 @@ async function insertAsBlock(env: AcceptEnv, spec: AcceptSpec, text: string): Pr
     const appendPath = src.reading.file?.path ?? "";
     const before = appendPath === "" ? null : await readNoteText(env.ports, appendPath).catch(() => null);
     try {
-      await appendToNote(env, appendPath, spec.wrap(text));
+      await appendToNote(env, appendPath, fenceSpec.wrap(text));
     } catch (error) {
       const refusal = fenceRefusal(error, strings);
       if (refusal !== null) return { ok: false, message: refusal };
@@ -541,7 +574,7 @@ async function insertAsBlock(env: AcceptEnv, spec: AcceptSpec, text: string): Pr
   // Text VOR dem Einfügen merken: nur der Vergleich vorher/nachher findet den neuen Block. Gelesen mit `readNoteText` (Editor zuerst), aus derselben Quelle wie das Einfügen.
   const before = notePath === null ? null : await readNoteText(env.ports, notePath).catch(() => null);
   try {
-    const where = insertAtCursor(src.view, `\n${spec.wrap(text)}\n`);
+    const where = insertAtCursor(src.view, `\n${fenceSpec.wrap(text)}\n`);
     const after = notePath === null || before === null ? null : await readNoteText(env.ports, notePath).catch(() => null);
     const block = notePath !== null && before !== null && after !== null ? blockAfterInsert(spec, notePath, before, after, text) : null;
     return block !== null ? { ok: true, message: strings.appliedAsBlock(where), retarget: block } : { ok: true, message: strings.appliedAsBlock(where) };
@@ -554,7 +587,7 @@ async function insertAsBlock(env: AcceptEnv, spec: AcceptSpec, text: string): Pr
 
 /** Die Meldung zu einer Ablehnung durch einen Zaun (`UnclosedFenceError`, `NestedFenceError`), sonst `null`. */
 function fenceRefusal(error: unknown, strings: AcceptStrings): string | null {
-  if (error instanceof UnclosedFenceError) return strings.unclosedFence(error.selected);
+  if (error instanceof UnclosedFenceError) return strings.unclosedFence(error.selected, error.atEnd);
   if (error instanceof NestedFenceError) return (strings.nestedFence ?? NESTED_FENCE_FALLBACK)(error.selected);
   return null;
 }
@@ -562,7 +595,7 @@ function fenceRefusal(error: unknown, strings: AcceptStrings): string | null {
 async function createAsFile(env: AcceptEnv, spec: AcceptSpec, text: string): Promise<AcceptOutcome> {
   const { strings, app } = env;
   const make = spec.newFile;
-  if (!make) return { ok: false, message: strings.couldNotApply("no file format") };
+  if (!make) return { ok: false, message: (strings.missingSpec ?? ACCEPT_STRINGS_EN.missingSpec)("file") };
   const src = sourceViewOf(env.lastEditor());
   const noteView = "view" in src ? src.view : "reading" in src ? src.reading : null;
   const notePath = noteView?.file?.path ?? null;
@@ -601,7 +634,7 @@ async function createAsFile(env: AcceptEnv, spec: AcceptSpec, text: string): Pro
 async function createAsNote(env: AcceptEnv, spec: AcceptSpec, text: string): Promise<AcceptOutcome> {
   const { strings, app } = env;
   const make = spec.newNote;
-  if (!make) return { ok: false, message: strings.couldNotApply("no note spec") };
+  if (!make) return { ok: false, message: (strings.missingSpec ?? ACCEPT_STRINGS_EN.missingSpec)("note") };
   const n = make(text);
   const created = await createNote(app, { folder: n.folder, name: n.name, content: n.content, caller: spec.caller ?? "obsidian-kit" });
   if (!created.ok) return { ok: false, message: strings.couldNotCreate(created.path, created.message) };

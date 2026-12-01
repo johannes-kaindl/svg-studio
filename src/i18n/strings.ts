@@ -2,7 +2,7 @@
 // Befehlsnamen: Verb plus Gegenstand, ohne Plugin-Namen (Obsidian stellt „SVG Studio:“ voran, UI-STANDARD).
 import { HELP_SETTING_TEXTS_DE, HELP_SETTING_TEXTS_EN } from "../vendor/kit-obsidian/help-setting";
 import { defineStrings, getLang, setLang, t, type Lang } from "../vendor/kit/i18n";
-import type { QualityTexts } from "../vendor/kit/measured-quality";
+import { resolveQualityTexts, type QualityTexts } from "../vendor/kit/measured-quality";
 import type { LabelTexts } from "../core/diff-labels";
 import type { MeasureTexts } from "../core/measure-line";
 import { distinctGuardProblems, type AnswerFault, type GuardProblem } from "../core/protocol";
@@ -88,7 +88,6 @@ const EN: Record<string, string> = {
   "accept.savedNoNote": "Saved {0}. No note is open, so no link was inserted.",
   "accept.savedReading": "Saved {0}. The note is in reading view; no link was inserted.",
   "accept.savedNoteChanged": "Saved {0}. The active note changed meanwhile; no link was inserted.",
-  "accept.unclosed": "A code block in the note is never closed, so the SVG would land inside it; nothing was inserted.",
   "round.repair": "Repair",
   "round.names": "Assign names",
   "round.cleanup": "Remove editor data",
@@ -109,16 +108,14 @@ const EN: Record<string, string> = {
   "bestand.failed": "That did not work: {0}",
   "run.repairFailed": "The repair did not produce a usable SVG; nothing was changed.",
   "run.doneRepair": "Repair proposed — check the result, then apply.",
-  "quality.measured.create": "Measured: {0} of {1} test descriptions gave an SVG the sanitizer accepted{2} ({3}, {4}, n = 1 per description).",
-  "quality.measured.refine": "Measured: {0} of {1} test change requests were applied in full{2} ({3}, {4}, n = 1 per request).",
+  "quality.counted.create": "test descriptions gave an SVG the sanitizer accepted",
+  "quality.unit.create": "description",
+  "quality.counted.refine": "test change requests were applied in full",
+  "quality.unit.refine": "request",
   "quality.extra.plans": ", floor plans {0} of {1}",
   "quality.extra.noTopP": ", measured without top_p",
-  "quality.notMeasured": "Not measured for this model.",
-  "quality.smallReference": "Not measured for this model; the small model {0} managed {1} of {2} on the same task, bigger models usually do better.",
   "quality.failure.create": "The answer could not be turned into an SVG.",
   "quality.failure.refine": "The answer could not be applied to the image.",
-  "quality.failureOwn": "In the test this model got {0} of {1} — try a simpler wording or fewer details.",
-  "quality.failureBest": "A larger model may do better — measured best: {0} ({1} of {2}).",
   "quality.thinkingNote": "Measured with thinking off; with thinking up to 50 times longer (n = 1).",
   "preview.bgOn": "Background: on",
   "preview.bgOff": "Background: off",
@@ -331,7 +328,6 @@ const DE: Record<string, string> = {
   "accept.savedNoNote": "{0} gespeichert. Keine Notiz offen, deshalb kein Link.",
   "accept.savedReading": "{0} gespeichert. Die Notiz steht im Lesemodus; kein Link eingefügt.",
   "accept.savedNoteChanged": "{0} gespeichert. Die aktive Notiz hat inzwischen gewechselt; kein Link eingefügt.",
-  "accept.unclosed": "Ein Codeblock in der Notiz wird nie geschlossen, das SVG käme in ihn hinein; nichts eingefügt.",
   "round.repair": "Reparatur",
   "round.names": "Namen vergeben",
   "round.cleanup": "Editor-Angaben entfernen",
@@ -352,16 +348,14 @@ const DE: Record<string, string> = {
   "bestand.failed": "Das hat nicht geklappt: {0}",
   "run.repairFailed": "Die Reparatur ergab kein brauchbares SVG; es wurde nichts geändert.",
   "run.doneRepair": "Reparatur vorgeschlagen — prüfe das Ergebnis, dann übernehmen.",
-  "quality.measured.create": "Gemessen: {0} von {1} Testbeschreibungen ergaben ein SVG, das der Bereiniger annahm{2} ({3}, {4}, n = 1 je Beschreibung).",
-  "quality.measured.refine": "Gemessen: {0} von {1} Test-Änderungswünschen wurden vollständig umgesetzt{2} ({3}, {4}, n = 1 je Wunsch).",
+  "quality.counted.create": "Testbeschreibungen ergaben ein SVG, das der Bereiniger annahm",
+  "quality.unit.create": "Beschreibung",
+  "quality.counted.refine": "Test-Änderungswünschen wurden vollständig umgesetzt",
+  "quality.unit.refine": "Wunsch",
   "quality.extra.plans": ", Grundrisse {0} von {1}",
   "quality.extra.noTopP": ", ohne top_p gemessen",
-  "quality.notMeasured": "Für dieses Modell nicht gemessen.",
-  "quality.smallReference": "Für dieses Modell nicht gemessen; das kleine Modell {0} schaffte {1} von {2} bei derselben Aufgabe, größere Modelle schneiden meist besser ab.",
   "quality.failure.create": "Die Antwort ließ sich nicht in ein SVG verwandeln.",
   "quality.failure.refine": "Die Antwort ließ sich nicht auf das Bild anwenden.",
-  "quality.failureOwn": "Im Test schaffte dieses Modell {0} von {1} — versuche eine einfachere Formulierung oder weniger Details.",
-  "quality.failureBest": "Ein größeres Modell kann es besser — am besten gemessen: {0} ({1} von {2}).",
   "quality.thinkingNote": "Gemessen mit Denken aus; mit Denken bis 50-mal länger (n = 1).",
   "preview.bgOn": "Hintergrund: an",
   "preview.bgOff": "Hintergrund: aus",
@@ -524,15 +518,17 @@ function extraText(extra: string | undefined): string {
 }
 
 export function qualityTexts(): QualityTexts {
-  return {
-    measured: (m) => t(m.task === "refine" ? "quality.measured.refine" : "quality.measured.create", m.good, m.of, extraText(m.extra), m.model, m.measuredAt),
-    notMeasured: t("quality.notMeasured"),
-    smallReference: (ref, short) => t("quality.smallReference", short, ref.good, ref.of),
-    failureBase: (task) => t(task === "refine" ? "quality.failure.refine" : "quality.failure.create"),
-    failureOwn: (m) => t("quality.failureOwn", m.good, m.of),
-    failureBest: (top) => t("quality.failureBest", top.model, top.good, top.of),
+  // Sätze aus dem Kit (code-kit 0.96.0, K19 `resolveQualityTexts`, Wortlaut nach diesem Plugin); eigen bleiben die Wörter je Aufgabe, der Zusatz `extra`
+  // und der gemessene Denk-Hinweis (Messlauf mit n = 1, das Kit sagt nur „deutlich länger“).
+  return resolveQualityTexts({
+    lang: getLang(),
+    tasks: {
+      create: { counted: t("quality.counted.create"), unit: t("quality.unit.create"), failure: t("quality.failure.create") },
+      refine: { counted: t("quality.counted.refine"), unit: t("quality.unit.refine"), failure: t("quality.failure.refine") },
+    },
+    extra: (extra) => extraText(extra),
     thinkingNote: t("quality.thinkingNote"),
-  };
+  });
 }
 
 /** Die Texte des Rahmens, die fachlich SVG Studio gehören: Name des Ziels, Platzhalter, Beispiele. Alles andere kommt aus den Kit-Texten (`resolvePromptPanelStrings`, EN/DE nach `lang`). */
@@ -556,12 +552,9 @@ export function measureTexts(): MeasureTexts {
 export function acceptStrings(): AcceptStrings {
   // Standardtexte des Kits (obsidian-kit 0.111.0, `resolveAcceptStrings`); überlagert werden nur die Sätze, die fachlich SVG Studio gehören
   // (MIGRATION § 0.111.0 Punkt 4): „ein neues Bild“ statt „ein neues Ergebnis“, und die Einfügestellen und Dateimeldungen in der Wortwahl des Plugins.
-  // `unclosedFence(false)` bleibt eigen: die Meldung kommt auch beim Anhängen ans Notizende im Lesemodus, wo kein Cursor im Spiel ist; der Satz des Kits
-  // nennt dann den Cursor (Test „Lesemodus, die Notiz endet in einem offenen Zaun“, Review C4). Mit Auswahl gilt der Satz des Kits.
-  const base = resolveAcceptStrings({ lang: getLang() });
+  // `unclosedFence` kommt seit obsidian-kit 0.114.0 (K9) ganz aus dem Kit: es kennt den Fall „Notizende im Lesemodus“ (`atEnd`) selbst, der eigene Satz entfällt.
   return resolveAcceptStrings({
     lang: getLang(),
-    unclosedFence: (selected) => (selected ? base.unclosedFence(true) : t("accept.unclosed")),
     unchanged: t("accept.unchanged"),
     cannotReplace: t("accept.cannotReplace"),
     blockMoved: t("accept.blockMoved"),

@@ -1,10 +1,10 @@
 {
   "sources": {
     "obsidian-kit": {
-      "ref": "0.111.0"
+      "ref": "0.115.0"
     },
     "code-kit": {
-      "ref": "0.91.1"
+      "ref": "0.96.0"
     }
   },
   "targets": [
@@ -52,7 +52,9 @@
         "filename-policy",
         "html-escape",
         "settings_schema",
-        "num"
+        "num",
+        "is-record",
+        "regexp-escape"
       ]
     },
     {
@@ -99,7 +101,8 @@
         "endpoint-secret-hook",
         "override-guard",
         "note-edit",
-        "filename-sanitizer-source"
+        "filename-sanitizer-source",
+        "link-target"
       ],
       "rewrite": [
         [
@@ -170,7 +173,11 @@
         "status-bar-item",
         "create-note",
         "panel-accept-strings",
-        "safe-file-name"
+        "safe-file-name",
+        "path-reservation",
+        "plugin-settings",
+        "resolve-link",
+        "main-markdown-view"
       ],
       "rewrite": [
         [

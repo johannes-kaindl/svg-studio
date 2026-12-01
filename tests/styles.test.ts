@@ -34,7 +34,8 @@ describe("eigene Regeln", () => {
     // Seit dem Umzug auf den Kit-Rahmen (K9, Welle 36) trägt die Regel `PROMPT_PANEL_CSS` (Kit-Block, wortgleich geprüft), nicht mehr ein eigener Block.
     const rule = css.replace(/\/\*[\s\S]*?\*\//g, "").match(/([^{}]*\.okit-prompt-panel-host[^{}]*)\{([^}]*padding-bottom[^}]*)\}/g)?.find((r) => /\.is-mobile/.test(r));
     expect(rule, "Regel .is-mobile … .okit-prompt-panel-host mit padding-bottom").toBeDefined();
-    expect(rule).toMatch(/padding-bottom:\s*max\(var\(--size-4-8\),\s*var\(--keyboard-height,\s*0px\)\)/);
+    // Seit obsidian-kit 0.112.0 steht die Safe-Area als drittes Glied dazwischen; die Aussage bleibt: mindestens Tastaturhöhe.
+    expect(rule).toMatch(/padding-bottom:\s*max\(var\(--size-4-8\),(?:\s*var\(--safe-area-inset-bottom,\s*0px\),)?\s*var\(--keyboard-height,\s*0px\)\)/);
     // Obsidians eigene Regel (.workspace-leaf-content .view-content) trägt zwei Klassen, die Panel-Regel braucht mehr, sonst entscheidet die Reihenfolge der Stylesheets.
     const selector = rule!.slice(0, rule!.indexOf("{")).trim();
     expect(selector.match(/\.[\w-]+/g)!.length).toBeGreaterThan(2);

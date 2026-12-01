@@ -2,7 +2,9 @@
 import { readFileSync, statSync } from "node:fs";
 
 // 2026-11-05 von 300 auf 400 angehoben (gewollt): das Panel trägt die LLM-Verbindung, Modellzeile, Prüfliste, Texteingabe und Zahlenfelder aus dem Kit (main.js 297 KB bei Plan 2 D2).
-const LIMIT_KB = 400;
+// 2026-12-01 von 400 auf 440 angehoben (gewollt, Welle 39): Kit-Endstand obsidian-kit 0.115.0 und code-kit 0.96.0 mit resolve-link, link-target, main-markdown-view,
+// plugin-settings und path-reservation; main.js 393 → 403 KB, keine neue Dependency.
+const LIMIT_KB = 440;
 const sizeKb = statSync("main.js").size / 1024;
 
 if (sizeKb > LIMIT_KB) {

@@ -30,4 +30,6 @@ export function installObsidianDom(win: AnyWin = globalThis): void {
   el.hasClass = function (this: AnyWin, c: string): boolean { return this.classList.contains(c); };
   el.setText = function (this: AnyWin, text: string): void { this.textContent = text; };
   el.setAttr = function (this: AnyWin, k: string, v: string): void { this.setAttribute(k, v); };
+  // Obsidians `setCssProps` setzt Custom Properties (`--x`) über `setProperty`; der Rahmen des Auftrags-Fensters misst damit die Fußzeile (obsidian-kit 0.112.0).
+  el.setCssProps = function (this: AnyWin, props: Record<string, string>): void { for (const [k, v] of Object.entries(props)) this.style.setProperty(k, v); };
 }
