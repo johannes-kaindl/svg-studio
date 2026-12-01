@@ -23,6 +23,9 @@ import { effectiveContext } from "./vendor/kit/model-context";
 import { createLlmConnection, type LlmConnection } from "./vendor/kit-obsidian/llm-connection";
 import { createPromptPanelHost, type PromptPanelHost } from "./vendor/kit-obsidian/prompt-panel-host";
 import { obsidianWritePorts } from "./vendor/kit-obsidian/write-ports";
+import { openPluginSettings } from "./vendor/kit-obsidian/plugin-settings";
+import { resolveLinkTarget } from "./vendor/kit-obsidian/resolve-link";
+import { mainMarkdownView } from "./vendor/kit-obsidian/main-markdown-view";
 
 export default class SvgStudioPlugin extends Plugin {
   settings: SvgStudioSettings = DEFAULT_SETTINGS;
@@ -126,21 +129,14 @@ export default class SvgStudioPlugin extends Plugin {
       readTargetText: (target) => readTargetText(this.app, target),
       // Übernehmen: Kit `panel-accept` und `block-writer` über den Rahmen, davor ein Schnappschuss (den setzt der Rahmen) und `checkSvg` auf dem fertigen Text (Spec § 3 Punkt 4, § 7.6).
       acceptWays: (session) => svgAcceptWays(session, { guard: checkSvg, acceptAs: this.settings.acceptAs, hasNote: () => this.lastEditor() !== null }),
+      // Kit `openPluginSettings` (interne API, Formprüfung, wirft nie); klappt es nicht, sagt eine Notice, wo die Einstellungen stehen.
       openSettings: () => {
-        // Interne API: fehlt sie, sagt eine Notice, wo die Einstellungen stehen, statt zu werfen.
-        const setting = (this.app as unknown as { setting?: { open(): void; openTabById(id: string): void } }).setting;
-        if (setting === undefined) {
-          new Notice(t("panel.settingsFallback"));
-          return;
-        }
-        setting.open();
-        setting.openTabById(this.manifest.id);
+        if (!openPluginSettings(this.app, this.manifest.id)) new Notice(t("panel.settingsFallback"));
       },
     }));
     this.addSettingTab(new SvgStudioSettingTab(this.app, this));
     // Die zuletzt aktive Notiz bestimmt, ob ein Codeblock möglich ist: das Panel wertet die Sperre von Übernehmen neu aus, wenn das Blatt wechselt.
-    this.registerEvent(this.app.workspace.on("active-leaf-change", (leaf) => {
-      if (leaf?.view instanceof MarkdownView && leaf.view.file !== null) this.lastMarkdown = leaf.view;
+    this.registerEvent(this.app.workspace.on("active-leaf-change", () => {
       for (const v of this.panels()) v.refreshAccept();
     }));
 
@@ -176,8 +172,9 @@ export default class SvgStudioPlugin extends Plugin {
       resolve: (el) => {
         const src = el.getAttribute("src");
         if (src === null || !/\.svg(?:[#|?].*)?$/i.test(src)) return null;
-        const file = this.app.metadataCache.getFirstLinkpathDest(src.replace(/[#|?].*$/, ""), this.sourcePathOf(el));
-        return file !== null && file.extension.toLowerCase() === "svg" ? file : null;
+        // Kit `resolveLinkTarget`: Alias, Anker, Prozent-Kodierung und `./` wie überall; ein `?` im Dateinamen ist gültig, die Form ohne `?…` ist nur Rückfall.
+        const r = resolveLinkTarget(this.app, src, this.sourcePathOf(el), { extensions: ["svg"] });
+        return r.ok ? r.file : null;
       },
       onEdit: (file: TFile) => { void this.openPanel(fileTarget(file)); },
       label: t("embed.edit"),
@@ -189,19 +186,10 @@ export default class SvgStudioPlugin extends Plugin {
     await this.saveData(this.settings);
   }
 
-  /** Die zuletzt bediente Notiz: das zuletzt benutzte Blatt der Hauptfläche (`rootSplit`), nicht das aktive, denn beim Übernehmen hat das Panel den Fokus und liegt in der
-   *  Seitenleiste (REGISTRY „Panel-Aktionen brauchen den Editor aus dem rootSplit“). Quell- und Lesemodus zählen beide. */
+  /** Die zuletzt bediente Notiz, nicht das aktive Blatt (beim Übernehmen hat das Panel in der Seitenleiste den Fokus): Kit `mainMarkdownView`, das über
+   *  `getMostRecentLeaf()` ohne Argument auch Popout-Fenster sieht; der früher gemerkte Rückfall entfällt (obsidian-kit MIGRATION § 0.112.0 Punkt 6). Quell- und Lesemodus zählen beide. */
   private lastEditor(): MarkdownView | null {
-    const { workspace } = this.app;
-    // Zuerst die zuletzt aktive Notiz, in welchem Fenster auch immer (ein Popout liegt nicht im `rootSplit`); nur, solange ihre Ansicht noch offen ist.
-    const seen = this.lastMarkdown;
-    if (seen !== null && seen.file !== null) {
-      let open = false;
-      workspace.iterateAllLeaves((leaf) => { if (leaf.view === seen) open = true; });
-      if (open) return seen;
-    }
-    const recent = workspace.getMostRecentLeaf(workspace.rootSplit)?.view;
-    return recent instanceof MarkdownView && recent.file !== null ? recent : null;
+    return mainMarkdownView(this.app)?.view ?? null;
   }
 
   /** Absturzmarken für Block und Panel-Vorschau (App-lokaler Speicher, für alle Fenster gemeinsam). */
@@ -216,9 +204,6 @@ export default class SvgStudioPlugin extends Plugin {
     this.renderGuard.dispose();
     this.markStore.close();
   }
-
-  /** Die zuletzt aktive Notiz-Ansicht, fensterübergreifend (das Panel selbst ist keine). */
-  private lastMarkdown: MarkdownView | null = null;
 
   /** Die Notiz, in der die Einbettung steht (für relative Links): das Blatt, dessen Ansicht sie enthält; sonst die aktive Datei. Nicht die aktive Datei allein: eine Einbettung im zweiten Bereich, in einer Hover-Vorschau oder in einem Popout gehört einer anderen Notiz. */
   private sourcePathOf(el: HTMLElement): string {

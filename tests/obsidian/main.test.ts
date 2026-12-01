@@ -13,6 +13,7 @@ function app() {
   return {
     workspace: { on: () => ({}), getActiveFile: () => null, getActiveViewOfType: () => null, getLeavesOfType: () => [], getRightLeaf: () => null, iterateAllLeaves: () => {} },
     metadataCache: { getFirstLinkpathDest: () => null },
+    vault: { getAbstractFileByPath: () => null },
   };
 }
 
@@ -34,6 +35,27 @@ describe("SvgStudioPlugin.onload", () => {
     await p.onload();
     expect(called).toBe(0);
     expect(readFileSync("src/main.ts", "utf8")).not.toContain("registerExtensions");
+  });
+
+  // Welle 39, Kit `resolveLinkTarget`: ein `?` im Dateinamen ist auf macOS, iOS und Linux gültig; früher schnitt der Knopf es ab und fand `frage.svg` statt `frage?.svg`.
+  // Steht vor dem Test zu Befund 5: dessen Plugin löst jede Einbettung auf, und sein Beobachter am `document.body` bleibt über das Testende hinaus aktiv.
+  it("der Einbettungsknopf fragt mit dem `?` im Dateinamen zuerst, die Form ohne `?…` erst danach", async () => {
+    const links: string[] = [];
+    const embed = document.createElement("div");
+    embed.className = "internal-embed image-embed";
+    embed.setAttribute("src", "frage?.svg");
+    document.body.appendChild(embed);
+    const a = app();
+    const file = new TFile();
+    file.path = "frage?.svg";
+    (file as { extension: string }).extension = "svg";
+    (a.metadataCache as Record<string, unknown>).getFirstLinkpathDest = (link: string) => { links.push(link); return link === "frage?.svg" ? file : null; };
+    const p = new SvgStudioPlugin(a as never, { id: "svg-studio" } as never);
+    await p.onload();
+    await new Promise((r) => setTimeout(r, 0));
+    expect(embed.querySelector("[data-svg-studio-button]")).not.toBeNull();
+    expect(links[0]).toBe("frage?.svg");
+    embed.remove();
   });
 
   // Opus-Gesamtreview 2026-11-05, Befund 5: relative Links einer Einbettung werden gegen die Notiz aufgelöst, die sie enthält, nicht gegen die aktive Datei.
@@ -68,33 +90,30 @@ describe("SvgStudioPlugin.onload", () => {
   });
 
   // Opus-Gesamtreview 2026-11-05, Befund 4: die zuletzt bediente Notiz kann in einem Popout stehen; `rootSplit` sieht sie nicht.
-  it("die zuletzt bediente Notiz ist auch eine in einem Popout (active-leaf-change, fensterübergreifend)", async () => {
-    const handlers: Record<string, Array<(leaf: unknown) => void>> = {};
+  // Seit Welle 39 über Kit `mainMarkdownView`: `getMostRecentLeaf()` OHNE Argument sucht Hauptfläche und Popouts (nicht die Seitenleisten).
+  it("die zuletzt bediente Notiz ist auch eine in einem Popout (getMostRecentLeaf ohne rootSplit), eine Ansicht ohne Datei zählt nicht", async () => {
     const a = app();
-    const popoutView = new (MarkdownView as unknown as new (leaf: unknown) => { file: unknown })({});
+    const popoutView = new (MarkdownView as unknown as new (leaf: unknown) => { file: unknown; getMode(): string })({});
     const note = new TFile();
     note.path = "popout.md";
     popoutView.file = note;
-    const mainView = new (MarkdownView as unknown as new (leaf: unknown) => { file: unknown })({});
-    const mainNote = new TFile();
-    mainNote.path = "haupt.md";
-    mainView.file = mainNote;
+    popoutView.getMode = () => "preview";
+    const args: unknown[][] = [];
+    let recent: unknown = { view: popoutView };
     Object.assign(a.workspace, {
-      on: (name: string, cb: (leaf: unknown) => void) => { (handlers[name] ??= []).push(cb); return {}; },
-      getMostRecentLeaf: () => ({ view: mainView }),
+      getMostRecentLeaf: (...x: unknown[]) => { args.push(x); return recent; },
       rootSplit: {},
-      iterateAllLeaves: (cb: (leaf: unknown) => void) => { cb({ view: mainView }); cb({ view: popoutView }); },
     });
     const p = new SvgStudioPlugin(a as never, { id: "svg-studio" } as never) as unknown as { onload(): Promise<void>; lastEditor(): { file: { path: string } } | null };
     await p.onload();
-    expect(p.lastEditor()?.file.path).toBe("haupt.md");
-    for (const cb of handlers["active-leaf-change"] ?? []) cb({ view: popoutView });
     expect(p.lastEditor()?.file.path).toBe("popout.md");
-    // Das Panel selbst (kein MarkdownView) ändert nichts.
-    for (const cb of handlers["active-leaf-change"] ?? []) cb({ view: {} });
-    expect(p.lastEditor()?.file.path).toBe("popout.md");
-    // Ist die Ansicht geschlossen (kein Blatt mehr), gilt wieder das Hauptfenster.
-    (a.workspace as Record<string, unknown>).iterateAllLeaves = (cb: (leaf: unknown) => void) => { cb({ view: mainView }); };
-    expect(p.lastEditor()?.file.path).toBe("haupt.md");
+    expect(args.at(-1)).toEqual([]);
+    // Das Panel selbst oder eine Notiz-Ansicht ohne Datei ist keine Notiz.
+    recent = { view: {} };
+    expect(p.lastEditor()).toBeNull();
+    const empty = new (MarkdownView as unknown as new (leaf: unknown) => { file: unknown; getMode(): string })({});
+    empty.file = null;
+    recent = { view: empty };
+    expect(p.lastEditor()).toBeNull();
   });
 });

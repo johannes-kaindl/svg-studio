@@ -4,6 +4,7 @@
 import { MarkdownView, TFile, type App, type Plugin } from "obsidian";
 import type { Target } from "../vendor/kit/panel-session";
 import { findFenceAt } from "../vendor/kit/fences";
+import { resolveLinkTarget } from "../vendor/kit-obsidian/resolve-link";
 import { t } from "../i18n/strings";
 
 export const BLOCK_LANG = "svg-studio";
@@ -34,8 +35,9 @@ export function targetFromContext(app: App): Target | null {
   for (const m of line.matchAll(EMBED)) {
     const from = m.index;
     if (cursor.ch < from || cursor.ch > from + m[0].length) continue;
-    const file = app.metadataCache.getFirstLinkpathDest(m[1]?.trim() ?? "", note.path);
-    if (isSvg(file)) return fileTarget(file);
+    // Kit `resolveLinkTarget` auf den ganzen Link (wie der Einbettungsknopf in `main.ts`), nicht auf eine eigene Zerlegung.
+    const r = resolveLinkTarget(app, m[0], note.path, { extensions: ["svg"] });
+    if (r.ok && isSvg(r.file)) return fileTarget(r.file);
   }
   return null;
 }
