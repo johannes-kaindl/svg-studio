@@ -4,6 +4,8 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [0.4.0] — 2026-12-01
+
 ### Fixed
 
 - **Two saves to the same new file name no longer overwrite each other** (shared library obsidian-kit 0.115.0, path reservation since 0.114.0): Obsidian's `vault.create` does not refuse a second create of the same path while the first is still running, so a second "As file" in another panel or plugin at the same moment could silently replace the first file. The name is now reserved while the file is written, and the second save gets the next free name.
