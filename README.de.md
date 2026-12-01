@@ -4,10 +4,7 @@
 
 **Beschreibe ein Icon, Logo, Schema oder einen Grundriss in Worten und bekomme ein exaktes, bearbeitbares SVG in deine Notiz — verbessere es dann in Runden, per Prompt oder an einzelnen Zahlen, und nimm jede Änderung eines Elements einzeln an oder lehne sie ab.**
 
-[![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue.svg)](LICENSE)
-[![Docs: CC BY-SA 4.0](https://img.shields.io/badge/docs-CC%20BY--SA%204.0-lightgrey.svg)](LICENSE-DOCS)
-[![Release](https://img.shields.io/gitea/v/release/jkaindl/svg-studio?gitea_url=https%3A%2F%2Fgit.jkaindl.de&label=release)](https://git.jkaindl.de/jkaindl/svg-studio/releases)
-![Platform](https://img.shields.io/badge/platform-Obsidian%201.11.4%2B%20·%20desktop%20%26%20mobile-7c3aed)
+[![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue.svg)](LICENSE) [![Docs: CC BY-SA 4.0](https://img.shields.io/badge/docs-CC%20BY--SA%204.0-lightgrey.svg)](LICENSE-DOCS) [![Release](https://img.shields.io/gitea/v/release/jkaindl/svg-studio?gitea_url=https%3A%2F%2Fgit.jkaindl.de&label=release)](https://git.jkaindl.de/jkaindl/svg-studio/releases) ![Platform](https://img.shields.io/badge/platform-Obsidian%201.11.4%2B%20·%20desktop%20%26%20mobile-7c3aed)
 
 Ein Sprachmodell schreibt das SVG, SVG Studio hält es exakt. Das SVG selbst ist die Quelle (keine eigene Zeichensprache), jede Änderung ersetzt eine Textspanne gegen den aktuellen Text, und was du nicht ändern wolltest, bleibt Byte für Byte gleich. Es arbeitet mit einem lokalen oder beliebigen OpenAI-kompatiblen Modell und trägt keine eigenen Schlüssel.
 
