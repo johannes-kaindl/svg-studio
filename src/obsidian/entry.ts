@@ -42,12 +42,14 @@ export function targetFromContext(app: App): Target | null {
   return null;
 }
 
-/** „SVG bearbeiten“ im Kontextmenü einer `.svg`-Datei (Dateiexplorer, Tab). */
-export function registerFileMenu(plugin: Plugin, onEdit: (file: TFile) => void): void {
+/** „SVG bearbeiten“ und die beiden Bildwege im Kontextmenü einer `.svg`-Datei (Dateiexplorer, Tab). */
+export function registerFileMenu(plugin: Plugin, onEdit: (file: TFile) => void, onExport: (file: TFile, format: "png" | "jpeg") => void): void {
   plugin.registerEvent(
     plugin.app.workspace.on("file-menu", (menu, file) => {
       if (!isSvg(file)) return;
       menu.addItem((item) => item.setTitle(t("menu.edit")).setIcon("pencil").onClick(() => { onEdit(file); }));
+      menu.addItem((item) => item.setTitle(t("menu.exportPng")).setIcon("image-down").onClick(() => { onExport(file, "png"); }));
+      menu.addItem((item) => item.setTitle(t("menu.exportJpg")).setIcon("image-down").onClick(() => { onExport(file, "jpeg"); }));
     }),
   );
 }

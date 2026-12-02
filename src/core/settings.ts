@@ -3,9 +3,7 @@
 // (das Plugin schreibt sie beim nächsten Speichern nicht zurück, sagt es aber nicht still: der Aufrufer darf sie loggen).
 import { isHexColor } from "../vendor/kit/css-color";
 import { DEFAULT_BACKGROUND, sanitizeBackground, type BackgroundState } from "./background";
-import { migrateEndpointList, type EndpointConfig } from "../vendor/kit/endpoint_config";
-import { sanitizeChoice, type EndpointChoice } from "../vendor/kit/endpoint-source";
-import { DEFAULT_REQUEST_SETTINGS, sanitizeRequestSettings, type RequestSettings } from "../vendor/kit/sampling-profiles";
+import { defaultLlmSettings, loadLlmSettings, type LlmSettings } from "../vendor/kit/llm-settings";
 import { isPlainObject as isRecord } from "../vendor/kit/settings_schema";
 
 /** Welcher Weg beim neuen SVG der Hauptknopf ist; beide Wege bleiben als Knöpfe. Ein gespeichertes `"ask"` (bis 0.1.5 „Jedes Mal fragen“) gilt als `"file"`. */
@@ -19,7 +17,7 @@ export interface SvgStudioSettings {
   autoShow: boolean;
   background: BackgroundState;
   /** Die LLM-Anbindung (Kit `createLlmConnection`): lokale Endpunkt-Zeilen (Schlüssel liegen im Schlüsselbund, nie hier), die Wahl bei einem Endpunkt-Manager und die Anfrage-Einstellungen (Denkstufe, Überschreibungen). */
-  llm: { endpoints: EndpointConfig[]; choice: EndpointChoice; request: RequestSettings };
+  llm: LlmSettings;
 }
 
 export const DEFAULT_SETTINGS: SvgStudioSettings = {
@@ -27,11 +25,8 @@ export const DEFAULT_SETTINGS: SvgStudioSettings = {
   showStatusBar: true,
   autoShow: true,
   background: { ...DEFAULT_BACKGROUND },
-  llm: { endpoints: [], choice: {}, request: DEFAULT_REQUEST_SETTINGS },
+  llm: defaultLlmSettings({ defaultEndpoints: [] }),
 };
-
-/** Vor der Kit-Migration: nur Texte und Objekte mit Text-`url` gehen durch, alles andere fällt weg; ein Objekt mit einem Nicht-Text in `url`, `model`, `id` oder `secretId` verwirft die Kit-Migration selbst, ohne zu werfen. */
-const isEndpointEntry = (v: unknown): v is string | EndpointConfig => typeof v === "string" || (isRecord(v) && typeof v.url === "string");
 
 export function loadSettings(raw: unknown): { settings: SvgStudioSettings; dropped: string[] } {
   const dropped: string[] = [];
@@ -54,12 +49,8 @@ export function loadSettings(raw: unknown): { settings: SvgStudioSettings; dropp
 
   const l = isRecord(src.llm) ? src.llm : {};
   for (const k of Object.keys(l)) if (!(k in DEFAULT_SETTINGS.llm)) dropped.push(`llm.${k}`);
-  const request = sanitizeRequestSettings(l.request);
-  for (const d of request.dropped) dropped.push(`llm.request.${d}`);
-  const llm: SvgStudioSettings["llm"] = {
-    endpoints: Array.isArray(l.endpoints) ? migrateEndpointList(undefined, l.endpoints.filter(isEndpointEntry)) : [],
-    choice: sanitizeChoice(l.choice),
-    request: request.settings,
-  };
-  return { settings: { acceptAs, showStatusBar, autoShow, background, llm }, dropped };
+  // Ohne eigenen Endpunkt läuft das Plugin über den Endpoint Manager: die Vorgabe der Liste ist leer (Kit `llm-settings`).
+  const read = loadLlmSettings(l, {}, { defaultEndpoints: [] });
+  for (const d of read.dropped) dropped.push(`llm.${d}`);
+  return { settings: { acceptAs, showStatusBar, autoShow, background, llm: read.llm }, dropped };
 }

@@ -55,17 +55,21 @@ describe("targetFromContext", () => {
 });
 
 describe("registerFileMenu", () => {
-  it("das Kontextmenü einer .svg-Datei enthält 'SVG bearbeiten', das einer .md-Datei nichts", () => {
+  it("das Kontextmenü einer .svg-Datei enthält Bearbeiten und die zwei Bildwege, das einer .md-Datei nichts", () => {
     const plugin = new Plugin();
     let handler: (menu: Menu, file: TFile) => void = () => {};
     (plugin as { app: unknown }).app = { workspace: { on: (_n: string, cb: typeof handler) => { handler = cb; return {}; } } };
     const edited: string[] = [];
-    registerFileMenu(plugin as never, (f) => edited.push(f.path));
+    const exported: string[] = [];
+    registerFileMenu(plugin as never, (f) => edited.push(f.path), (f, format) => exported.push(`${f.path}:${format}`));
     const m = new Menu();
     handler(m, new TFile("a.svg"));
-    expect(m.items.map((i) => i.titleText)).toEqual(["SVG bearbeiten"]);
+    expect(m.items.map((i) => i.titleText)).toEqual(["SVG bearbeiten", "Als PNG speichern", "Als JPG speichern"]);
     m.items[0]!.clickHandler?.();
     expect(edited).toEqual(["a.svg"]);
+    m.items[1]!.clickHandler?.();
+    m.items[2]!.clickHandler?.();
+    expect(exported).toEqual(["a.svg:png", "a.svg:jpeg"]);
     const m2 = new Menu();
     handler(m2, new TFile("a.md"));
     expect(m2.items).toHaveLength(0);

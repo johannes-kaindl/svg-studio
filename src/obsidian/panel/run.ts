@@ -13,7 +13,7 @@ import { taskKind, type Target } from "../../vendor/kit/panel-session";
 import { checkSvg } from "../../vendor/kit/svg-guard";
 import { isManagerErrorCode, noEndpointText, resolveLlmConnectionStrings } from "../../vendor/kit-obsidian/llm-connection-strings";
 import type { LlmConnection } from "../../vendor/kit-obsidian/llm-connection";
-import { askFor, LlmAskError } from "../llm-ask";
+import { askFor, LlmAskError } from "../../vendor/kit-obsidian/llm-ask";
 import type { HostRunCall as RunCall, HostRunResult as RunResult } from "../../vendor/kit/panel-host";
 
 /** Wie oft gefragt wird: die erste Anfrage plus höchstens zwei Rückfragen (Spec § 8). */

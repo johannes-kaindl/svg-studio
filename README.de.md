@@ -4,7 +4,7 @@
 
 **Beschreibe ein Icon, Logo, Schema oder einen Grundriss in Worten und bekomme ein exaktes, bearbeitbares SVG in deine Notiz — verbessere es dann in Runden, per Prompt oder an einzelnen Zahlen, und nimm jede Änderung eines Elements einzeln an oder lehne sie ab.**
 
-[![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue.svg)](LICENSE) [![Docs: CC BY-SA 4.0](https://img.shields.io/badge/docs-CC%20BY--SA%204.0-lightgrey.svg)](LICENSE-DOCS) [![Release](https://img.shields.io/gitea/v/release/jkaindl/svg-studio?gitea_url=https%3A%2F%2Fgit.jkaindl.de&label=release)](https://git.jkaindl.de/jkaindl/svg-studio/releases) ![Platform](https://img.shields.io/badge/platform-Obsidian%201.11.4%2B%20·%20desktop%20%26%20mobile-7c3aed)
+[![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue.svg)](LICENSE) [![Docs: CC BY-SA 4.0](https://img.shields.io/badge/docs-CC%20BY--SA%204.0-lightgrey.svg)](LICENSE-DOCS) [![Release](https://img.shields.io/gitea/v/release/jkaindl/svg-studio?gitea_url=https%3A%2F%2Fgit.jkaindl.de&label=release)](https://git.jkaindl.de/jkaindl/svg-studio/releases) ![Platform](https://img.shields.io/badge/platform-Obsidian%201.15.1%2B%20·%20desktop%20%26%20mobile-7c3aed)
 
 Ein Sprachmodell schreibt das SVG, SVG Studio hält es exakt. Das SVG selbst ist die Quelle (keine eigene Zeichensprache), jede Änderung ersetzt eine Textspanne gegen den aktuellen Text, und was du nicht ändern wolltest, bleibt Byte für Byte gleich. Es arbeitet mit einem lokalen oder beliebigen OpenAI-kompatiblen Modell und trägt keine eigenen Schlüssel.
 
@@ -30,11 +30,12 @@ Ein Sprachmodell schreibt das SVG, SVG Studio hält es exakt. Das SVG selbst ist
 
 <img src="https://raw.githubusercontent.com/johannes-kaindl/svg-studio/main/docs/images/repair.png" width="820" alt="Ein Codeblock, den der Bereiniger ablehnt: Die Notiz nennt den Grund und bietet Reparieren und Bearbeiten an.">
 
+- **Als PNG oder JPG speichern** — über das Kontextmenü einer `.svg`-Datei oder die Befehle *SVG als PNG / JPG speichern* (offene Datei, Block am Cursor oder Einbettung). Das Bild liegt neben der Notiz, eine vorhandene Datei wird nie überschrieben; die längere Seite ist mindestens 1024 px, größere Zeichnungen behalten ihre Maße, JPG bekommt weißen Hintergrund. PDF gibt es noch nicht.
 - **Übernehmen als Datei oder Block** — ein neues SVG wird zur Datei im Anhangordner (mit Link am Cursor) oder zum Codeblock in der Notiz.
 
 ## Voraussetzungen
 
-- **Obsidian 1.11.4+** (Desktop und Mobil).
+- **Obsidian 1.15.1+** (Desktop und Mobil).
 - **Ein Sprachmodell**: ein OpenAI-kompatibler Endpunkt (etwa ein lokaler Server), eingerichtet im Plugin [LLM Endpoint Manager](https://github.com/johannes-kaindl/llm-endpoint-manager) oder in den Einstellungen dieses Plugins. Kleine Modelle funktionieren, größere sind verlässlicher; das Panel zeigt gemessene Ergebnisse für Modelle, die getestet wurden.
 
 ## Installation

@@ -4,6 +4,7 @@ import { getLang, initStrings, t } from "./i18n/strings";
 import type { SvgSession } from "./core/session";
 import { buildAcceptEnv, svgAcceptWays } from "./obsidian/accept";
 import { installEmbedButtons } from "./obsidian/embed-button";
+import { exportSvgImage, type ImageFormat } from "./obsidian/export-image";
 import { BLOCK_LANG, fileTarget, registerFileMenu, targetFromContext } from "./obsidian/entry";
 import { runSvgPrompt } from "./obsidian/panel/run";
 import { freshSession } from "./obsidian/panel/slots";
@@ -26,6 +27,7 @@ import { obsidianWritePorts } from "./vendor/kit-obsidian/write-ports";
 import { openPluginSettings } from "./vendor/kit-obsidian/plugin-settings";
 import { resolveLinkTarget } from "./vendor/kit-obsidian/resolve-link";
 import { mainMarkdownView } from "./vendor/kit-obsidian/main-markdown-view";
+import { openSidebarView } from "./vendor/kit-obsidian/sidebar-view";
 
 export default class SvgStudioPlugin extends Plugin {
   settings: SvgStudioSettings = DEFAULT_SETTINGS;
@@ -152,6 +154,19 @@ export default class SvgStudioPlugin extends Plugin {
       },
     });
 
+    for (const [id, name, format] of [["export-png", "cmd.exportPng", "png"], ["export-jpg", "cmd.exportJpg", "jpeg"]] as const) {
+      this.addCommand({
+        id,
+        name: t(name),
+        checkCallback: (checking) => {
+          const target = targetFromContext(this.app);
+          if (target === null) return false;
+          if (!checking) void this.exportImage(target, format);
+          return true;
+        },
+      });
+    }
+
     // ```svg-studio-Block als Bild; Knopf und Reparatur öffnen das Panel auf dem Block.
     this.registerMarkdownCodeBlockProcessor(BLOCK_LANG, (source, el, ctx) => {
       const target = (): Target | null => {
@@ -179,7 +194,12 @@ export default class SvgStudioPlugin extends Plugin {
       onEdit: (file: TFile) => { void this.openPanel(fileTarget(file)); },
       label: t("embed.edit"),
     });
-    registerFileMenu(this, (file) => { void this.openPanel(fileTarget(file)); });
+    registerFileMenu(this, (file) => { void this.openPanel(fileTarget(file)); }, (file, format) => { void this.exportImage(fileTarget(file), format); });
+  }
+
+  /** Das SVG des Ziels als PNG oder JPG neben die Notiz legen (Kit `rasterize-svg` und `export-output`). */
+  private async exportImage(target: Target, format: ImageFormat): Promise<void> {
+    await exportSvgImage({ app: this.app, notify: (message) => { new Notice(message); } }, target, format);
   }
 
   async saveSettings(): Promise<void> {
@@ -223,14 +243,10 @@ export default class SvgStudioPlugin extends Plugin {
     for (const v of this.panels()) v.refreshModelBar();
   }
 
-  /** Das Panel öffnen (vorhandenes Blatt oder neues in der rechten Seitenleiste); mit `target` zuerst das Ziel anbieten. Das Angebot geht direkt an den Halter, auch wenn die Ansicht zu ist:
+  /** Das Panel öffnen (Kit `openSidebarView`: vorhandenes Blatt oder neues in der rechten Seitenleiste, ohne Seitenleisten-Blatt ein Tab); mit `target` zuerst das Ziel anbieten. Das Angebot geht direkt an den Halter, auch wenn die Ansicht zu ist:
    *  ohne offene Runden gilt es sofort, sonst bleibt das alte Ziel festgehalten und das neue wartet auf „Verwerfen“. */
   async openPanel(target?: Target): Promise<void> {
     if (target !== undefined) this.host.offer(target);
-    const { workspace } = this.app;
-    const leaf = workspace.getLeavesOfType(VIEW_TYPE_SVG_STUDIO)[0] ?? workspace.getRightLeaf(false);
-    if (leaf === null) return;
-    await leaf.setViewState({ type: VIEW_TYPE_SVG_STUDIO, active: true });
-    await workspace.revealLeaf(leaf);
+    await openSidebarView(this.app.workspace, VIEW_TYPE_SVG_STUDIO);
   }
 }

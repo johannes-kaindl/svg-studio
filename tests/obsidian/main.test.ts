@@ -22,8 +22,8 @@ describe("SvgStudioPlugin.onload", () => {
     const p = new SvgStudioPlugin(app() as never, { id: "svg-studio" } as never) as unknown as SvgStudioPlugin & { views: Record<string, unknown>; commands: Array<{ id: string; name: string }>; postprocessors: Record<string, unknown>; settingTabs: unknown[] };
     await p.onload();
     expect(Object.keys(p.views)).toEqual([VIEW_TYPE_SVG_STUDIO]);
-    expect(p.commands.map((c) => c.id).sort()).toEqual(["edit-svg", "new-svg"]);
-    expect(p.commands.map((c) => c.name).sort()).toEqual(["Edit SVG", "New SVG"]);
+    expect(p.commands.map((c) => c.id).sort()).toEqual(["edit-svg", "export-jpg", "export-png", "new-svg"]);
+    expect(p.commands.map((c) => c.name).sort()).toEqual(["Edit SVG", "New SVG", "Save SVG as JPG", "Save SVG as PNG"]);
     expect(Object.keys(p.postprocessors)).toEqual(["svg-studio"]);
     expect(p.settingTabs).toHaveLength(1);
   });

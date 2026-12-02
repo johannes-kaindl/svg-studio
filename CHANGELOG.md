@@ -4,6 +4,19 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Added
+
+- **Save as PNG or JPG**: the file menu of an `.svg` file and the commands *Save SVG as PNG* / *Save SVG as JPG* (open file, `svg-studio` block at the cursor or embed) write a picture beside the note without overwriting anything. The longer side is at least 1024 px, larger drawings keep their size, JPG gets a white background. The SVG is sanitized first; a picture that is too costly to draw is refused with a reason. PDF is not offered yet.
+
+### Changed
+
+- **Requires Obsidian 1.15.1 or newer** (the current public version). The settings tab is drawn by Obsidian itself from its definitions.
+- Opening the panel keeps an existing panel as it is and, if Obsidian offers no sidebar leaf, opens it as a tab (shared `openSidebarView`, shared library obsidian-kit 0.116.0).
+
+### Security
+
+- An SVG element with more than 1,000 attributes is now rejected (`too-large`): a 789 KB picture built that way could freeze Obsidian for 17 seconds (shared sanitizer, code-kit 0.97.0).
+
 ## [0.4.0] — 2026-12-01
 
 ### Fixed

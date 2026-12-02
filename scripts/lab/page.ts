@@ -3,6 +3,7 @@
 // Hier läuft, was ein echtes DOM braucht: Bereiniger (checkSvg), Wohlgeformtheit (DOMParser), getBBox/getCTM/getPointAtLength.
 // Die Maße kommen aus `src/obsidian/panel/bbox.ts`, derselben Funktion wie im Panel (Maßzeile).
 import { drawingBox, rootToElement, userBox } from "../../src/obsidian/panel/bbox";
+import { hexToRgb } from "../../src/vendor/kit/css-color";
 import { checkSvg } from "../../src/vendor/kit/svg-guard";
 
 interface Job {
@@ -94,10 +95,10 @@ function measureNamed(m: Mounted, spec: NonNullable<Job["messen"]>): Check[] {
   return out;
 }
 
-function hexToRgb(hex: string): string | null {
-  const h = hex.replace("#", "");
-  if (!/^[0-9a-f]{6}$/i.test(h)) return null;
-  return `rgb(${parseInt(h.slice(0, 2), 16)}, ${parseInt(h.slice(2, 4), 16)}, ${parseInt(h.slice(4, 6), 16)})`;
+/** Die Farbe so, wie `getComputedStyle` sie nennt; `null`, wenn der Text keine Hexfarbe ist (Kit `css-color`). */
+function computedColor(hex: string): string | null {
+  const rgb = hexToRgb(hex);
+  return rgb === null ? null : `rgb(${rgb[0]}, ${rgb[1]}, ${rgb[2]})`;
 }
 
 function countColor(m: Mounted, rgb: string): number {
@@ -125,7 +126,7 @@ function runCheck(spec: Record<string, unknown>, a: Mounted, b: Mounted | null):
       return { art, ok: near(fw, want, tol) && near(fh, want, tol), detail: `Faktor ${f(fw)} × ${f(fh)} (Soll ${want} ±${tol})` };
     }
     case "farbe": {
-      const rgb = hexToRgb(String(spec.wert));
+      const rgb = computedColor(String(spec.wert));
       if (!rgb) return { art, ok: false, detail: "Sollfarbe unlesbar" };
       const before = b ? countColor(b, rgb) : 0;
       const after = countColor(a, rgb);
