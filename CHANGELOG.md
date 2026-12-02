@@ -4,6 +4,8 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [0.5.0] — 2026-12-02
+
 ### Added
 
 - **Save as PNG or JPG**: the file menu of an `.svg` file and the commands *Save SVG as PNG* / *Save SVG as JPG* (open file, `svg-studio` block at the cursor or embed) write a picture beside the note without overwriting anything. The longer side is at least 1024 px, larger drawings keep their size, JPG gets a white background. The SVG is sanitized first; a picture that is too costly to draw is refused with a reason. PDF is not offered yet.
