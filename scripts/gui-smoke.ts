@@ -36,6 +36,7 @@ import {
   Cdp,
   attachTo,
   beimAbbruch,
+  schliesseEinstellungen,
   bereiteInstanzVor,
   clearNotices,
   clickReal,
@@ -77,6 +78,8 @@ const PUNKTE = [
   "einbettung-nur-viewbox-sichtbar",
   "einbettung-hat-knopf",
   "knopf-oeffnet-panel",
+  "einstellungen-ohne-display",
+  "export-png-und-jpg",
   "erzeugen-ersatzendpunkt",
   "rueckfrage-nach-ungueltiger-antwort",
   "schattenwurzel-isoliert",
@@ -945,11 +948,13 @@ async function punktBeendenImWachfenster(): Promise<boolean> {
       const marke = o.marken.some((x) => x.fp === fp && x.session === sAlt);
       ergebnisse.push(`${art}: Ereignisse ${o.ereignisse ?? "—"}, Kontrollschlüssel ${o.kontrolle === null ? "FEHLT" : "da"}, Marke der alten Sitzung ${sAlt} nach dem Neustart ${marke ? "DA (Fehlalarm)" : "weg"}`);
       await bereiteVor(cdp);
-      if (o.kontrolle === null) continue; // das Beenden schrieb nichts fest: für diese Art nichts zu messen
+      // Zählt nur, wenn während des Beendens etwas festgeschrieben wurde: der Fühler schreibt jedes Fenster-Ereignis. Bleibt er leer (gemessen 2026-12-02 bei -TERM, Obsidian 1.15.1, 0.3.0 und 0.4.0 je 3 von 3), kann auch das Plugin die Marke nicht löschen: für diese Art nichts zu messen.
+      const festgeschrieben = (JSON.parse(o.ereignisse ?? "[]") as string[]).length > 0;
+      if (o.kontrolle === null || !festgeschrieben) continue;
       geordnet++;
       if (marke) alleGut = false;
     }
-    if (geordnet === 0) throw new Vorbedingung(`Kein Beenden war geordnet (Kontrollschlüssel fehlt überall): ${ergebnisse.join(" · ")}`);
+    if (geordnet === 0) throw new Vorbedingung(`Kein Beenden war geordnet (Kontrollschlüssel fehlt oder kein Fenster-Ereignis festgeschrieben): ${ergebnisse.join(" · ")}`);
     record("laufzeit-beenden-im-wachfenster", alleGut, ergebnisse.join(" · "));
   });
   return neuGestartet;
@@ -1095,6 +1100,82 @@ async function punktKnopfOeffnetPanel(): Promise<void> {
     const b = await warteSnap((s) => /Block\.md:\d+/.test(s.target ?? ""), 8000);
     const blaetter2 = await cdp.evaluate<number>(`return app.workspace.getLeavesOfType(${q(VIEW_TYPE)}).length;`);
     record("knopf-oeffnet-panel", e !== null && b !== null && blaetter === 1 && blaetter2 === 1, `Einbettung: Ziel ${q(e?.target)} (${blaetter} Blatt) · Block: Ziel ${q(b?.target)} (${blaetter2} Blatt)`);
+  });
+}
+
+/** Floor 1.15.1: die Einstellungsseite hat keine eigene `display()`-Methode mehr, der Host zeichnet sie aus den Definitionen; eine Änderung am Feld kommt in den Einstellungen an. */
+async function punktEinstellungen(): Promise<void> {
+  await lauf("einstellungen-ohne-display", async () => {
+    await raeume();
+    await cdp.evaluate(`app.setting.open(); app.setting.openTabById(${q(PLUGIN_ID)}); return true;`);
+    await sleep(1500);
+    const lesen = (): Promise<{ id: string; namen: string[]; eigenesDisplay: boolean; wert: string }> =>
+      cdp.evaluate(`const t = app.setting.activeTab; const el = t.containerEl;
+        return { id: t.id, namen: Array.from(el.querySelectorAll(".setting-item-name")).map((n) => (n.textContent || "").trim()).filter(Boolean), eigenesDisplay: Object.prototype.hasOwnProperty.call(Object.getPrototypeOf(t), "display"), wert: app.plugins.plugins[${q(PLUGIN_ID)}].settings.acceptAs };`);
+    const vorher = await lesen();
+    const gewaehltWert = await cdp.evaluate<boolean>(`const t = app.setting.activeTab;
+      const s = Array.from(t.containerEl.querySelectorAll("select")).find((x) => Array.from(x.options).some((o) => o.value === "block"));
+      if (!s) return false; s.value = "block"; s.dispatchEvent(new Event("change", { bubbles: true })); return true;`);
+    await sleep(500);
+    const nachher = await lesen();
+    if (bilderDir !== null) {
+      const fenster = await attachTo("settings", port);
+      const ziel = fenster ?? cdp;
+      for (const modus of ["hell", "dunkel"] as const) {
+        await ziel.evaluate(`const d = typeof activeDocument === "undefined" ? document : activeDocument; for (const doc of [document, d]) { doc.body.classList.remove("theme-light", "theme-dark"); doc.body.classList.add(${q(modus === "dunkel" ? "theme-dark" : "theme-light")}); } return true;`);
+        await sleep(500);
+        await bildSchreiben(`einstellungen-${modus}.png`, await capture(ziel, undefined, 1, { sichtbarPruefen: false }));
+      }
+      await ziel.evaluate(`document.body.classList.remove("theme-dark"); document.body.classList.add("theme-light"); return true;`);
+      if (fenster !== null) fenster.close();
+    }
+    await schliesseEinstellungen(cdp);
+    await setzeAcceptAs("file");
+    const namenOk = vorher.id === PLUGIN_ID && vorher.namen.some((n) => /Apply new SVG as/.test(n)) && vorher.namen.includes("Endpoint") && vorher.namen.includes("Model") && vorher.namen.length === new Set(vorher.namen).size;
+    record("einstellungen-ohne-display", namenOk && !vorher.eigenesDisplay && gewaehltWert && nachher.wert === "block",
+      `Tab ${vorher.id} · eigene display(): ${vorher.eigenesDisplay} · Zeilen ${q(vorher.namen)} · acceptAs ${vorher.wert} → ${nachher.wert}`);
+  });
+}
+
+/** PNG und JPG im echten Chromium: Maße aus dem Kopf der Datei, Farbe aus dem dekodierten Bild, ein zweiter Lauf überschreibt nichts, der Block am Cursor geht auch. */
+async function punktExport(): Promise<void> {
+  await lauf("export-png-und-jpg", async () => {
+    await raeume();
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 50"><rect id="kasten" width="100" height="50" fill="#ff0000"/></svg>`;
+    const datei = `${SMOKE_PRAEFIX}export.svg`;
+    await schreibe(datei, svg);
+    await openExisting(cdp, datei, "source");
+    await sleep(500);
+    const bilder = (): Promise<string[]> => cdp.evaluate(`return app.vault.getFiles().filter((f) => f.name.startsWith(${q(SMOKE_PRAEFIX)}) && /\\.(png|jpg)$/.test(f.name)).map((f) => f.path).sort();`);
+    const messe = (path: string): Promise<{ w: number; h: number; pixel: number[]; kopf: number[] }> =>
+      cdp.evaluate(`const f = app.vault.getAbstractFileByPath(${q(path)}); const b = await app.vault.readBinary(f); const u = new Uint8Array(b);
+        const img = await createImageBitmap(new Blob([b])); const c = new OffscreenCanvas(img.width, img.height); const x = c.getContext("2d"); x.drawImage(img, 0, 0);
+        return { w: img.width, h: img.height, pixel: Array.from(x.getImageData(img.width >> 1, img.height >> 1, 1, 1).data), kopf: Array.from(u.slice(0, 4)) };`);
+    const fuehre = async (id: string, anzahl: number): Promise<string[]> => {
+      const ok = await cdp.evaluate<boolean>(`return app.commands.executeCommandById(${q(`${PLUGIN_ID}:${id}`)});`);
+      if (!ok) throw new Vorbedingung(`Befehl ${id} nicht ausführbar (aktive Datei?)`);
+      const bis = Date.now() + 15000;
+      let liste = await bilder();
+      while (liste.length < anzahl && Date.now() < bis) { await sleep(300); liste = await bilder(); }
+      return liste;
+    };
+    await fuehre("export-png", 1);
+    await fuehre("export-png", 2);
+    const nachJpg = await fuehre("export-jpg", 3);
+    const png = nachJpg.filter((p) => p.endsWith(".png"));
+    const jpg = nachJpg.find((p) => p.endsWith(".jpg"));
+    const mp = png[0] !== undefined ? await messe(png[0]) : null;
+    const mj = jpg !== undefined ? await messe(jpg) : null;
+    const notiz = `${SMOKE_PRAEFIX}blockexport.md`;
+    await oeffneNotiz(notiz, ["# Block", "", "```svg-studio", svg, "```", ""].join("\n"), "source");
+    await setzeCursor(notiz, 3);
+    await sleep(300);
+    const nachBlock = await fuehre("export-png", 4);
+    const rot = (p: number[]): boolean => p[0]! > 240 && p[1]! < 15 && p[2]! < 15 && p[3] === 255;
+    const ok = png.length === 2 && mp !== null && mp.w === 1024 && mp.h === 512 && rot(mp.pixel) && mp.kopf[1] === 80
+      && mj !== null && mj.w === 1024 && mj.h === 512 && rot(mj.pixel) && mj.kopf[0] === 255 && mj.kopf[1] === 216
+      && nachBlock.some((p) => p.includes("blockexport"));
+    record("export-png-und-jpg", ok, `Dateien ${q(nachBlock)} · PNG ${q(mp)} · JPG ${q(mj)}`);
   });
 }
 
@@ -2302,6 +2383,8 @@ async function main(): Promise<void> {
     await punktPanelTeuerBraucht();
     await punktEinbettung();
     await punktKnopfOeffnetPanel();
+    await punktEinstellungen();
+    await punktExport();
     await punktSchnappschuss();
     await punktErzeugen();
     await punktRueckfrage();
