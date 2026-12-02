@@ -4,6 +4,7 @@ import type { App } from "obsidian";
 import { guardProblemText, t } from "../i18n/strings";
 import { distinctGuardProblems } from "../core/protocol";
 import type { Target } from "../vendor/kit/panel-session";
+import { splitFileName } from "../vendor/kit/rel-path";
 import { checkSvg } from "../vendor/kit/svg-guard";
 import { vaultDirname } from "../vendor/kit/vault-path";
 import { rasterizeSvg, svgIntrinsicSize } from "../vendor/kit-obsidian/rasterize-svg";
@@ -22,13 +23,6 @@ export interface ExportImageDeps {
   notify: (message: string) => void;
   rasterize?: typeof rasterizeSvg;
   write?: typeof writeExportOutput;
-}
-
-/** Der Dateiname ohne Endung: bei einer Datei ihr eigener, bei einem Block der der Notiz. */
-function stemOf(path: string): string {
-  const file = path.slice(path.lastIndexOf("/") + 1);
-  const dot = file.lastIndexOf(".");
-  return dot > 0 ? file.slice(0, dot) : file;
 }
 
 /** Wirft nie: jeder Ausgang ist eine Meldung. */
@@ -54,7 +48,8 @@ export async function exportSvgImage(d: ExportImageDeps, target: Target, format:
   }
   const written = await (d.write ?? writeExportOutput)(d.app, raster.bytes, {
     destination: "besideNote",
-    baseName: stemOf(target.path),
+    // Bei einer Datei ihr eigener Name, bei einem Block der der Notiz.
+    baseName: splitFileName(target.path).stem,
     extension: format === "png" ? ".png" : ".jpg",
     mime: RASTER_MIME[format],
     noteDir: vaultDirname(target.path),
