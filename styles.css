@@ -140,6 +140,13 @@
   color: var(--text-warning);
 }
 
+.okit-review-path {
+  font-family: var(--font-monospace);
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+
 .okit-review-anchor {
   padding-inline-start: var(--size-4-2);
   border-inline-start: 2px solid var(--background-modifier-border);

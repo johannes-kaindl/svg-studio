@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.115.0, src/obsidian/review-list.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.116.0, src/obsidian/review-list.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /**
  * Prüfliste: Karten für Änderungen und Kommentare mit Annehmen, Ablehnen, Kommentar, Antworten und Erledigt — der Prüfen-Tab von
  * Diachronic, aber ohne Wissen über CriticMarkup, Notizen oder Editor. Der Baustein bekommt fertige Einträge und meldet Aktionen.
@@ -21,6 +21,8 @@
  * - **Änderungskarte:** Meta-Zeile „Autor · Zeit · Art“, der Ausschnitt über `renderRedline`, die Knöpfe Annehmen (`mod-cta`), Ablehnen und
  *   Kommentar. Bei `stale` stehen der Hinweis `strings.stale` darüber und Annehmen/Ablehnen sind gesperrt (Kommentar bleibt): die Stelle,
  *   auf die sich die Änderung bezieht, gibt es nicht mehr so, und eine Aktion landete am falschen Ort.
+ * - **Aktionskarten (Welle 40, kw40d, additiv):** `kindLabel` ersetzt die Art in der Meta-Zeile, `path` steht als eigene Zeile `div.okit-review-path` darunter, `lockedReason` sperrt Annehmen und Ablehnen wie `stale` und steht
+ *   an Stelle von `strings.stale` (ein Grund je Karte). Ohne die drei Felder antworten die Karten wortgleich (Goldstand `tests/fixtures/review-list-bestand.json`). Wer `path` nutzt, kopiert `REVIEW_LIST_CSS` neu.
  * - **Kommentarkarte:** das Zitat der Stelle (oder `strings.orphan`, wenn `anchorText` `null` ist), der Faden, die Knöpfe Antworten und
  *   Erledigt. Ein erledigter Kommentar (`resolved`) trägt `is-resolved` und ist **eingeklappt**: eine Zeile (Autor und erste Zeile des
  *   ersten Beitrags) und „Wieder öffnen“.
@@ -76,6 +78,14 @@ export interface ReviewChange {
   /** Was der Nutzer mit dieser Änderung entschieden hat (K16, 0.79.0). Ohne Wert ist die Karte wie bisher: offen, ohne `aria-pressed`. Der Zustand liegt
    *  beim Aufrufer; die Karte zeigt ihn und lässt die Knöpfe bedienbar, die Entscheidung ist also umkehrbar. */
   decision?: "accepted" | "rejected";
+  /** Beschriftung der Art dieser Karte, wenn „Einfügung / Löschung / Ersetzung“ (`strings.kind`) nicht reicht (Welle 40, kw40d, Aktionskarten von vault-crews: „Anlegen“, „Anhängen“, „Abschnitt“,
+   *  „Frontmatter“, „Verschieben“). Ersetzt `strings.kind[changeKind]` in der Meta-Zeile dieser Karte; die Beschriftung der Redline-Segmente bleibt. Leer oder fehlend: wie bisher. */
+  kindLabel?: string;
+  /** Der Pfad, auf den sich die Karte bezieht, als eigene Zeile unter der Meta-Zeile (`div.okit-review-path`, Monospace, bricht um). Fehlt er oder ist er leer, entfällt die Zeile. */
+  path?: string;
+  /** Der Grund, warum diese Karte nicht entschieden werden kann („Pfad außerhalb des Schreibbereichs“, „Notiz hat sich geändert“). Sperrt Annehmen und Ablehnen wie `stale` (Kommentar bleibt) und steht
+   *  an Stelle von `strings.stale` über der Meta-Zeile. Ein Grund je Karte statt eines Textes für alle. Fehlt er oder ist er leer, gilt allein `stale`. */
+  lockedReason?: string;
 }
 
 export interface ReviewComment {
@@ -345,20 +355,23 @@ export function buildReviewList(parent: HTMLElement, opts: ReviewListOptions): H
         card.setAttribute("data-author", String(item.authorSlot));
       }
       const body = main(card, item.id);
-      if (item.stale) body.createDiv({ cls: "okit-review-stale", text: strings.stale });
+      const lockedReason = item.lockedReason !== undefined && item.lockedReason !== "" ? item.lockedReason : null;
+      if (lockedReason !== null) body.createDiv({ cls: "okit-review-stale", text: lockedReason });
+      else if (item.stale) body.createDiv({ cls: "okit-review-stale", text: strings.stale });
       const meta = body.createDiv({ cls: "okit-review-meta" });
       meta.createSpan({ cls: "okit-review-author", text: item.author });
       meta.createSpan({ cls: "okit-review-sep", text: " · ", attr: { "aria-hidden": "true" } });
       meta.createSpan({ cls: "okit-review-when", text: item.when });
       meta.createSpan({ cls: "okit-review-sep", text: " · ", attr: { "aria-hidden": "true" } });
-      meta.createSpan({ cls: "okit-review-kind", text: strings.kind[item.changeKind] });
+      meta.createSpan({ cls: "okit-review-kind", text: item.kindLabel !== undefined && item.kindLabel !== "" ? item.kindLabel : strings.kind[item.changeKind] });
+      if (item.path !== undefined && item.path !== "") body.createDiv({ cls: "okit-review-path", text: item.path });
       if (item.decision && strings.decided) body.createDiv({ cls: "okit-review-decided", text: strings.decided[item.decision] });
       renderRedline(body, item.segments, {
         colorByAuthor: opts.colorByAuthor === true,
         labels: { del: strings.kind.deletion, ins: strings.kind.insertion },
       });
       const actions = card.createDiv({ cls: "okit-review-actions" });
-      const stale = item.stale === true;
+      const stale = item.stale === true || lockedReason !== null;
       const acceptBtn = button(actions, "mod-cta okit-review-accept", strings.accept, act("accept", item.id), stale);
       const rejectBtn = button(actions, "okit-review-reject", strings.reject, act("reject", item.id), stale);
       if (item.decision) {
@@ -487,6 +500,13 @@ export const REVIEW_LIST_CSS = `
 .okit-review-stale {
   font-size: var(--font-ui-smaller);
   color: var(--text-warning);
+}
+
+.okit-review-path {
+  font-family: var(--font-monospace);
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
 }
 
 .okit-review-anchor {

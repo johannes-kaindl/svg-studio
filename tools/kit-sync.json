@@ -1,10 +1,10 @@
 {
   "sources": {
     "obsidian-kit": {
-      "ref": "0.115.0"
+      "ref": "0.116.0"
     },
     "code-kit": {
-      "ref": "0.96.0"
+      "ref": "0.97.0"
     }
   },
   "targets": [
@@ -54,7 +54,11 @@
         "settings_schema",
         "num",
         "is-record",
-        "regexp-escape"
+        "regexp-escape",
+        "filename-template",
+        "fold-case",
+        "rel-path",
+        "run-exclusive"
       ]
     },
     {
@@ -102,7 +106,10 @@
         "override-guard",
         "note-edit",
         "filename-sanitizer-source",
-        "link-target"
+        "link-target",
+        "llm-settings",
+        "output-target",
+        "vault-path"
       ],
       "rewrite": [
         [
@@ -177,7 +184,14 @@
         "path-reservation",
         "plugin-settings",
         "resolve-link",
-        "main-markdown-view"
+        "main-markdown-view",
+        "llm-ask",
+        "sidebar-view",
+        "rasterize-svg",
+        "raster-canvas",
+        "export-output",
+        "share-export",
+        "replace-file-safely"
       ],
       "rewrite": [
         [

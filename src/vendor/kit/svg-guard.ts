@@ -1,4 +1,4 @@
-// vendored from code-kit@0.96.0, src/ts/web/svg-guard.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from code-kit@0.97.0, src/ts/web/svg-guard.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { CSS_RISKY, CSS_RISKY_PLAIN, isLocalRef, normalizeUrlRef, trimUrlLikeBrowser } from "./safe-markdown";
 import { cssFragmentIds, decodeFragmentId, parseCssDeclarations, parseCssRules, type CssRule } from "./css-rules";
 import { errorMessage } from "./error-message";
@@ -46,7 +46,8 @@ import { errorMessage } from "./error-message";
  *    `url(#id)` calls are taken out, plus `expression(` and `-moz-binding`. Other attributes get `CSS_RISKY_PLAIN`.
  *  - Limits: bytes, elements (the root counts, and so does every expansion of a `<use>`, followed through EVERY
  *    reference attribute it carries, whichever one an engine renders: ten levels of ten `<use>` are 10^9 rendered
- *    instances in 101 elements) and nesting depth.
+ *    instances in 101 elements), nesting depth and the attributes on one element (`maxAttributes`: reading them is quadratic in Chromium, so they are counted
+ *    with `attributes.length` and refused before any is read).
  *  - Render cost (`too-costly`): a document that stays inside those limits can still freeze the display, because a
  *    reference multiplies work the element count does not see: a `marker` is drawn at every vertex, a `mask`, a
  *    `clipPath` and a filter are applied once per element that names them, and each of those can name the next
@@ -100,6 +101,12 @@ export interface SvgGuardOptions {
   maxElements?: number;
   /** Nesting depth of elements (the root is level 1). Default 200. */
   maxDepth?: number;
+  /** Attributes on ONE element (namespace declarations count). Default 1 000; `Infinity` switches the check off. Reading the attributes of an element is quadratic in
+   *  their number in Chromium (`Array.from(el.attributes)`: 274 / 985 / 3 201 ms for 10 / 20 / 40 thousand, measured 2026-12-02 with chrome-headless-shell 153, because every
+   *  `Attr` object is looked up by a walk over the ones made before; there is no linear way to read names AND values through the DOM), so an element with 50 000 attributes
+   *  (789 KB, inside every other limit) held the main thread 17 s. The limit is checked with `attributes.length`, which costs nothing, before any attribute is read. No
+   *  real drawing comes near it: the most attributes on one element in 28 930 SVG files on the measuring machine was 31. Refused with `too-large`. */
+  maxAttributes?: number;
   /** Estimated drawing cost, in `SVG_RENDER_COST` units (about a microsecond of Chromium time at 600 px width). Default
    *  1 000 000, about a second on the measuring machine; `Infinity` switches the check off. */
   maxRenderCost?: number;
@@ -244,6 +251,7 @@ const XML_NS = "http://www.w3.org/XML/1998/namespace";
 const DEFAULT_MAX_BYTES = 1_000_000;
 const DEFAULT_MAX_ELEMENTS = 5_000;
 const DEFAULT_MAX_DEPTH = 200;
+const DEFAULT_MAX_ATTRIBUTES = 1_000;
 const DEFAULT_MAX_RENDER_COST = 1_000_000;
 
 /** Case-sensitive local names (SVG names are camelCase). `a`, `image`, `foreignObject`, `script` and the animation
@@ -1457,6 +1465,7 @@ export function checkSvg(input: string, options: SvgGuardOptions = {}): SvgGuard
   const maxBytes = options.maxBytes ?? DEFAULT_MAX_BYTES;
   const maxElements = options.maxElements ?? DEFAULT_MAX_ELEMENTS;
   const maxDepth = options.maxDepth ?? DEFAULT_MAX_DEPTH;
+  const maxAttributes = options.maxAttributes ?? DEFAULT_MAX_ATTRIBUTES;
   const maxRenderCost = options.maxRenderCost ?? DEFAULT_MAX_RENDER_COST;
 
   // UTF-8 is never shorter than UTF-16 in code units, so a long string is rejected without encoding it.
@@ -1483,6 +1492,12 @@ export function checkSvg(input: string, options: SvgGuardOptions = {}): SvgGuard
   const all = [root, ...Array.from(root.getElementsByTagName("*"))];
   if (all.length > maxElements) {
     return { ok: false, problems: [{ code: "too-many-elements", detail: `${all.length} elements exceed the limit of ${maxElements}` }] };
+  }
+
+  // Before ANY attribute is read (see `maxAttributes`): `length` is free, reading the attributes is quadratic.
+  for (const el of all) {
+    const count = el.attributes.length;
+    if (count > maxAttributes) return { ok: false, problems: [{ code: "too-large", element: el.localName, detail: `${count} attributes on one <${el.localName}> exceed the limit of ${maxAttributes}` }] };
   }
 
   const walked = walkNodes(doc, maxDepth);

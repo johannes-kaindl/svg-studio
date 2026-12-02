@@ -1,5 +1,4 @@
-// Einstellungen, zweigleisig (REGISTRY „Zweigleisige deklarative Settings“): `getSettingDefinitions()` ist die einzige Definition, `display()` zeichnet
-// dieselbe Struktur für Obsidian < 1.13 nach. Die Hilfe-Zeile steht zuerst (UI-STANDARD § 8), dann „Übernehmen als“, dann der Abschnitt „Sprachmodell“
+// Einstellungen, deklarativ: `getSettingDefinitions()` ist die einzige Definition, der Host zeichnet daraus (Floor 1.15.1, kein `display()`). Die Hilfe-Zeile steht zuerst (UI-STANDARD § 8), dann „Übernehmen als“, dann der Abschnitt „Sprachmodell“
 // der Kit-Verbindung (Endpunkte, Modell, Anfrage-Einstellungen; ein `render`-Notausgang der deklarativen Liste).
 import { PluginSettingTab, type App, type Plugin, type Setting, type SettingDefinitionItem } from "obsidian";
 import { DEFAULT_SETTINGS, loadSettings, type SvgStudioSettings } from "../core/settings";
@@ -7,7 +6,7 @@ import { getLang, t } from "../i18n/strings";
 import { githubHelpUrls, HELP_SETTING_TEXTS_DE, HELP_SETTING_TEXTS_EN, helpSettingDefinition } from "../vendor/kit-obsidian/help-setting";
 import type { LlmConnection } from "../vendor/kit-obsidian/llm-connection";
 import { statusBarSettingDefinition } from "../vendor/kit-obsidian/status-bar-item";
-import { renderSettingDefinitions, settingBodyHost } from "../vendor/kit-obsidian/settings_walker";
+import { settingBodyHost } from "../vendor/kit-obsidian/settings_walker";
 
 export interface SettingsHost extends Plugin {
   settings: SvgStudioSettings;
@@ -18,8 +17,6 @@ export interface SettingsHost extends Plugin {
 }
 
 export class SvgStudioSettingTab extends PluginSettingTab {
-  private cleanupPrevious: () => void = () => {};
-
   constructor(app: App, private readonly host: SettingsHost) {
     super(app, host);
   }
@@ -65,11 +62,5 @@ export class SvgStudioSettingTab extends PluginSettingTab {
   override hide(): void {
     super.hide?.();
     this.host.llm.hideSettings();
-  }
-
-  display(): void {
-    this.cleanupPrevious();
-    this.containerEl.empty();
-    this.cleanupPrevious = renderSettingDefinitions(this.containerEl, this.getSettingDefinitions(), this, this.app);
   }
 }
