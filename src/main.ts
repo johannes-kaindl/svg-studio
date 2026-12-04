@@ -3,6 +3,7 @@ import { DEFAULT_SETTINGS, loadSettings, type SvgStudioSettings } from "./core/s
 import { getLang, initStrings, t } from "./i18n/strings";
 import type { SvgSession } from "./core/session";
 import { buildAcceptEnv, svgAcceptWays } from "./obsidian/accept";
+import { cliState, svgCliActions, type SvgCliDeps } from "./obsidian/cli";
 import { installEmbedButtons } from "./obsidian/embed-button";
 import { exportSvgImage, type ImageFormat } from "./obsidian/export-image";
 import { BLOCK_LANG, fileTarget, registerFileMenu, targetFromContext } from "./obsidian/entry";
@@ -28,6 +29,7 @@ import { openPluginSettings } from "./vendor/kit-obsidian/plugin-settings";
 import { resolveLinkTarget } from "./vendor/kit-obsidian/resolve-link";
 import { mainMarkdownView } from "./vendor/kit-obsidian/main-markdown-view";
 import { openSidebarView } from "./vendor/kit-obsidian/sidebar-view";
+import { registerCliActions } from "./vendor/kit-obsidian/cli-actions";
 
 export default class SvgStudioPlugin extends Plugin {
   settings: SvgStudioSettings = DEFAULT_SETTINGS;
@@ -95,7 +97,7 @@ export default class SvgStudioPlugin extends Plugin {
       lang: getLang(),
       fresh: freshSession,
       run: (call) => runSvgPrompt(call, { llm: this.llm, readTargetText: (target) => readTargetText(this.app, target), contextLimit: () => this.modelContextLimit() }),
-      model: () => { const source = this.llm.source(); return source.sentModel || source.model; },
+      model: () => this.modelName(),
     });
     // Der Manager kommt, geht oder wechselt den Endpunkt: frisch auflösen, die Modellzeile eines offenen Panels lädt ihre Liste neu.
     this.register(onEndpointManagerChanged(this.app, () => {
@@ -195,6 +197,21 @@ export default class SvgStudioPlugin extends Plugin {
       label: t("embed.edit"),
     });
     registerFileMenu(this, (file) => { void this.openPanel(fileTarget(file)); }, (file, format) => { void this.exportImage(fileTarget(file), format); });
+
+    // Die Befehle am Obsidian-CLI (`svg-studio:status` und die Aktionen aus `obsidian/cli.ts`); ohne die API wird nichts angemeldet.
+    const cli: SvgCliDeps = {
+      settings: () => this.settings,
+      host: () => this.host,
+      model: () => this.modelName(),
+      panelOpen: () => this.panels().length > 0,
+    };
+    registerCliActions(this, svgCliActions(cli), { state: () => cliState(cli) });
+  }
+
+  /** Der Modellname, den die nächste Anfrage mitschickt (Lauf-Anzeige und `svg-studio:status`); vor der ersten Auflösung leer. */
+  private modelName(): string {
+    const source = this.llm.source();
+    return source.sentModel || source.model;
   }
 
   /** Das SVG des Ziels als PNG oder JPG neben die Notiz legen (Kit `rasterize-svg` und `export-output`). */

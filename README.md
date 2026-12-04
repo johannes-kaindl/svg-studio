@@ -42,7 +42,7 @@ A language model writes the SVG; SVG Studio keeps it exact. The SVG itself is th
 
 ### Community Plugins
 
-> Not yet in the community directory. Until the review is through, use one of the other ways below; afterwards: Settings → Community plugins → Browse → „SVG Studio“.
+Settings → Community plugins → Browse → „SVG Studio“.
 
 ### Manual
 
@@ -76,6 +76,26 @@ To change an SVG later, put the cursor in an `svg-studio` block or on an embedde
 | Apply new SVG as | Where **Apply** puts an SVG created from scratch: a file in the attachment folder, a code block at the cursor, or ask every time. | File in the attachment folder |
 | Show SVG in notes automatically | Off: a button instead of the image, so a drawing that freezes Obsidian can be edited or removed without opening it. | On |
 | Language model | Endpoint, model and request settings (from LLM Endpoint Manager, if installed). | — |
+
+## Command line
+
+The plugin adds commands to Obsidian's command line interface (it has to be switched on in Obsidian's general settings). The commands need Obsidian 1.12.2 or newer (this plugin needs 1.15.1 anyway). They run as `obsidian <command>`, work against the running desktop app and answer in English. In a vault that is not the default vault only `vault=<name>` **in the first position** reaches them; without it the command line answers `Error: Command … not found`. The exit code of the command line is 0 even for errors and stderr stays empty; `obsidian-shell run` turns such an answer into exit code 20. Add `format=json` for scripts and read `ok` in that answer.
+
+| Command | Parameters | What it does |
+|---|---|---|
+| `svg-studio:status` | | Lists the commands, the switches of the plugin and the state of the open session |
+| `svg-studio:check` | one of `path=`, `file=`; `limit=` | Reads one SVG file: well-formed, accepted by the sanitizer, elements without a name, duplicate names, editor data |
+| `svg-studio:apply-preview` | `limit=` | Reads: what **Apply** would do now with the rounds of the open session, against the current text of its target |
+| `svg-studio:export` | one of `path=`, `file=`; `as=png` or `as=jpg` (required); `dry-run` | Writes a picture beside the SVG file, under a free name; nothing is overwritten |
+| `svg-studio:assign-names` | one of `path=`, `file=`; `limit=`; `dry-run` | Preview only: which elements would get a name |
+| `svg-studio:strip-editor-data` | one of `path=`, `file=`; `limit=`; `dry-run` | Preview only: how the editor data (Inkscape, RDF metadata) would be removed |
+
+`path=` is an exact path from the vault root, `file=` is resolved like a wikilink. `limit=` caps the lists of an answer (default 50, at most 500).
+
+- **Applying stays in the panel.** `assign-names` and `strip-editor-data` never write: with `dry-run` they answer with the plan, without it with `needs-review` and the same plan. There is no command that applies rounds, decides on a change or calls a model.
+- **Export:** `dry-run` names the file the real call would write. It does not draw the picture, so a drawing that is too large or too costly is refused only by the real call.
+- **Files only.** `svg-studio` blocks in notes cannot be named from the command line. `apply-preview` names the block if the open session works on one.
+- **No answer carries an endpoint address, a key, a prompt or a model answer.** The status shows the model name once the plugin has asked an endpoint in this session, and the number of own endpoint rows.
 
 ## How it works
 

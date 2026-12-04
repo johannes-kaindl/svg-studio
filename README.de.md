@@ -42,7 +42,7 @@ Ein Sprachmodell schreibt das SVG, SVG Studio hält es exakt. Das SVG selbst ist
 
 ### Community-Plugins
 
-> Noch nicht im Community-Verzeichnis. Bis die Prüfung durch ist, nimm einen der anderen Wege; danach: Einstellungen → Community-Plugins → Durchsuchen → „SVG Studio“.
+Einstellungen → Community-Plugins → Durchsuchen → „SVG Studio“.
 
 ### Manuell
 
@@ -76,6 +76,21 @@ Um ein SVG später zu ändern, setze den Cursor in einen `svg-studio`-Block oder
 | Neues SVG übernehmen als | Wohin **Übernehmen** ein neu erzeugtes SVG legt: Datei im Anhangordner, Codeblock am Cursor oder jedes Mal fragen. | Datei im Anhangordner |
 | SVG in Notizen automatisch anzeigen | Aus: statt des Bildes ein Knopf, damit sich ein Bild, das Obsidian einfriert, bearbeiten oder entfernen lässt, ohne es zu öffnen. | An |
 | Sprachmodell | Endpunkt, Modell und Anfrageeinstellungen (aus LLM Endpoint Manager, wenn installiert). | — |
+
+## Kommandozeile
+
+Das Plugin meldet Befehle am Obsidian-CLI an (in den allgemeinen Einstellungen von Obsidian einzuschalten). Die Befehle brauchen Obsidian ab 1.12.2 (das Plugin braucht ohnehin 1.15.1). Sie laufen als `obsidian <befehl>` gegen die laufende Desktop-App und antworten auf Englisch. In einem Vault, der nicht der Standard-Vault ist, erreicht sie nur `vault=<name>` **an erster Stelle**; ohne antwortet das CLI `Error: Command … not found`. Der Exit-Code des CLI ist auch bei Fehlern 0 und stderr leer; `obsidian-shell run` macht daraus Exit 20. Mit `format=json` kommt ein Umschlag für Skripte.
+
+| Befehl | Parameter | Wirkung |
+|---|---|---|
+| `svg-studio:status` | | Befehle, Schalter und Stand der offenen Sitzung |
+| `svg-studio:check` | `path=` oder `file=`; `limit=` | Liest eine SVG-Datei: wohlgeformt, vom Bereiniger angenommen, Elemente ohne Namen, doppelte Namen, Editor-Angaben |
+| `svg-studio:apply-preview` | `limit=` | Liest: was **Übernehmen** jetzt mit den Runden der Sitzung täte |
+| `svg-studio:export` | `path=` oder `file=`; `as=png` oder `as=jpg` (Pflicht); `dry-run` | Schreibt ein Bild neben die SVG-Datei, unter einem freien Namen; nichts wird überschrieben |
+| `svg-studio:assign-names` | `path=` oder `file=`; `limit=`; `dry-run` | Nur Vorschau: welche Elemente einen Namen bekämen |
+| `svg-studio:strip-editor-data` | `path=` oder `file=`; `limit=`; `dry-run` | Nur Vorschau: wie die Editor-Angaben entfernt würden |
+
+Angewendet wird nur im Panel: Die beiden Vorschau-Befehle antworten ohne `dry-run` mit `needs-review`. Kein Befehl ruft ein Modell. Der Probelauf des Exports zeichnet nicht, ein zu großes oder zu aufwendiges Bild lehnt erst der echte Aufruf ab. `svg-studio`-Blöcke in Notizen sind vom CLI aus nicht ansprechbar. Keine Antwort trägt eine Endpunkt-Adresse, einen Schlüssel, einen Auftragstext oder eine Modellantwort.
 
 ## So funktioniert es
 

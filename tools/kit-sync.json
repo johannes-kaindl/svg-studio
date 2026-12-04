@@ -58,7 +58,11 @@
         "filename-template",
         "fold-case",
         "rel-path",
-        "run-exclusive"
+        "run-exclusive",
+        {
+          "name": "cli-contract",
+          "ref": "0.103.0"
+        }
       ]
     },
     {
@@ -191,7 +195,11 @@
         "raster-canvas",
         "export-output",
         "share-export",
-        "replace-file-safely"
+        "replace-file-safely",
+        {
+          "name": "cli-actions",
+          "ref": "0.121.0"
+        }
       ],
       "rewrite": [
         [
@@ -216,7 +224,10 @@
         "kit-css",
         "linear-probe",
         "window-timers",
-        "obsidian-mock"
+        {
+          "name": "obsidian-mock",
+          "ref": "0.121.0"
+        }
       ]
     }
   ]
