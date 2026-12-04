@@ -92,6 +92,28 @@ The plugin adds commands to Obsidian's command line interface (it has to be swit
 
 `path=` is an exact path from the vault root, `file=` is resolved like a wikilink. `limit=` caps the lists of an answer (default 50, at most 500).
 
+```text
+$ obsidian vault=<vault> svg-studio:check path=art/clean.svg
+art/clean.svg: nothing to report.
+```
+
+A dry run of the export and the export itself (answers shortened to the fields that carry the result):
+
+```text
+$ obsidian vault=<vault> svg-studio:export path=art/clean.svg as=png dry-run format=json
+{"ok":true,"effect":"none","dry_run":true,"planned":{"effect":"created","paths":["art/clean.png"]}, …}
+
+$ obsidian vault=<vault> svg-studio:export path=art/clean.svg as=png format=json
+{"ok":true,"effect":"created","paths":["art/clean.png"],"data":{"width":1024,"height":1024, …}, …}
+```
+
+A preview of a rule, called without `dry-run`, writes nothing and sends you to the panel:
+
+```text
+$ obsidian vault=<vault> svg-studio:assign-names path=art/unnamed.svg format=json
+{"ok":false,"error":{"code":"needs-review", …},"needs_review":["art/unnamed.svg"],"data":{"assigned":["circle-1","rect-1"], …}, …}
+```
+
 - **Applying stays in the panel.** `assign-names` and `strip-editor-data` never write: with `dry-run` they answer with the plan, without it with `needs-review` and the same plan. There is no command that applies rounds, decides on a change or calls a model.
 - **Export:** `dry-run` names the file the real call would write. It does not draw the picture, so a drawing that is too large or too costly is refused only by the real call.
 - **Files only.** `svg-studio` blocks in notes cannot be named from the command line. `apply-preview` names the block if the open session works on one.
