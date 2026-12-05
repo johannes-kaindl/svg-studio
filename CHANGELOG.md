@@ -4,6 +4,8 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [0.6.1] — 2026-12-05
+
 ### Security
 
 - A crafted SVG could bypass the cost limit of the sanitizer and freeze the Obsidian window. Version 0.6.0 and earlier are affected, updating is recommended (shared CSS reader, code-kit 0.107.0).
