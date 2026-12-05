@@ -1,7 +1,6 @@
-/* SVG Studio — styles.css.
- * Die Blöcke "Kit" sind wortgleiche Kopien der `*_CSS`-Konstanten aus dem vendorten Kit (Kit-Vertrag, `.claude/rules/store-css.md`); nicht von Hand ändern. */
+/* Erzeugt von scripts/build-styles.mjs aus den vendorten CSS-Konstanten — nicht hier ändern, die Quelle liegt in obsidian-kit. Nur Theme-Variablen (UI-STANDARD §3). */
 
-/* Kit: REDLINE_CSS (redline.ts) */
+/* ── REDLINE_CSS (src/vendor/kit-obsidian/redline.ts) ── */
 .okit-redline {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -48,7 +47,7 @@
 .theme-dark .okit-redline-del[data-author="0"], .theme-dark .okit-redline-ins[data-author="0"] { color: color-mix(in srgb, var(--color-blue) 75%, var(--text-normal)); }
 .theme-dark .okit-redline-del[data-author="5"], .theme-dark .okit-redline-ins[data-author="5"] { color: color-mix(in srgb, var(--color-pink) 90%, var(--text-normal)); }
 
-/* Kit: REVIEW_LIST_CSS (review-list.ts) */
+/* ── REVIEW_LIST_CSS (src/vendor/kit-obsidian/review-list.ts) ── */
 .okit-review {
   display: flex;
   flex-direction: column;
@@ -265,7 +264,7 @@
 .okit-review-card[data-author="4"] { border-inline-start: 3px solid var(--color-yellow); }
 .okit-review-card[data-author="5"] { border-inline-start: 3px solid var(--color-pink); }
 
-/* Kit: SEGMENTED_CONTROL_CSS (segmented-control.ts) */
+/* ── SEGMENTED_CONTROL_CSS (src/vendor/kit-obsidian/segmented-control.ts) ── */
 .okit-segmented {
   display: inline-flex; flex-wrap: nowrap; align-items: stretch;
   border: 1px solid var(--background-modifier-border); border-radius: var(--radius-s);
@@ -292,8 +291,24 @@
   min-width: calc(var(--size-4-10) + var(--size-4-1));
   padding-inline: var(--size-4-3);
 }
+/* Obsidian zieht die Knöpfe einer Einstellungszeile am Telefon (.is-phone .modal) und in einem Behälter bis 400 px (Containerabfrage, auch am Desktop) auf volle Breite. Im Schalter mit overflow hidden lag damit der zweite Knopf außerhalb des Rahmens. Fünf Klassenteile gewinnen gegen beide Obsidian-Regeln (je vier). */
+.setting-item .setting-item-control .okit-segmented[role="radiogroup"] button.okit-segmented-btn { width: auto; max-width: none; }
+/* Reicht in der gestapelten Zeile die Breite nicht, bricht der Schalter in weitere Reihen um: jede Beschriftung bleibt ganz, nur eine, die allein nicht in die Zeile passt, bricht an Wortgrenzen. Die breite Zeile am Desktop bleibt unberührt. Die Trennlinien liegen oben und vorn an jedem Knopf; die am Rand liegenden schneidet der Rahmen ab. */
+.is-phone .modal .setting-item .setting-item-control .okit-segmented[role="radiogroup"] { flex-wrap: wrap; max-width: 100%; }
+.is-phone .modal .setting-item .setting-item-control .okit-segmented[role="radiogroup"] button.okit-segmented-btn {
+  flex: 1 1 auto; height: auto; white-space: normal; overflow-wrap: break-word; line-height: var(--line-height-tight); text-align: center;
+  border-block-start: 1px solid var(--background-modifier-border); border-inline-start: 1px solid var(--background-modifier-border); margin-block-start: -1px; margin-inline-start: -1px;
+}
+@container (max-width: 400px) {
+  .setting-item .setting-item-control .okit-segmented[role="radiogroup"] { flex-wrap: wrap; max-width: 100%; }
+  .setting-item .setting-item-control .okit-segmented[role="radiogroup"] button.okit-segmented-btn {
+    flex: 1 1 auto; height: auto; white-space: normal; overflow-wrap: break-word; line-height: var(--line-height-tight); text-align: center;
+    border-block-start: 1px solid var(--background-modifier-border); border-inline-start: 1px solid var(--background-modifier-border); margin-block-start: -1px; margin-inline-start: -1px;
+  }
+  body:not(.is-mobile) .setting-item .setting-item-control .okit-segmented[role="radiogroup"] button.okit-segmented-btn { min-height: var(--input-height); }
+}
 
-/* Kit: STATUS_INDICATOR_CSS (status-indicator.ts) */
+/* ── STATUS_INDICATOR_CSS (src/vendor/kit-obsidian/status-indicator.ts) ── */
 .okit-status { display: flex; gap: var(--size-2-2); align-items: center; font-size: var(--font-ui-small); color: var(--text-muted); }
 .okit-status-icon { display: inline-flex; align-items: center; }
 .okit-status-icon svg { width: 14px; height: 14px; }
@@ -304,7 +319,7 @@
 @keyframes okit-status-spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .okit-status.is-checking .okit-status-icon svg { animation: none; } }
 
-/* Kit: MODEL_BAR_CSS (model-bar.ts) */
+/* ── MODEL_BAR_CSS (src/vendor/kit-obsidian/model-bar.ts) ── */
 .okit-model-bar { position: relative; width: 100%; min-width: 0; container-type: inline-size; container-name: okit-model-bar; }
 .okit-model-bar-row { display: flex; flex-wrap: nowrap; align-items: center; gap: var(--size-2-2) var(--size-4-1); min-width: 0; }
 .okit-model-bar-label { flex: 0 0 auto; color: var(--text-muted); font-size: var(--font-ui-small); white-space: nowrap; }
@@ -331,7 +346,7 @@
 @container okit-model-bar (width < 200px) { .okit-model-bar-row { flex-wrap: wrap; } }
 .okit-model-bar-status { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; border: 0; overflow: hidden; white-space: nowrap; }
 
-/* Kit: THINKING_CONTROL_CSS (thinking-control.ts) */
+/* ── THINKING_CONTROL_CSS (src/vendor/kit-obsidian/thinking-control.ts) ── */
 .okit-thinking-control { display: inline-flex; align-items: center; }
 .okit-thinking-toggle {
   display: inline-flex; align-items: center; gap: var(--size-2-1);
@@ -347,7 +362,7 @@
 .okit-thinking-icon { display: inline-flex; align-items: center; margin-inline-end: var(--size-2-1); color: var(--icon-color); }
 .okit-thinking-icon svg { width: var(--icon-xs); height: var(--icon-xs); }
 
-/* Kit: STREAM_AREA_CSS (stream-area.ts) */
+/* ── STREAM_AREA_CSS (src/vendor/kit-obsidian/stream-area.ts) ── */
 .okit-stream { display: flex; flex-direction: column; min-height: 0; gap: var(--size-4-2); }
 .okit-stream-body {
   flex: 1 1 auto; min-height: 0; overflow-y: auto;
@@ -384,14 +399,14 @@
    Statuszeile nicht nutzt (Befund aus der ersten Adoption, 2026-09-11). */
 .okit-stream-status:empty, .okit-stream-reasoning-slot:empty { display: none; }
 
-/* Kit: COPY_BUTTON_CSS (copy-button.ts) */
+/* ── COPY_BUTTON_CSS (src/vendor/kit-obsidian/copy-button.ts) ── */
 .okit-copy-button { color: var(--text-faint); height: auto; padding: var(--size-2-1) var(--size-2-2); }
 .okit-copy-button.is-copied { color: var(--text-success); }
 .okit-copy-button .svg-icon { width: var(--icon-xs); height: var(--icon-xs); }
 .is-mobile .okit-copy-button { position: relative; }
 .is-mobile .okit-copy-button::after { content: ""; position: absolute; top: 50%; left: 50%; width: calc(var(--size-4-10) + var(--size-4-1)); height: calc(var(--size-4-10) + var(--size-4-1)); transform: translate(-50%, -50%); }
 
-/* Kit: VERSION_LIST_CSS (version-list.ts) */
+/* ── VERSION_LIST_CSS (src/vendor/kit-obsidian/version-list.ts) ── */
 .okit-vlist {
   display: flex;
   flex-direction: column;
@@ -468,7 +483,7 @@
   white-space: nowrap;
 }
 
-/* Kit: CHAT_HOST_CSS (chat-host.ts) */
+/* ── CHAT_HOST_CSS (src/vendor/kit-obsidian/chat-host.ts) ── */
 /* Host-Abstand im Hauptbereich auf dem Handy (0.76.0, Befund der Realprobe am iPhone: 215 px leere Fläche zwischen Senden und Tastatur). Die schwebende Navigationsleiste liegt über dem unteren Rand und braucht Platz
    (--navbar-height plus die echte Safe-Area); bei offener Tastatur verkleinert Obsidian den App-Container selbst und die Leiste ist weg, dann braucht der Host nichts. Zwei Fallen: Obsidian setzt bei offener Tastatur
    die Variable --safe-area-inset-bottom auf die Tastaturhöhe (328 px, darum env() statt der Variable: es bleibt der echte Wert), und es gibt keine Tastaturklasse, nur --keyboard-height (0px, offen die Tastaturhöhe):
@@ -481,7 +496,7 @@
    Realprobe, ohne Home-Leiste 64 px. Die Emulation setzt nur die Variable auf 34 px (body.emulate-mobile), env() bleibt dort 0: ein Pilot stellt die Variable auf env() zurück, sonst misst er ein Gerät, das es nicht gibt. */
 .is-mobile.is-floating-nav .mod-root .view-content.okit-chat-host { box-sizing: border-box; padding-bottom: max(0px, calc(var(--navbar-height) + max(env(safe-area-inset-bottom), var(--size-4-3)) - 10 * var(--keyboard-height, 0px))); }
 
-/* Kit: REQUEST_SECTION_CSS (request-section.ts) */
+/* ── REQUEST_SECTION_CSS (src/vendor/kit-obsidian/request-section.ts) ── */
 .okit-request-warning { color: var(--text-warning); margin: var(--size-4-2) 0; }
 .okit-request-note { color: var(--text-muted); font-size: var(--font-ui-small); }
 .okit-request-own { border-color: var(--interactive-accent); }
@@ -493,7 +508,7 @@
 .okit-request-deviation-action { margin-inline-start: var(--size-4-2); }
 .okit-request-deviation { color: var(--text-muted); font-size: var(--font-ui-small); padding-left: var(--size-4-6); }
 
-/* Kit: COLLAPSIBLE_CSS (collapsible.ts) */
+/* ── COLLAPSIBLE_CSS (src/vendor/kit-obsidian/collapsible.ts) ── */
 .okit-collapsible-header {
   display: flex; align-items: center; gap: var(--size-4-2);
   cursor: pointer; padding: var(--size-4-2) 0;
@@ -510,7 +525,7 @@
 .okit-collapsible-body { padding-top: var(--size-4-2); }
 .okit-collapsible-body.is-collapsed { display: none; }
 
-/* Kit: ENDPOINT_LIST_CSS (endpoint-list.ts) */
+/* ── ENDPOINT_LIST_CSS (src/vendor/kit-obsidian/endpoint-list.ts) ── */
 /* Pro-Zeile-Status der Endpunkt-Fallback-Liste: Form trägt die Bedeutung, Farbe sekundär (WCAG 1.4.1). */
 .okit-ep-status { display: inline-flex; align-items: center; margin-right: 8px; vertical-align: middle; color: var(--text-muted); }
 .okit-ep-status svg { width: 14px; height: 14px; }
@@ -623,7 +638,7 @@
   text-overflow: ellipsis;
 }
 
-/* Kit: PROMPT_TEXT_CSS (prompt-text.ts) */
+/* ── PROMPT_TEXT_CSS (src/vendor/kit-obsidian/prompt-text.ts) ── */
 /* Ein Feld füllt die Zeile: eine Adresse oder ein Kommentar ist lang, und ein Feld von Standardbreite schnitt den Platzhalter ab (anysource-sideloader, asl-url-field). */
 .okit-prompt-field { display: block; width: 100%; box-sizing: border-box; }
 textarea.okit-prompt-field { resize: vertical; min-height: calc(var(--size-4-12) * 2); }
@@ -634,7 +649,7 @@ textarea.okit-prompt-field { resize: vertical; min-height: calc(var(--size-4-12)
 .okit-prompt-error { margin: var(--size-4-1) 0 0; color: var(--text-error); font-size: var(--font-ui-small); }
 .okit-prompt-error:empty { display: none; }
 
-/* Kit: PROMPT_PANEL_CSS (prompt-panel.ts) */
+/* ── PROMPT_PANEL_CSS (src/vendor/kit-obsidian/prompt-panel.ts) ── */
 /* Auftrags-Fenster (buildPromptPanel): nur Theme-Variablen und Obsidians Größenvariablen. Die Kit-Bausteine darin (Modellzeile, Antwortbereich, Rundenliste, Status) bringen ihr Aussehen aus ihren eigenen Konstanten mit. */
 /* Obsidian blendet is-hidden nicht global aus: jeder Baustein setzt die Regel selbst. */
 .okit-prompt-panel .is-hidden {
@@ -830,6 +845,23 @@ textarea.okit-prompt-field { resize: vertical; min-height: calc(var(--size-4-12)
   position: static;
 }
 
+/* ── SETTING_BODY_HOST_CSS (src/vendor/kit-obsidian/setting-body-host.ts) ── */
+/* Der Wirt steht in der Kartengruppe wie eine Zeile: seitlicher Abstand und Trennlinie wie bei den Nachbarn. flow-root hält die Abstände der Kinder im Wirt. */
+.setting-group .okit-setting-body:not(.setting-item) { display: flow-root; position: relative; padding-inline: var(--setting-items-padding-x); }
+.setting-group .okit-setting-body:not(.setting-item):not(:first-child)::before {
+  content: ""; position: absolute; top: calc(-1 * var(--border-width)); inset-inline: var(--setting-items-padding-x);
+  border-top: var(--setting-items-divider-width) solid var(--setting-items-divider-color);
+}
+/* Eigene Zeilen im Block stehen schon eingerückt: ihr seitlicher Abstand entfällt, auch in einer Hülle. */
+.setting-group .okit-setting-body:not(.setting-item) > * { --setting-items-padding-x: 0px; }
+/* Anderer Inhalt bekommt oben und unten den Zeilenabstand; steht vorn oder hinten eine eigene Zeile, bringt sie ihn mit. */
+.setting-group .okit-setting-body:not(.setting-item) > :first-child:not(.setting-item) { margin-top: var(--setting-items-padding-y); }
+.setting-group .okit-setting-body:not(.setting-item) > :last-child:not(.setting-item) { margin-bottom: var(--setting-items-padding-y); }
+.setting-group .okit-setting-body:not(.setting-item) > :first-child:not(.setting-item) > .setting-item:first-child { padding-top: 0; }
+.setting-group .okit-setting-body:not(.setting-item) > :first-child:not(.setting-item) > .setting-item:first-child::before { content: none; }
+.setting-group .okit-setting-body:not(.setting-item) > :last-child:not(.setting-item) > .setting-item:last-child { padding-bottom: 0; }
+
+/* ── SVG_STUDIO_CSS (src/vendor/kit-app/svg-studio/styles.ts) ── */
 /* ── SVG Studio ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── */
 /* Nur Theme-Variablen, keine festen Farben. */
 
@@ -930,7 +962,7 @@ textarea.okit-prompt-field { resize: vertical; min-height: calc(var(--size-4-12)
   gap: var(--size-4-2);
 }
 
-/* Bestand beim Öffnen: je Befund eine Karte mit Text und Knopf (nicht allein Farbe: der Text nennt den Befund, der Rand ist neutral). Der Platz dafür (`okit-prompt-panel-notices`) kommt vom Rahmen. */
+/* Bestand beim Öffnen: je Befund eine Karte mit Text und Knopf (nicht allein Farbe: der Text nennt den Befund, der Rand ist neutral). Der Platz dafür (okit-prompt-panel-notices) kommt vom Rahmen. */
 .svg-studio-notice {
   display: flex;
   flex-direction: column;
@@ -955,12 +987,12 @@ textarea.okit-prompt-field { resize: vertical; min-height: calc(var(--size-4-12)
 }
 
 /* Vorschau im Shadow Root: der Kasten ist der Host; seine Hintergrundfarbe setzt das Plugin als Inline-Stil (Wahl des Nutzers, nur Vorschau). */
-/* Der Wrapper im Licht-DOM schließt das SVG ein: `contain: paint` macht ihn zum Block für `position: fixed` und `absolute` im Shadow Root und schneidet Zeichnen und
-   Treffer ab. Ein `contain` am Host selbst hebt das SVG mit `:host { contain: none !important }` auf. */
+/* Der Wrapper im Licht-DOM schließt das SVG ein: contain: paint macht ihn zum Block für position: fixed und absolute im Shadow Root und schneidet Zeichnen und
+   Treffer ab. Ein contain am Host selbst hebt das SVG mit :host { contain: none !important } auf. */
 .svg-studio-stage-wrap {
   position: relative;
   contain: paint;
-  /* Höhe und Scrollen sitzen am Wrapper im Licht-DOM: das SVG kann `:host { max-height: none !important }` setzen, den Wrapper erreicht es nicht (Opus-Gesamtreview 2026-11-05, Befund 7). */
+  /* Höhe und Scrollen sitzen am Wrapper im Licht-DOM: das SVG kann :host { max-height: none !important } setzen, den Wrapper erreicht es nicht (Opus-Gesamtreview 2026-11-05, Befund 7). */
   max-height: 24em;
   overflow: auto;
   border-radius: var(--radius-s);

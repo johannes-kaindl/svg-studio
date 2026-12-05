@@ -15,9 +15,9 @@ import http from "node:http";
 import https from "node:https";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { applyChanges } from "../src/core/changes";
-import { CREATE_SYSTEM, REFINE_SYSTEM } from "../src/core/protocol";
-import { scanElements } from "../src/core/elements";
+import { applyChanges } from "../src/vendor/kit-app/svg-studio/core/changes";
+import { CREATE_SYSTEM, REFINE_SYSTEM } from "../src/vendor/kit-app/svg-studio/core/protocol";
+import { scanElements } from "../src/vendor/kit-app/svg-studio/core/elements";
 import {
   decomposable, extractChanges, extractSvg, idQuote, judgeEntries, pairElements,
   type Allowed, type Pairing, type Unrequested,
@@ -104,7 +104,7 @@ async function loadPrompts(): Promise<Prompts> {
 }
 
 async function loadSystem(): Promise<{ erzeugen: string; svg: string; json: string }> {
-  // Erzeugen und Verfeinern (vollständiges SVG) kommen aus dem Protokoll des Plugins (`src/core/protocol.ts`), wortgleich mit
+  // Erzeugen und Verfeinern (vollständiges SVG) kommen aus dem Protokoll des Plugins (`src/vendor/kit-app/svg-studio/core/protocol.ts`), wortgleich mit
   // system-prompt.md (ein Test hält beide gleich); der JSON-Abschnitt bleibt als Messartefakt in der Datei.
   const md = await readFile(join(LAB_DIR, "system-prompt.md"), "utf8");
   const sec = new Map<string, string>();

@@ -1,11 +1,11 @@
 // Auswertungs-Helfer des Messskripts (scripts/svg-lab.ts). LAB-CODE, nicht Teil des Plugins und nicht von der Gate geprüft.
-// Das Paaren und Zerlegen kommt seit Plan 2 (B3) aus `src/core/diff.ts` (`diffSvg`); hier bleibt nur die Übersetzung in die
+// Das Paaren und Zerlegen kommt seit Plan 2 (B3) aus `src/vendor/kit-app/svg-studio/core/diff.ts` (`diffSvg`); hier bleibt nur die Übersetzung in die
 // Einträge der Auswertung: wie oft eine Modellantwort NICHT in eine Änderungsliste zerlegbar ist (Spec § 6.2, Entscheidung Nr. 12)
 // und welche Änderungen die Anweisung nicht verlangt hat.
-import { buildCanonTree } from "../../src/core/canon";
-import type { SvgChange } from "../../src/core/changes";
-import { diffSvg } from "../../src/core/diff";
-import { scanElements } from "../../src/core/elements";
+import { buildCanonTree } from "../../src/vendor/kit-app/svg-studio/core/canon";
+import type { SvgChange } from "../../src/vendor/kit-app/svg-studio/core/changes";
+import { diffSvg } from "../../src/vendor/kit-app/svg-studio/core/diff";
+import { scanElements } from "../../src/vendor/kit-app/svg-studio/core/elements";
 import { stripThinkBlocks } from "../../src/vendor/kit/think-splitter";
 
 // ---------- Antworten lesen ----------
@@ -13,7 +13,7 @@ import { stripThinkBlocks } from "../../src/vendor/kit/think-splitter";
 /** Entfernt <think>…</think>. Ein nie geschlossenes `<think>` verschluckt den Rest (dann ist nichts Antwort); ein einzelnes `</think>`
  *  ohne Eröffnung (der Chat-Vorlagen-Eintrag steht schon im Prompt) schneidet alles bis zum letzten `</think>` weg.
  *  `kanal` (Standard): auch der Denkkanal von Gemma — die Rohantwort ist „Entwurf, `<channel|>`, Antwort“ (reasoning_effort none, im content);
- *  alles bis zum ersten `<channel|>` ist Denken. Das ist der Leser des Plugins (`src/core/protocol.ts`). `kanal: false` ist der Leser der
+ *  alles bis zum ersten `<channel|>` ist Denken. Das ist der Leser des Plugins (`src/vendor/kit-app/svg-studio/core/protocol.ts`). `kanal: false` ist der Leser der
  *  Messung vom 2026-11-02, der den Entwurf im Zaun las (Messnote, „Korrektur der Auswertung 2026-11-04“); nur noch für die Gegenprobe. */
 export function stripThink(raw: string, o: { kanal?: boolean } = {}): string {
   if (o.kanal !== false) return stripThinkBlocks(raw, { dropStrayClose: true, dropUnclosed: true, channel: true }).trim();

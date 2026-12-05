@@ -1,9 +1,9 @@
-// `src/core/` muss frei von obsidian- UND @codemirror-Importen bleiben — das ist die
+// Der Kern der App (vendort aus obsidian-kit) muss frei von obsidian- UND @codemirror-Importen bleiben — das ist die
 // Zusicherung, dass die Fachlogik ohne Obsidian testbar ist. Fehlt der Ordner (noch kein Kern), ist nichts zu pruefen.
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 
-const ROOT = "src/core";
+const ROOT = "src/vendor/kit-app/svg-studio/core";
 const FORBIDDEN = /(?:from|import)\s*\(?\s*["'](obsidian|@codemirror\/[^"']*)(\/[^"']*)?["']/;
 
 function walk(dir) {
@@ -20,7 +20,7 @@ const offenders = existsSync(ROOT)
   : [];
 
 if (offenders.length > 0) {
-  console.error("src/core darf weder obsidian noch @codemirror importieren:");
+  console.error(`${ROOT} darf weder obsidian noch @codemirror importieren:`);
   for (const file of offenders) console.error(`  ${file}`);
   process.exit(1);
 }

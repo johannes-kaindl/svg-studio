@@ -23,4 +23,10 @@ export default [
       },
     },
   },
+  {
+    // Die vendorte App aus obsidian-kit trägt `a[i]!` fuer das Kit-Gate `check:index-strict` (noUncheckedIndexedAccess). Dieses tsconfig hat den Schalter
+    // nicht, die Regel haelt die Zusicherungen deshalb fuer ueberfluessig; geaendert wird vendorter Code nicht hier. Nur diese eine Regel, nur diese App.
+    files: ["src/vendor/kit-app/svg-studio/**/*.ts"],
+    rules: { "@typescript-eslint/no-unnecessary-type-assertion": "off" },
+  },
 ];

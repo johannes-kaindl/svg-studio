@@ -1,4 +1,4 @@
-// Messprobe der Maße im ECHTEN Chromium (Plan 2, C3, Review B2, S1, S2, N3): rechnen `userBox` und `drawingBox` (`src/obsidian/panel/bbox.ts`) für gängige Eingaben richtig?
+// Messprobe der Maße im ECHTEN Chromium (Plan 2, C3, Review B2, S1, S2, N3): rechnen `userBox` und `drawingBox` (`src/vendor/kit-app/svg-studio/obsidian/panel/bbox.ts`) für gängige Eingaben richtig?
 // LAB-CODE: läuft außerhalb des Gates, kein Modell, nur chrome-headless-shell.
 //
 //   Aufruf:  npx vite-node scripts/lab/measure-probe.ts          (Exit-Code 1, wenn ein Fall vom Soll abweicht)
@@ -49,7 +49,7 @@ const CASES: Case[] = [
 
 async function pageScript(): Promise<string> {
   const guard = JSON.stringify(resolve(ROOT, "src/vendor/kit/svg-guard.ts"));
-  const preview = JSON.stringify(resolve(ROOT, "src/obsidian/panel/preview.ts"));
+  const preview = JSON.stringify(resolve(ROOT, "src/vendor/kit-app/svg-studio/obsidian/panel/preview.ts"));
   const entry = `
     import { checkSvg } from ${guard};
     import { buildPreview } from ${preview};

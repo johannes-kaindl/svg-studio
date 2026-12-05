@@ -1,0 +1,7 @@
+{
+  "source": "obsidian-kit",
+  "version": "0.126.0",
+  "sha": "61e968f",
+  "vendored": "accept.ts, app.ts, cli.ts, embed-button.ts, entry.ts, export-image.ts, mark-store.ts, read-target.ts, render-block.ts, render-guard.ts, settings-tab.ts",
+  "license": "AGPL-3.0-or-later"
+}

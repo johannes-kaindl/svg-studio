@@ -1,8 +1,8 @@
 // Browserseite des Messskripts (läuft in chrome-headless-shell, gebündelt von scripts/svg-lab.ts). Lab-Code, nicht Teil des Plugins.
 // Eingabe: JSON in <script id="jobs">; Ausgabe: base64-JSON in <div id="out" data-b64>.
 // Hier läuft, was ein echtes DOM braucht: Bereiniger (checkSvg), Wohlgeformtheit (DOMParser), getBBox/getCTM/getPointAtLength.
-// Die Maße kommen aus `src/obsidian/panel/bbox.ts`, derselben Funktion wie im Panel (Maßzeile).
-import { drawingBox, rootToElement, userBox } from "../../src/obsidian/panel/bbox";
+// Die Maße kommen aus `src/vendor/kit-app/svg-studio/obsidian/panel/bbox.ts`, derselben Funktion wie im Panel (Maßzeile).
+import { drawingBox, rootToElement, userBox } from "../../src/vendor/kit-app/svg-studio/obsidian/panel/bbox";
 import { hexToRgb } from "../../src/vendor/kit/css-color";
 import { checkSvg } from "../../src/vendor/kit/svg-guard";
 

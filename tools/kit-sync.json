@@ -1,18 +1,76 @@
 {
   "sources": {
     "obsidian-kit": {
-      "ref": "0.116.0"
+      "ref": "61e968ff"
     },
     "code-kit": {
-      "ref": "0.97.0"
+      "ref": "0.105.0"
     }
   },
   "targets": [
     {
       "dir": "src/vendor/kit",
       "source": "code-kit",
+      "from": "src/ts/pure",
+      "modules": [
+        "answer-retry",
+        "anthropic-wire",
+        "backend-probe",
+        "bytes-equal",
+        "capabilities",
+        "cli-contract",
+        "css-color",
+        "css-rules",
+        "data-url",
+        "editor-span",
+        "embeddings-client",
+        "endpoint",
+        "endpoint_config",
+        "endpoint_diagnostics",
+        "ensure-dir",
+        "error-message",
+        "error_body",
+        "fences",
+        "filename-policy",
+        "filename-template",
+        "fold-case",
+        "html-escape",
+        "i18n",
+        "is-record",
+        "measured-quality",
+        "model-choice",
+        "model-context",
+        "model-list-cache",
+        "num",
+        "panel-host",
+        "panel-session",
+        "reasoning",
+        "redact",
+        "regexp-escape",
+        "rel-path",
+        "rotation",
+        "rounds",
+        "run-exclusive",
+        "run-slot",
+        "safe-markdown",
+        "sampling-profiles",
+        "secrets",
+        "settings_schema",
+        "sha256",
+        "slug",
+        "sse",
+        "text-window",
+        "think-splitter",
+        "timeout",
+        "word-diff"
+      ]
+    },
+    {
+      "dir": "src/vendor/kit",
+      "source": "code-kit",
       "from": "src/ts/web",
       "modules": [
+        "clipboard",
         "svg-guard"
       ],
       "rewrite": [
@@ -24,95 +82,19 @@
     },
     {
       "dir": "src/vendor/kit",
-      "source": "code-kit",
-      "from": "src/ts/pure",
-      "modules": [
-        "safe-markdown",
-        "css-rules",
-        "i18n",
-        "answer-retry",
-        "llm-answer",
-        "think-splitter",
-        "sha256",
-        "data-url",
-        "slug",
-        "measured-quality",
-        "fences",
-        "panel-session",
-        "rounds",
-        "run-slot",
-        "rotation",
-        "css-color",
-        "error-message",
-        "word-diff",
-        "panel-host",
-        "bytes-equal",
-        "editor-span",
-        "ensure-dir",
-        "filename-policy",
-        "html-escape",
-        "settings_schema",
-        "num",
-        "is-record",
-        "regexp-escape",
-        "filename-template",
-        "fold-case",
-        "rel-path",
-        "run-exclusive",
-        {
-          "name": "cli-contract",
-          "ref": "0.103.0"
-        }
-      ]
-    },
-    {
-      "dir": "src/vendor/kit",
-      "source": "code-kit",
-      "from": "src/ts/pure",
-      "modules": [
-        "anthropic-wire",
-        "backend-probe",
-        "capabilities",
-        "embeddings-client",
-        "endpoint",
-        "endpoint_config",
-        "endpoint_diagnostics",
-        "error_body",
-        "model-choice",
-        "model-context",
-        "model-list-cache",
-        "reasoning",
-        "redact",
-        "text-window",
-        "sampling-profiles",
-        "secrets",
-        "sse",
-        "timeout"
-      ]
-    },
-    {
-      "dir": "src/vendor/kit",
-      "source": "code-kit",
-      "from": "src/ts/web",
-      "modules": [
-        "clipboard"
-      ]
-    },
-    {
-      "dir": "src/vendor/kit",
       "source": "obsidian-kit",
       "from": "src/pure",
       "modules": [
         "block-writer",
-        "plugin-id",
-        "endpoint-source",
         "endpoint-secret-hook",
-        "override-guard",
-        "note-edit",
+        "endpoint-source",
         "filename-sanitizer-source",
         "link-target",
         "llm-settings",
+        "note-edit",
         "output-target",
+        "override-guard",
+        "plugin-id",
         "vault-path"
       ],
       "rewrite": [
@@ -135,71 +117,68 @@
       "source": "obsidian-kit",
       "from": "src/obsidian",
       "modules": [
-        "status-indicator",
-        "choice-modal",
-        "write-ports",
-        "help-setting",
-        "settings_walker",
-        "setting-body-host",
-        "folder-suggest",
-        "confirm",
-        "prompt-text",
-        "segmented-control",
-        "panel-accept",
-        "review-list",
-        "redline",
-        "redline-strings",
-        "file-snapshot",
-        "llm-connection",
-        "llm-connection-strings",
-        "endpoint-source",
-        "request-section",
-        "model-bar",
-        "model-bar-strings",
-        "thinking-control",
-        "stream-area",
-        "copy-button",
-        "version-list",
+        "anthropic-transport",
+        "backend-probe",
+        "chat-client",
         "chat-host",
-        "endpoint-list",
-        "endpoint-secrets",
-        "secrets",
-        "shortcuts-bridge",
-        "request-session",
-        "model-picker",
-        "collapsible",
+        "chat-transport",
+        "cli-actions",
         "clipboard",
         "clock",
-        "backend-probe",
-        "endpoint-plumbing",
+        "collapsible",
+        "confirm",
+        "copy-button",
+        "create-note",
         "embedding-connection",
+        "endpoint-list",
+        "endpoint-plumbing",
+        "endpoint-secrets",
+        "endpoint-source",
         "endpoint-status-text",
+        "export-output",
+        "file-snapshot",
+        "folder-suggest",
+        "help-setting",
+        "llm-ask",
+        "llm-connection",
+        "llm-connection-strings",
+        "main-markdown-view",
+        "model-bar",
+        "model-bar-strings",
+        "model-picker",
+        "panel-accept",
+        "panel-accept-strings",
+        "path-reservation",
         "plugin-api",
-        "anthropic-transport",
-        "chat-client",
-        "chat-transport",
+        "plugin-language",
+        "plugin-settings",
         "prompt-panel",
         "prompt-panel-host",
         "prompt-panel-strings",
-        "status-bar-item",
-        "create-note",
-        "panel-accept-strings",
-        "safe-file-name",
-        "path-reservation",
-        "plugin-settings",
-        "resolve-link",
-        "main-markdown-view",
-        "llm-ask",
-        "sidebar-view",
-        "rasterize-svg",
+        "prompt-text",
         "raster-canvas",
-        "export-output",
-        "share-export",
+        "rasterize-svg",
+        "redline",
+        "redline-strings",
         "replace-file-safely",
-        {
-          "name": "cli-actions",
-          "ref": "0.121.0"
-        }
+        "request-section",
+        "request-session",
+        "resolve-link",
+        "review-list",
+        "safe-file-name",
+        "secrets",
+        "segmented-control",
+        "setting-body-host",
+        "settings_walker",
+        "share-export",
+        "shortcuts-bridge",
+        "sidebar-view",
+        "status-bar-item",
+        "status-indicator",
+        "stream-area",
+        "thinking-control",
+        "version-list",
+        "write-ports"
       ],
       "rewrite": [
         [
@@ -217,17 +196,154 @@
       ]
     },
     {
+      "dir": "src/vendor/kit-app/svg-studio",
+      "source": "obsidian-kit",
+      "from": "src/apps/svg-studio",
+      "modules": [
+        "index",
+        "strings",
+        "styles"
+      ],
+      "rewrite": [
+        [
+          "../../obsidian/",
+          "../../kit-obsidian/"
+        ],
+        [
+          "../../pure/",
+          "../../kit/"
+        ],
+        [
+          "../../vendor/code-kit/pure/",
+          "../../kit/"
+        ],
+        [
+          "../../vendor/code-kit/web/",
+          "../../kit/"
+        ]
+      ]
+    },
+    {
+      "dir": "src/vendor/kit-app/svg-studio/core",
+      "source": "obsidian-kit",
+      "from": "src/apps/svg-studio/core",
+      "modules": [
+        "background",
+        "canon",
+        "changes",
+        "diff",
+        "diff-labels",
+        "editor-metadata",
+        "elements",
+        "fields",
+        "format",
+        "measure",
+        "measure-line",
+        "problem",
+        "protocol",
+        "quality",
+        "render-guard",
+        "session",
+        "settings"
+      ],
+      "rewrite": [
+        [
+          "../../../obsidian/",
+          "../../../kit-obsidian/"
+        ],
+        [
+          "../../../pure/",
+          "../../../kit/"
+        ],
+        [
+          "../../../vendor/code-kit/pure/",
+          "../../../kit/"
+        ],
+        [
+          "../../../vendor/code-kit/web/",
+          "../../../kit/"
+        ]
+      ]
+    },
+    {
+      "dir": "src/vendor/kit-app/svg-studio/obsidian",
+      "source": "obsidian-kit",
+      "from": "src/apps/svg-studio/obsidian",
+      "modules": [
+        "accept",
+        "app",
+        "cli",
+        "embed-button",
+        "entry",
+        "export-image",
+        "mark-store",
+        "read-target",
+        "render-block",
+        "render-guard",
+        "settings-tab"
+      ],
+      "rewrite": [
+        [
+          "../../../obsidian/",
+          "../../../kit-obsidian/"
+        ],
+        [
+          "../../../pure/",
+          "../../../kit/"
+        ],
+        [
+          "../../../vendor/code-kit/pure/",
+          "../../../kit/"
+        ],
+        [
+          "../../../vendor/code-kit/web/",
+          "../../../kit/"
+        ]
+      ]
+    },
+    {
+      "dir": "src/vendor/kit-app/svg-studio/obsidian/panel",
+      "source": "obsidian-kit",
+      "from": "src/apps/svg-studio/obsidian/panel",
+      "modules": [
+        "background-bar",
+        "bbox",
+        "bestand",
+        "comment-dialog",
+        "fields-view",
+        "preview",
+        "preview-view",
+        "review",
+        "run",
+        "slots",
+        "view"
+      ],
+      "rewrite": [
+        [
+          "../../../../obsidian/",
+          "../../../../kit-obsidian/"
+        ],
+        [
+          "../../../../pure/",
+          "../../../../kit/"
+        ],
+        [
+          "../../../../vendor/code-kit/pure/",
+          "../../../../kit/"
+        ],
+        [
+          "../../../../vendor/code-kit/web/",
+          "../../../../kit/"
+        ]
+      ]
+    },
+    {
       "dir": "tests/vendor/kit",
       "source": "obsidian-kit",
       "from": "src/testing",
       "modules": [
         "kit-css",
-        "linear-probe",
-        "window-timers",
-        {
-          "name": "obsidian-mock",
-          "ref": "0.121.0"
-        }
+        "obsidian-mock"
       ]
     }
   ]

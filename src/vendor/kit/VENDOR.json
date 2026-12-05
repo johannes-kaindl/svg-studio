@@ -1,10 +1,10 @@
 {
   "source": "code-kit",
-  "version": "0.97.0",
-  "sha": "d472452",
-  "vendored": "svg-guard.ts, safe-markdown.ts, css-rules.ts, i18n.ts, answer-retry.ts, llm-answer.ts, think-splitter.ts, sha256.ts, data-url.ts, slug.ts, measured-quality.ts, fences.ts, panel-session.ts, rounds.ts, run-slot.ts, rotation.ts, css-color.ts, error-message.ts, word-diff.ts, panel-host.ts, bytes-equal.ts, editor-span.ts, ensure-dir.ts, filename-policy.ts, html-escape.ts, settings_schema.ts, num.ts, is-record.ts, regexp-escape.ts, filename-template.ts, fold-case.ts, rel-path.ts, run-exclusive.ts, cli-contract.ts (code-kit@0.103.0, d268922), anthropic-wire.ts, backend-probe.ts, capabilities.ts, embeddings-client.ts, endpoint.ts, endpoint_config.ts, endpoint_diagnostics.ts, error_body.ts, model-choice.ts, model-context.ts, model-list-cache.ts, reasoning.ts, redact.ts, text-window.ts, sampling-profiles.ts, secrets.ts, sse.ts, timeout.ts, clipboard.ts",
-  "obsidian_kit_version": "0.116.0",
-  "obsidian_kit_sha": "bca2434",
-  "obsidian_kit_vendored": "block-writer.ts, plugin-id.ts, endpoint-source.ts, endpoint-secret-hook.ts, override-guard.ts, note-edit.ts, filename-sanitizer-source.ts, link-target.ts, llm-settings.ts, output-target.ts, vault-path.ts",
+  "version": "0.105.0",
+  "sha": "4aa135b",
+  "vendored": "answer-retry.ts, anthropic-wire.ts, backend-probe.ts, bytes-equal.ts, capabilities.ts, cli-contract.ts, css-color.ts, css-rules.ts, data-url.ts, editor-span.ts, embeddings-client.ts, endpoint.ts, endpoint_config.ts, endpoint_diagnostics.ts, ensure-dir.ts, error-message.ts, error_body.ts, fences.ts, filename-policy.ts, filename-template.ts, fold-case.ts, html-escape.ts, i18n.ts, is-record.ts, measured-quality.ts, model-choice.ts, model-context.ts, model-list-cache.ts, num.ts, panel-host.ts, panel-session.ts, reasoning.ts, redact.ts, regexp-escape.ts, rel-path.ts, rotation.ts, rounds.ts, run-exclusive.ts, run-slot.ts, safe-markdown.ts, sampling-profiles.ts, secrets.ts, settings_schema.ts, sha256.ts, slug.ts, sse.ts, text-window.ts, think-splitter.ts, timeout.ts, word-diff.ts, clipboard.ts, svg-guard.ts",
+  "obsidian_kit_version": "0.126.0",
+  "obsidian_kit_sha": "61e968f",
+  "obsidian_kit_vendored": "block-writer.ts, endpoint-secret-hook.ts, endpoint-source.ts, filename-sanitizer-source.ts, link-target.ts, llm-settings.ts, note-edit.ts, output-target.ts, override-guard.ts, plugin-id.ts, vault-path.ts",
   "license": "AGPL-3.0-or-later"
 }

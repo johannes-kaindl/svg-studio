@@ -91,7 +91,7 @@ function cases(): Case[] {
 /** Browserseite: bündelt den echten Bereiniger und die echte Vorschau. `createDiv`/`createEl` sind Obsidians Erweiterungen; hier ein Ersatz. */
 async function pageBundle(): Promise<string> {
   const guard = JSON.stringify(resolve(ROOT, "src/vendor/kit/svg-guard.ts"));
-  const preview = JSON.stringify(resolve(ROOT, "src/obsidian/panel/preview.ts"));
+  const preview = JSON.stringify(resolve(ROOT, "src/vendor/kit-app/svg-studio/obsidian/panel/preview.ts"));
   const entry = `
     import { checkSvg } from ${guard};
     import { buildPreview } from ${preview};

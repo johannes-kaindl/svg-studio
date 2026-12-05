@@ -27,7 +27,7 @@ const ATTACKS: Record<string, string> = {
 
 async function pageScript(): Promise<string> {
   const guard = JSON.stringify(resolve(ROOT, "src/vendor/kit/svg-guard.ts"));
-  const preview = JSON.stringify(resolve(ROOT, "src/obsidian/panel/preview.ts"));
+  const preview = JSON.stringify(resolve(ROOT, "src/vendor/kit-app/svg-studio/obsidian/panel/preview.ts"));
   const entry = `
     import { checkSvg } from ${guard};
     import { buildPreview } from ${preview};
