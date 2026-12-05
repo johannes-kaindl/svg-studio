@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.126.0, src/obsidian/prompt-panel.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.127.0, src/obsidian/prompt-panel.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Rahmen der Auftrags-Fenster (K9, Welle 36): zeichnet die acht Stationen eines Fensters, das einen Auftrag an ein Modell gibt, das Ergebnis zeigt und es auf Knopfdruck schreibt.
 // Herkunft: svg-studio@0.1.4 `src/obsidian/panel/shell.ts` (`buildPanelShell`, 628 Zeilen), verschoben und auf den Halter umgebaut; die Tests stammen aus `tests/obsidian/panel-shell.test.ts`
 // (17 Tests, von happy-dom auf das Fake-DOM des Kits umgeschrieben). Spec: Cockpit `_SDD/2026-11-15-auftrags-fenster-rahmen-design`, Plan `…-plan-etappe-1-3`.
@@ -11,8 +11,8 @@
 //
 // ## Die acht Stationen (Reihenfolge von oben nach unten, zugleich der Tastaturweg)
 //
-// 1 Ziel und „Neu“ · 2 Modellzeile (Kit `buildModelBar`, gesperrt im Lauf und beim Schreiben) · 3 Platz für die eigenen Bedienteile, Auftragsfeld, Senden/Abbrechen · 4 Antwortbereich mit Statuszeile
-// (`aria-live="polite"`) · 5 Vorschau und Änderungen · 6 Runden · 7 Übernehmen (ein Knopf je Schreibweg, der erste ist der Hauptknopf), Verwerfen · 8 Schließen (`requestClose`).
+// 1 Ziel und „Neu“ · 2 Modellzeile (Kit `buildModelBar`, gesperrt im Lauf und beim Schreiben) · 3 Platz für die eigenen Bedienteile, Auftragsfeld, Senden/Abbrechen (bei einer Warteschlange dazu
+// „Alle abbrechen“ und der Slot `renderQueue`) · 4 Antwortbereich mit Statuszeile (`aria-live="polite"`) und darunter der Kopier-Knopf der Antwort · 5 Vorschau und Änderungen · 6 Runden · 7 Übernehmen (ein Knopf je Schreibweg, der erste ist der Hauptknopf), Verwerfen · 8 Schließen (`requestClose`).
 //
 // ## Was der Rahmen garantiert, nicht das Plugin
 //
@@ -30,6 +30,13 @@
 // - **Antworttext aus dem Modell und der Linkschutz (Station 4 und 5):** der Antwortbereich zeigt den laufenden Text über `StreamArea.setTail`, und das setzt reinen Text (`tailEl.setText`, `stream-area.ts`),
 //   es rendert kein Markdown. Ein gestreamtes `![](https://…)` wird deshalb nie ein `img` (Test `rendert keinen Markdown`). Was ein Plugin in der Vorschau (`renderPreview`) selbst rendert, ist seine Sache
 //   und läuft für Modelltext über `neutralizeModelMarkdown` (`.claude/rules/fernquellen.md`).
+//
+// ## Kopieren und Warteschlange (Welle 42, Runde B: E3, E5, E6)
+//
+// - **Kopieren** (`createCopyButton`): unter dem Antwortbereich, sichtbar ab der ersten fertigen Runde und nicht im Lauf; kopiert den Rohtext der **aktiven** Runde (`slots.roundText`), zur Klickzeit gelesen.
+// - **Warteschlange** (Halter `enqueue`, code-kit `panel-host` seit 0.106.0): „Abbrechen“ ruft `host.abortCurrent()` (ohne Warteschlange dasselbe wie `abort()`): es trifft nur das laufende Ziel, das nächste startet.
+//   „Alle abbrechen“ (`host.abortAll()`) steht nur, wenn die Warteschlange mehr als ein Ziel hat, und bleibt während der ganzen Warteschlange stehen (auch beim letzten Ziel, sonst rückte der Knopf unter dem Zeiger weg).
+//   Den Zustand je Ziel zeichnet der Slot `renderQueue` unter den Knöpfen; er wird nur bei geändertem Stand der Warteschlange oder der Sperre neu gezeichnet. Mit `queueTargets` legt Senden die Warteschlange an.
 //
 // ## Abweichungen von `shell.ts`, mit Grund
 //
@@ -96,9 +103,10 @@ import type { App } from "obsidian";
 import { sameTarget, taskKind, type PanelSession, type Target } from "../kit/panel-session";
 import { selectRound } from "../kit/rounds";
 import { errorMessage } from "../kit/error-message";
-import type { HostAcceptOutcome, HostEvent, HostRunCall, HostRunResult, HostStatusPhase, PanelHost } from "../kit/panel-host";
+import type { HostAcceptOutcome, HostEvent, HostQueueEntry, HostRunCall, HostRunResult, HostStatusPhase, PanelHost } from "../kit/panel-host";
 import { markChatHost } from "./chat-host";
 import { confirmAction } from "./confirm";
+import { createCopyButton } from "./copy-button";
 import type { LlmConnection } from "./llm-connection";
 import { buildModelBar, type ModelBar } from "./model-bar";
 import { acceptPanel, snapshotBeforeWrite, type AcceptEnv, type AcceptSpec } from "./panel-accept";
@@ -180,6 +188,11 @@ export interface PromptPanelSlots<R, S extends PanelSession<R>> {
   renderControls?(host: HTMLElement, ctx: ChangesCtx<S>): void;
   /** Der Lauf startet auch mit leerem Feld; das Feld trägt den Hinweistext „Zusätzlicher Hinweis (optional)“. */
   instructionOptional?: boolean;
+  /** Die Ziele, die Senden als Warteschlange abarbeitet (je Ziel ein Lauf, `call.queued`). Ohne Slot oder bei leerer Liste startet Senden wie bisher einen Lauf. Die Regel für den leeren Auftrag bleibt. */
+  queueTargets?(session: S): readonly Target[];
+  /** Station 3, unter den Knöpfen: der Zustand je Ziel der Warteschlange (wartet, läuft, fertig, abgebrochen, Fehler). Nur mit Zielen gerufen, neu bei geändertem Stand oder geänderter Sperre.
+   *  Der Rahmen sperrt hier nichts; `ctx.busy()` sagt, ob ein Lauf geht. */
+  renderQueue?(host: HTMLElement, items: readonly HostQueueEntry[], ctx: ChangesCtx<S>): void;
   /** Hinweise zum Text, auf dem die Sitzung steht, mit Knöpfen, die über `ctx` eine Regelrunde setzen oder einen Lauf starten. Wird bei jedem Zeichnen mit leerem `host` gerufen. */
   notices?(host: HTMLElement, ctx: NoticeCtx<S>): void;
   /** Die Felder unter der Vorschau für den Text, den die Vorschau zeigt. Wird wie `renderChanges` am Ende jedes Laufs und Schreibens neu gezeichnet, ohne dass die Vorschau neu gezeichnet wird. */
@@ -411,11 +424,16 @@ export function buildPromptPanel<R, S extends PanelSession<R>>(root: HTMLElement
   sendBtn.addEventListener("click", () => { send(); });
   // ---- Station 4: Lauf ----------------------------------------------------------------------
   const stopBtn = actions.createEl("button", { cls: "okit-prompt-panel-stop is-hidden", text: st.stop, attr: { type: "button" } });
-  stopBtn.addEventListener("click", () => { host.abort(); });
+  stopBtn.addEventListener("click", () => { host.abortCurrent(); });
+  const stopAllBtn = actions.createEl("button", { cls: "okit-prompt-panel-stop-all is-hidden", text: st.stopAll, attr: { type: "button" } });
+  stopAllBtn.addEventListener("click", () => { host.abortAll(); });
+  const queueHost = panelEl.createDiv({ cls: "okit-prompt-panel-queue" });
 
   const area: StreamArea = buildStreamArea(panelEl, { strings: { reasoning: st.reasoning, copyReasoning: st.copyReasoning }, cls: "okit-prompt-panel-stream" });
   area.statusEl.setAttribute("aria-live", "polite");
   const status = buildStatus(area.statusEl, "okit-prompt-panel-status");
+  const answerRow = panelEl.createDiv({ cls: "okit-prompt-panel-answer-actions is-hidden" });
+  const copyAnswer = createCopyButton(answerRow, { label: st.copyAnswer, cls: "okit-prompt-panel-copy", text: () => answerText() });
 
   // ---- Station 5 und 6: Ergebnis, Runden ----------------------------------------------------
   const previewWrap = panelEl.createDiv({ cls: "okit-prompt-panel-preview is-hidden" });
@@ -482,12 +500,19 @@ export function buildPromptPanel<R, S extends PanelSession<R>>(root: HTMLElement
     return s.sentModel || s.model;
   };
   const canSend = (): boolean => !host.busy() && session().target.kind !== "other";
+  /** Der Rohtext der aktiven Runde (was der Kopier-Knopf unter der Antwort kopiert); ohne Runde leer. */
+  const answerText = (): string => {
+    const r = activeRound();
+    return r === null ? "" : slots.roundText(r);
+  };
 
   function send(): void {
     if (!canSend()) return;
     const instruction = input.value.trim();
     if (instruction === "" && slots.instructionOptional !== true) return;
-    host.start(instruction);
+    const targets = slots.queueTargets?.(session()) ?? [];
+    if (targets.length > 0) host.enqueue(targets, { instruction });
+    else host.start(instruction);
   }
 
   // ---- Station 4: der Puffer des Laufs ------------------------------------------------------
@@ -684,6 +709,9 @@ export function buildPromptPanel<R, S extends PanelSession<R>>(root: HTMLElement
     modelBar.update(); // die Sperre der Modellzeile folgt demselben Zustand
     sendBtn.disabled = !canSend();
     stopBtn.toggleClass("is-hidden", !running);
+    stopAllBtn.toggleClass("is-hidden", !running || host.queue().length < 2);
+    // Kopieren gehört zur fertigen Antwort: im Lauf steht im Bereich schon die nächste.
+    answerRow.toggleClass("is-hidden", running || answerText() === "");
     for (const v of wayViews) {
       const { open, blocked } = wayState(v.way);
       v.btn.disabled = !open;
@@ -743,6 +771,17 @@ export function buildPromptPanel<R, S extends PanelSession<R>>(root: HTMLElement
       });
       return { way, btn, hint, hintId };
     });
+  }
+
+  /** Die Ziele der Warteschlange (Slot `renderQueue`): neu gezeichnet nur bei geändertem Stand oder geänderter Sperre, damit ein Knopf des Plugins darin beim `mousedown` nicht ersetzt wird (siehe `renderWays`). */
+  function renderQueue(): void {
+    if (destroyed || slots.renderQueue === undefined) return;
+    const items = host.queue();
+    const key = items.length === 0 ? "" : JSON.stringify([host.busy(), ...items.map((i) => [i.id, i.state, i.message])]);
+    if (key === drawnQueue) return;
+    drawnQueue = key;
+    queueHost.empty();
+    if (items.length > 0) slots.renderQueue(queueHost, items, changesCtx());
   }
 
   function renderRounds(): void {
@@ -891,6 +930,7 @@ export function buildPromptPanel<R, S extends PanelSession<R>>(root: HTMLElement
   let drawnChanges: DrawnKey | null = null;
   let drawnFields: DrawnKey | null = null;
   let drawnRounds: unknown = null;
+  let drawnQueue = "";
   function renderNotices(): void {
     if (destroyed) return;
     // Ein Blattwechsel meldet `target` und, ohne Runde, `session` mit einem neuen Sitzungsobjekt gleichen Inhalts. Zeichnet der Rahmen die Hinweise dann neu, wird ein Knopf des Plugins beim `mousedown` ersetzt und der Klick kommt nie an.
@@ -915,6 +955,7 @@ export function buildPromptPanel<R, S extends PanelSession<R>>(root: HTMLElement
     renderControlsSlot(false);
     renderHeader();
     renderNotices();
+    renderQueue();
     renderRounds();
     renderChanges(false);
     renderPreview();
@@ -945,6 +986,7 @@ export function buildPromptPanel<R, S extends PanelSession<R>>(root: HTMLElement
       case "run":
         renderControlsSlot();
         releaseAfterBusy();
+        renderQueue();
         renderControls();
         if (wasRunning && !host.running()) input.focus();
         wasRunning = host.running();
@@ -952,6 +994,11 @@ export function buildPromptPanel<R, S extends PanelSession<R>>(root: HTMLElement
       case "apply":
         renderControlsSlot();
         releaseAfterBusy();
+        renderQueue();
+        renderControls();
+        return;
+      case "queue":
+        renderQueue();
         renderControls();
         return;
     }
@@ -1007,6 +1054,7 @@ export function buildPromptPanel<R, S extends PanelSession<R>>(root: HTMLElement
       resizeObserver?.disconnect();
       if (cssRef !== null) workspace?.offref(cssRef);
       modelBar.destroy();
+      copyAnswer.dispose();
       offChatHost();
       slots.dispose?.();
       panelEl.remove();
@@ -1067,6 +1115,16 @@ export const PROMPT_PANEL_CSS = `
 
 .okit-prompt-panel-controls:empty {
   display: none;
+}
+
+.okit-prompt-panel-queue:empty {
+  display: none;
+}
+
+/* Der Kopier-Knopf unter der Antwort (Station 4); sein Aussehen und die Tippfläche am Handy bringt COPY_BUTTON_CSS mit. */
+.okit-prompt-panel-answer-actions {
+  display: flex;
+  justify-content: flex-end;
 }
 
 .okit-prompt-panel-accept-hints {

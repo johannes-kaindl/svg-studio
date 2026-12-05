@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.126.0, src/apps/svg-studio/core/measure-line.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.127.0, src/apps/svg-studio/core/measure-line.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Maßzeile des Panels (Spec § 7.4): „Fläche 460 × 425 cm · Zeichnung 420 × 385 cm“, bei gewähltem Element „wand-nord: 420 × 12 cm bei 20, 20“. Pure.
 // Die Zahlen kommen aus `Canvas` (`measureCanvas`, aus dem Text) und `Box` (`getBBox()` am gerenderten SVG, also vom Browser); keine Zahl stammt aus
 // der Modellantwort. Die Texte kommen als Parameter (`MeasureTexts`), die Funktion kennt keine Sprache.

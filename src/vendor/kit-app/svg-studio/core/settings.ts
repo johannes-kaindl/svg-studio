@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.126.0, src/apps/svg-studio/core/settings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.127.0, src/apps/svg-studio/core/settings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Einstellungen des Plugins. Pure.
 // `loadSettings` liest, was in `data.json` steht, und gibt Vorgaben für alles Fehlende oder Ungültige; unbekannte Schlüssel melden sich in `dropped`
 // (das Plugin schreibt sie beim nächsten Speichern nicht zurück, sagt es aber nicht still: der Aufrufer darf sie loggen).

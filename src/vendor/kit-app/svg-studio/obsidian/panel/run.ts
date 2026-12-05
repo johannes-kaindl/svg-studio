@@ -1,7 +1,8 @@
-// vendored from obsidian-kit@0.126.0, src/apps/svg-studio/obsidian/panel/run.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.127.0, src/apps/svg-studio/obsidian/panel/run.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Der Lauf des Panels (Spec § 8 „In der Runde“): Erzeugen und Verfeinern mit Rückfrage bei ungültiger Antwort, dann eine Runde im Rundenmodell.
 // Formatgebunden (SVG); der Halter (Kit `panel-host`, in `main.ts` mit `run` verdrahtet) ruft ihn. Sampling (Modus `transform`, Temperatur 0,2, Denken aus, `max_tokens` 16384) setzt
 // die Verbindung in `main.ts`; hier steht nur, was zum Protokoll gehört.
+import { errorMessage } from "../../../../kit/error-message";
 import { CHARS_PER_TOKEN, contextOverflow, estimateTokens } from "../../../../kit/model-context";
 import { describeEntry } from "../../core/diff-labels";
 import { buildCreateMessages, buildRefineMessages, buildRepairMessages, RETRY_INSTRUCTION, validateCreate, validateRefine, validateRepair, type AnswerVerdict, type GuardFn } from "../../core/protocol";
@@ -143,7 +144,7 @@ function failedRun(e: unknown, call: RunCall<SvgSession>): RunResult<SvgSession>
     if (e.kind === "no-endpoint") return { ok: false, kind: "no-endpoint", detail: noEndpointMessage(e) };
     return error(t("run.error", e.detail));
   }
-  return error(t("run.error", e instanceof Error ? e.message : String(e)));
+  return error(t("run.error", errorMessage(e)));
 }
 
 /** Reparatur am Bestand (Spec § 8): das fehlerhafte SVG samt Befund geht ans Modell, mit derselben Rückfrage wie beim Erzeugen; das Ergebnis ist eine Runde `repair`.

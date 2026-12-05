@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.126.0, src/apps/svg-studio/obsidian/panel/review.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.127.0, src/apps/svg-studio/obsidian/panel/review.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Die Prüfliste (Spec § 7.2 Punkt 4, Plan 2 D1) auf dem Kit-Baustein `review-list`: die Einträge der aktiven Runde als Karten mit Annehmen und Ablehnen, einem Redline
 // je Karte (Wort-Diff alt → neu) und „Alle annehmen / Alle ablehnen“. Vorgabe ist angenommen (E3); jede Entscheidung läuft über `decide` und ersetzt die Sitzung, die
 // Vorschau zeigt danach das Ergebnis ohne den abgelehnten Eintrag. Karten einer Runde, auf der eine spätere aufbaut, sind gesperrt (`stale`).
@@ -7,6 +7,7 @@
 // Der Kommentar (seit obsidian-kit 0.80.0): die Taste der Karte öffnet `promptText` (mehrzeilig, nicht leer), das Ergebnis wird `Decision.comment` des Eintrags (der Zustand,
 // angenommen oder abgelehnt, bleibt), die Karte zeigt ihn unter dem Redline, und `feedbackOf` reicht ihn in die nächste Verfeinern-Anfrage. Das Kit zeigt an einer Änderungskarte
 // keinen Kommentar, deshalb zeichnet dieses Modul ihn selbst. Eine Runde „ganzes Bild“ speichert nur den Zustand: dort entfällt die Taste.
+import { errorMessage } from "../../../../kit/error-message";
 import { backgroundColor } from "../../core/background";
 import { describeEntry } from "../../core/diff-labels";
 import { COST_LIMIT } from "../../core/render-guard";
@@ -143,7 +144,7 @@ export function renderReview(host: HTMLElement, round: SvgRound | null, session:
       }
       ctx.setSession(next);
     },
-    onError: (e) => { ctx.setStatus("error", t("review.failed", e instanceof Error ? e.message : String(e))); },
+    onError: (e) => { ctx.setStatus("error", t("review.failed", errorMessage(e))); },
   });
   root.addClass("svg-studio-review");
   // Ohne Dialog, in einer Runde „ganzes Bild“ (sie hält nur den Zustand) und hinter einer späteren Runde (`decide` sperrt sie) gibt es keine Kommentar-Taste.

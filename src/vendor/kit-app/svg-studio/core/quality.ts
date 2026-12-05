@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.126.0, src/apps/svg-studio/core/quality.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.127.0, src/apps/svg-studio/core/quality.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Messzeile (Spec § 7.3, § 10): das Panel sagt nur, was gemessen ist. Pure.
 // Die Tabelle gilt für GENAU die gemessenen Prompts (`promptSha` je Zeile = `promptFingerprint` aus `protocol.ts`, ein Test hält beides gleich)
 // und für Sampling `transform` (Temperatur 0,2, Denken aus, `max_tokens` 16384). Neue Zeilen kommen nur aus einem Messlauf (`docs/internal/LAB.md`).

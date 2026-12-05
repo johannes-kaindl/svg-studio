@@ -703,6 +703,16 @@ textarea.okit-prompt-field { resize: vertical; min-height: calc(var(--size-4-12)
   display: none;
 }
 
+.okit-prompt-panel-queue:empty {
+  display: none;
+}
+
+/* Der Kopier-Knopf unter der Antwort (Station 4); sein Aussehen und die Tippfläche am Handy bringt COPY_BUTTON_CSS mit. */
+.okit-prompt-panel-answer-actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
 .okit-prompt-panel-accept-hints {
   display: flex;
   flex-direction: column;

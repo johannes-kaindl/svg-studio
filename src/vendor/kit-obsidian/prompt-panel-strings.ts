@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.126.0, src/obsidian/prompt-panel-strings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.127.0, src/obsidian/prompt-panel-strings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Texte des Auftrags-Fensters (`prompt-panel.ts`), Deutsch und Englisch vollständig, formatneutral.
 // Herkunft: svg-studio@0.1.4 `src/i18n/strings.ts` (`panelStrings()` und die Schlüssel `panel.*`, `run.aborted`, `run.start`, `accept.backupFailed`),
 // dort an das Format gebunden („Neues SVG“, „Panel“); hier ohne Format. Das Plugin überschreibt, was fachlich seins ist: Platzhalter, Beispiele,
@@ -25,6 +25,10 @@ export interface PromptPanelStrings {
   rounds: string;
   reasoning: string;
   copyReasoning: string;
+  /** `aria-label` des Kopier-Knopfs unter der Antwort (Station 4). */
+  copyAnswer: string;
+  /** Zweiter Abbrechen-Knopf bei einer Warteschlange mit mehr als einem Ziel (Station 3). */
+  stopAll: string;
   running: (model: string) => string;
   aborted: string;
   noEndpoint: string;
@@ -73,6 +77,8 @@ export const PROMPT_PANEL_STRINGS_EN: PromptPanelStrings = {
   rounds: "Rounds",
   reasoning: "Thinking…",
   copyReasoning: "Copy thinking",
+  copyAnswer: "Copy answer",
+  stopAll: "Stop all",
   running: (model) => `Asking ${model}… This can take minutes with local models.`,
   aborted: "Stopped.",
   noEndpoint: "No language model is set up yet.",
@@ -114,6 +120,8 @@ export const PROMPT_PANEL_STRINGS_DE: PromptPanelStrings = {
   rounds: "Runden",
   reasoning: "Denkt nach …",
   copyReasoning: "Denken kopieren",
+  copyAnswer: "Antwort kopieren",
+  stopAll: "Alle abbrechen",
   running: (model) => `Frage ${model} … Mit lokalen Modellen kann das Minuten dauern.`,
   aborted: "Abgebrochen.",
   noEndpoint: "Noch kein Sprachmodell eingerichtet.",

@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.126.0, src/apps/svg-studio/core/session.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.127.0, src/apps/svg-studio/core/session.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Rundenmodell des Panels (Spec § 6.3), auf dem Kit-Baustein `panel-session` und `rounds`. Pure.
 // Eine Runde speichert, was geschah (`art`, `instruction`, `body`) und das Ergebnis (`result`: der Text nach den angenommenen Einträgen). Das Modell bekommt beim
 // Verfeinern den Text der aktiven Runde; Übernehmen wendet die angenommenen Einträge aller Runden bis zur aktiven, in Reihenfolge, auf den Text an, der JETZT dasteht:
@@ -163,7 +163,7 @@ function foldReplaced(entries: DiffEntry[], fresh: DiffEntry, base: string, afte
   const remove = old !== undefined && old.kind === "replace" ? old.changes[0]! : baseTree !== null && bi >= 0 ? ({ op: "remove", id: fresh.key, expect: canonNode(baseTree, bi) } as SvgChange) : null;
   const add = fresh.kind === "replace" ? fresh.changes[1]! : old !== undefined && old.kind === "replace" ? old.changes[1]! : null;
   if (remove === null || add === null || add.op !== "add") return [...entries, fresh];
-  let markup = add!.markup;
+  let markup = add.markup;
   if (fresh.kind === "attr" && after !== null) {
     const el = scanElements(after).elements.find((e) => e.key === fresh.key);
     if (el !== undefined) markup = after.slice(el.start, el.end);

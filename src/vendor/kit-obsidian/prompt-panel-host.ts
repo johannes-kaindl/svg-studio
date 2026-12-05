@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.126.0, src/obsidian/prompt-panel-host.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.127.0, src/obsidian/prompt-panel-host.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Verdrahtung des Halters eines Auftrags-Fensters (K9, Welle 36): der Halter-Kern aus code-kit (`createPanelHost`, vendort aus `panel-host`) plus das, was ein Plugin im Obsidian-Raum
 // dazu braucht, wenn das Fenster zu ist: ein Eintrag in der Statusleiste und eine Meldung am Ende des Laufs. Der Kern bleibt ohne `obsidian`; hier hängt es dran.
 //
@@ -11,6 +11,8 @@
 //   öffnet das Fenster (`open()`).
 // - **Meldung (`Notice`)** am Ende eines Laufs ohne Rahmen: bei einem Ergebnis `noticeDone(name)`, bei `error` und `no-endpoint` der Statustext, bei einem Abbruch keine (der Abbruch kam vom
 //   Nutzer). „Ergebnis wartet“ gibt es nur bei einem Ergebnis, weil sonst keine Runde wartet. Am Handy gibt es keine Statusleiste, die Meldung bleibt; ist der Schalter aus, bleibt sie auch.
+// - **Warteschlange** (Welle 42): zwischen zwei Zielen endet für die Verdrahtung kein Lauf (der Halter bleibt `running`). Am Ende gilt: lieferte irgendein Ziel ein Ergebnis, wartet es (Eintrag und
+//   `noticeDone`, bei einem Abbruch ohne Meldung), auch wenn das letzte Ziel scheiterte; sonst die Regel oben.
 // - Sie schreibt nie: das Ergebnis eines Laufs ohne Rahmen wartet als Runde der Sitzung (Kern), bis ein Rahmen es zeigt und ein Mensch auf Übernehmen drückt.
 // - `destroy()` hängt den Eintrag ab und zerstört den Kern (Lauf abbrechen, Sitzung verwerfen, `onunload`).
 //
@@ -86,9 +88,11 @@ export function createPromptPanelHost<S extends PanelSession<unknown>>(o: Prompt
   /** Das Ende eines Laufs, den kein Rahmen begleitet hat: Meldung nach Ausgang, bei einem Ergebnis wartet die Runde. */
   function runEnded(): void {
     const status = core.live().status;
-    if (status.phase === "ok") {
+    const delivered = core.queue().some((i) => i.state === "done");
+    if (status.phase === "ok" || delivered) {
       waiting = true;
-      new Notice(st.noticeDone(o.name));
+      // Ein Abbruch (Status „idle“) kam vom Nutzer: die Runden früherer Ziele warten, ohne Meldung.
+      if (status.phase !== "idle") new Notice(st.noticeDone(o.name));
     } else if (status.phase === "error") {
       new Notice(status.text);
     }

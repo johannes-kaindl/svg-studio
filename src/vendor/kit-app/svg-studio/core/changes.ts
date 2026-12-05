@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.126.0, src/apps/svg-studio/core/changes.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.127.0, src/apps/svg-studio/core/changes.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Änderungsliste auf SVG-Text anwenden (Spec § 4.1). Pure.
 // - Jede Änderung wird zuerst als Spannen-Ersetzung `{ from, to, Ersatz }` gegen den AUSGANGSTEXT berechnet;
 //   alle Schlüssel (`id`, `parent`, `after`) beziehen sich auf diesen Text, nie auf Zwischenstände.

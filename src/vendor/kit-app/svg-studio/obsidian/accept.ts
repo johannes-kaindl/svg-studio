@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.126.0, src/apps/svg-studio/obsidian/accept.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.127.0, src/apps/svg-studio/obsidian/accept.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Übernehmen (Spec § 7.6): was SVG ist. Die Mechanik (Fingerabdruck des Blocks, Anhang anlegen und nie überschreiben, Cursor, Lesemodus, Schnappschuss vor dem
 // Überschreiben, `retarget` auf den angelegten Block oder die angelegte Datei) trägt der Rahmen der Auftrags-Fenster (Kit `prompt-panel` über `panel-accept`); er
 // setzt den Haken `beforeWrite` selbst, ein Plugin kann den Schnappschuss nicht auslassen. Hier steht nur die Beschreibung: Zaun-Sprache, Dateiname aus dem Prompt,

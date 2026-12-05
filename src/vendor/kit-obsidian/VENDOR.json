@@ -1,7 +1,7 @@
 {
   "source": "obsidian-kit",
-  "version": "0.126.0",
-  "sha": "61e968f",
+  "version": "0.127.0",
+  "sha": "7a41815",
   "vendored": "anthropic-transport.ts, backend-probe.ts, chat-client.ts, chat-host.ts, chat-transport.ts, cli-actions.ts, clipboard.ts, clock.ts, collapsible.ts, confirm.ts, copy-button.ts, create-note.ts, embedding-connection.ts, endpoint-list.ts, endpoint-plumbing.ts, endpoint-secrets.ts, endpoint-source.ts, endpoint-status-text.ts, export-output.ts, file-snapshot.ts, folder-suggest.ts, help-setting.ts, llm-ask.ts, llm-connection.ts, llm-connection-strings.ts, main-markdown-view.ts, model-bar.ts, model-bar-strings.ts, model-picker.ts, panel-accept.ts, panel-accept-strings.ts, path-reservation.ts, plugin-api.ts, plugin-language.ts, plugin-settings.ts, prompt-panel.ts, prompt-panel-host.ts, prompt-panel-strings.ts, prompt-text.ts, raster-canvas.ts, rasterize-svg.ts, redline.ts, redline-strings.ts, replace-file-safely.ts, request-section.ts, request-session.ts, resolve-link.ts, review-list.ts, safe-file-name.ts, secrets.ts, segmented-control.ts, setting-body-host.ts, settings_walker.ts, share-export.ts, shortcuts-bridge.ts, sidebar-view.ts, status-bar-item.ts, status-indicator.ts, stream-area.ts, thinking-control.ts, version-list.ts, write-ports.ts",
   "license": "AGPL-3.0-or-later"
 }

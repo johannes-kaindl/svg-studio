@@ -1,10 +1,10 @@
 {
   "source": "code-kit",
-  "version": "0.105.0",
-  "sha": "4aa135b",
+  "version": "0.106.0",
+  "sha": "2398781",
   "vendored": "answer-retry.ts, anthropic-wire.ts, backend-probe.ts, bytes-equal.ts, capabilities.ts, cli-contract.ts, css-color.ts, css-rules.ts, data-url.ts, editor-span.ts, embeddings-client.ts, endpoint.ts, endpoint_config.ts, endpoint_diagnostics.ts, ensure-dir.ts, error-message.ts, error_body.ts, fences.ts, filename-policy.ts, filename-template.ts, fold-case.ts, html-escape.ts, i18n.ts, is-record.ts, measured-quality.ts, model-choice.ts, model-context.ts, model-list-cache.ts, num.ts, panel-host.ts, panel-session.ts, reasoning.ts, redact.ts, regexp-escape.ts, rel-path.ts, rotation.ts, rounds.ts, run-exclusive.ts, run-slot.ts, safe-markdown.ts, sampling-profiles.ts, secrets.ts, settings_schema.ts, sha256.ts, slug.ts, sse.ts, text-window.ts, think-splitter.ts, timeout.ts, word-diff.ts, clipboard.ts, svg-guard.ts",
-  "obsidian_kit_version": "0.126.0",
-  "obsidian_kit_sha": "61e968f",
+  "obsidian_kit_version": "0.127.0",
+  "obsidian_kit_sha": "7a41815",
   "obsidian_kit_vendored": "block-writer.ts, endpoint-secret-hook.ts, endpoint-source.ts, filename-sanitizer-source.ts, link-target.ts, llm-settings.ts, note-edit.ts, output-target.ts, override-guard.ts, plugin-id.ts, vault-path.ts",
   "license": "AGPL-3.0-or-later"
 }

@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.126.0, src/apps/svg-studio/core/diff.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.127.0, src/apps/svg-studio/core/diff.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Element-Diff: zwei SVG-Texte (Ausgang und Antwort des Modells) → Einträge mit je einer eigenen Änderungsliste. Pure.
 // Spec § 6.2 und § 6.3: das Modell schreibt beim Verfeinern das VOLLSTÄNDIGE SVG, der Code bildet daraus die Liste, die der Nutzer
 // Eintrag für Eintrag annimmt oder ablehnt. Der Diff ist nur etwas wert, wenn er VOLLSTÄNDIG ist: am Ende werden alle Einträge auf den
@@ -385,7 +385,7 @@ export function diffSvg(baseText: string, answerText: string): DiffResult {
     }
     const reason: ReplaceReason = us.some((u) => u!.freed) ? "unwrap" : us.some((u) => u!.wrap) ? "wrap" : (us.find((u) => u!.kind === "replace" && u!.reason !== null)?.reason ?? "wrap");
     const head = reason === "unwrap" ? (us.find((u) => u!.kind === "remove") ?? first) : first;
-    built.push({ pos: first.pos, entry: { kind: "replace", key: head!.key, tag: head!.tag, reason, changes } });
+    built.push({ pos: first.pos, entry: { kind: "replace", key: head.key, tag: head.tag, reason, changes } });
   }
   plain.forEach((entry, i) => built.push({ pos: plainPos[i]! + 0.5, entry }));
   built.sort((x, y) => x.pos - y.pos);

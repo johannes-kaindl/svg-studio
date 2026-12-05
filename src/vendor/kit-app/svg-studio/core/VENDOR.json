@@ -1,7 +1,7 @@
 {
   "source": "obsidian-kit",
-  "version": "0.126.0",
-  "sha": "61e968f",
+  "version": "0.127.0",
+  "sha": "7a41815",
   "vendored": "background.ts, canon.ts, changes.ts, diff.ts, diff-labels.ts, editor-metadata.ts, elements.ts, fields.ts, format.ts, measure.ts, measure-line.ts, problem.ts, protocol.ts, quality.ts, render-guard.ts, session.ts, settings.ts",
   "license": "AGPL-3.0-or-later"
 }

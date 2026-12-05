@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.126.0, src/apps/svg-studio/obsidian/panel/preview.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.127.0, src/apps/svg-studio/obsidian/panel/preview.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Die Vorschau im Panel (Spec § 5.3): das geprüfte SVG als DOM in einem OFFENEN Shadow Root, damit sein `<style>` nicht in Obsidian hineinwirkt und
 // Obsidians CSS nicht ins Bild. Anklickbar sind die Elemente mit `id` (Auswahl für die Zahlenfelder, § 7.5).
 //

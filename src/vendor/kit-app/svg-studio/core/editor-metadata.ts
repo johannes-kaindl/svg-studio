@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.126.0, src/apps/svg-studio/core/editor-metadata.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.127.0, src/apps/svg-studio/core/editor-metadata.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Editor-Angaben aus einem Bestands-SVG entfernen (Plan 2, Entscheidung E4 a): Inkscape schreibt `sodipodi:namedview`, ein `metadata` mit RDF, Attribute
 // `sodipodi:*` und `inkscape:*` und die zugehörigen `xmlns:`-Deklarationen. `svg-guard` lehnt das ab (Namensräume fremder Editoren sind nicht erlaubt);
 // der Kit-Vertrag „ablehnen statt still entfernen“ bleibt. Diese Regel entfernt es ausdrücklich, ohne Modell, als Änderungsliste, die der Nutzer als
