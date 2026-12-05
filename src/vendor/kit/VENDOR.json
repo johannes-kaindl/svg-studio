@@ -1,7 +1,7 @@
 {
   "source": "code-kit",
-  "version": "0.105.0",
-  "sha": "4aa135b",
+  "version": "0.107.0",
+  "sha": "a6f67f6",
   "vendored": "svg-guard.ts, safe-markdown.ts, css-rules.ts, i18n.ts, answer-retry.ts, llm-answer.ts, think-splitter.ts, sha256.ts, data-url.ts, slug.ts, measured-quality.ts, fences.ts, panel-session.ts, rounds.ts, run-slot.ts, rotation.ts, css-color.ts, error-message.ts, word-diff.ts, panel-host.ts, bytes-equal.ts, editor-span.ts, ensure-dir.ts, filename-policy.ts, html-escape.ts, settings_schema.ts, num.ts, is-record.ts, regexp-escape.ts, filename-template.ts, fold-case.ts, rel-path.ts, run-exclusive.ts, cli-contract.ts, anthropic-wire.ts, backend-probe.ts, capabilities.ts, embeddings-client.ts, endpoint.ts, endpoint_config.ts, endpoint_diagnostics.ts, error_body.ts, model-choice.ts, model-context.ts, model-list-cache.ts, reasoning.ts, redact.ts, text-window.ts, sampling-profiles.ts, secrets.ts, sse.ts, timeout.ts, clipboard.ts",
   "obsidian_kit_version": "0.126.0",
   "obsidian_kit_sha": "49f7d20",
