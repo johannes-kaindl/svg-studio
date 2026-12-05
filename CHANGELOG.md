@@ -4,6 +4,8 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [0.6.0] — 2026-12-05
+
 ### Added
 
 - **Commands at Obsidian's command line interface**: `svg-studio:status`, `svg-studio:check` (is an SVG file well-formed and accepted by the sanitizer, which elements lack a name, editor data), `svg-studio:apply-preview` (what **Apply** would do now), `svg-studio:export` (save an SVG file as PNG or JPG beside it, under a free name, with `dry-run`), and the previews `svg-studio:assign-names` and `svg-studio:strip-editor-data`. Applying a change to an existing SVG stays in the panel.
