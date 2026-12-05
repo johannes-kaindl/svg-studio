@@ -1,5 +1,5 @@
-// vendored from code-kit@0.97.0, src/ts/web/svg-guard.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
-import { CSS_RISKY, CSS_RISKY_PLAIN, isLocalRef, normalizeUrlRef, trimUrlLikeBrowser } from "./safe-markdown";
+// vendored from code-kit@0.105.0, src/ts/web/svg-guard.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+import { CSS_RISKY, CSS_RISKY_PLAIN, DEFAULT_MAX_ATTRIBUTES, isLocalRef, normalizeUrlRef, trimUrlLikeBrowser } from "./safe-markdown";
 import { cssFragmentIds, decodeFragmentId, parseCssDeclarations, parseCssRules, type CssRule } from "./css-rules";
 import { errorMessage } from "./error-message";
 
@@ -251,7 +251,6 @@ const XML_NS = "http://www.w3.org/XML/1998/namespace";
 const DEFAULT_MAX_BYTES = 1_000_000;
 const DEFAULT_MAX_ELEMENTS = 5_000;
 const DEFAULT_MAX_DEPTH = 200;
-const DEFAULT_MAX_ATTRIBUTES = 1_000;
 const DEFAULT_MAX_RENDER_COST = 1_000_000;
 
 /** Case-sensitive local names (SVG names are camelCase). `a`, `image`, `foreignObject`, `script` and the animation

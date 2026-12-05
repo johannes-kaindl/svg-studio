@@ -8,6 +8,10 @@ All notable changes to this project are documented here. The format follows [Kee
 
 - **Commands at Obsidian's command line interface**: `svg-studio:status`, `svg-studio:check` (is an SVG file well-formed and accepted by the sanitizer, which elements lack a name, editor data), `svg-studio:apply-preview` (what **Apply** would do now), `svg-studio:export` (save an SVG file as PNG or JPG beside it, under a free name, with `dry-run`), and the previews `svg-studio:assign-names` and `svg-studio:strip-editor-data`. Applying a change to an existing SVG stays in the panel.
 
+### Changed
+
+- Shared libraries move to code-kit 0.105.0 and obsidian-kit 0.126.0. The language-model block on the settings tab now keeps the same inner spacing and divider line as the rows next to it.
+
 ## [0.5.0] — 2026-12-02
 
 ### Added

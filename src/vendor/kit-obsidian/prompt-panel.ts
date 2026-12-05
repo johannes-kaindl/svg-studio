@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.116.0, src/obsidian/prompt-panel.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.126.0, src/obsidian/prompt-panel.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Rahmen der Auftrags-Fenster (K9, Welle 36): zeichnet die acht Stationen eines Fensters, das einen Auftrag an ein Modell gibt, das Ergebnis zeigt und es auf Knopfdruck schreibt.
 // Herkunft: svg-studio@0.1.4 `src/obsidian/panel/shell.ts` (`buildPanelShell`, 628 Zeilen), verschoben und auf den Halter umgebaut; die Tests stammen aus `tests/obsidian/panel-shell.test.ts`
 // (17 Tests, von happy-dom auf das Fake-DOM des Kits umgeschrieben). Spec: Cockpit `_SDD/2026-11-15-auftrags-fenster-rahmen-design`, Plan `…-plan-etappe-1-3`.
@@ -38,6 +38,8 @@
 //   `onClose` baut (Etappe 3), ruft `void panel.requestClose()` und danach `panel.destroy()`; ein Rückgabewert, der über das Schließen entschiede, gäbe es nicht mehr zu entscheiden.
 // - **Jedes Zeichnen der Vorschau bekommt ein eigenes Wurzelelement.** Grund: `ctx.current()` schützt nur einen Slot, der es nach dem `await` fragt; das Element schützt auch einen, der es vergisst (Spec § 11: eine späte
 //   Vorschau schreibt nicht mehr in den Platz).
+// - **Schreibwege von außen** (`ways()`, `accept(id)`, Welle 41): ein Träger registriert je Weg einen Befehl mit `checkCallback` auf `ways()` und `accept(id)` im Lauf. `accept` ist kein zweiter Schreibweg: es drückt
+//   den Knopf (gleiche Sperre `wayState`, gleicher Pfad `acceptVia`). Ist das Fenster zu, gibt es keinen Rahmen und damit keinen Befehl (der Träger meldet ihn als nicht verfügbar).
 // - **Die Schreibweg-Knöpfe bleiben stabil** (`renderWays`): bei gleicher Form der Wegliste (Anzahl, Beschriftungen, Reihenfolge) behält `refreshAccept()` und jedes andere Neuzeichnen die Knopf-Elemente und setzt nur das Weg-Objekt
 //   neu; der Klick liest den Weg zur Klickzeit. shell.ts baute sie bei jedem Aufruf neu. Grund: der `mousedown` auf einen Knopf aktiviert das Blatt des Fensters, das Plugin ruft dabei `refreshAccept()`, und ein ersetzter
 //   Knopf bekommt das `mouseup` ohne `mousedown` (kein `click`): Übernehmen verpuffte ohne Meldung (gemessen von svg-studio im echten Obsidian, Rahmen 0.98.0). Gleiche Falle an anderen Stellen, mit Urteil: **Hinweise (`notices`)** sind Knöpfe des Plugins, und `host.offer` meldet `target` (ohne Runde und Lauf auch `session`, mit neuem Sitzungsobjekt) bei jedem Angebot, auch bei einem
@@ -126,6 +128,16 @@ export interface PromptPanelWay<S> {
   prepare?(s: S): Promise<void>;
 }
 
+/** Der Zustand eines Schreibwegs, wie ihn sein Knopf zeigt (seit Welle 41, für Befehle und Hotkeys). */
+export interface PromptPanelWayState {
+  id: string;
+  label: string;
+  /** Der Knopf ist jetzt drückbar: mindestens eine Runde, weder Lauf noch Übernehmen, kein Sperrgrund. */
+  open: boolean;
+  /** Der Sperrgrund des Wegs (`blockedReason`), sonst `null`. Ohne Runde oder im Lauf ist `open` auch bei `null` falsch. */
+  blocked: string | null;
+}
+
 /** Was ein Zeichnen der Vorschau fragen darf. */
 export interface PreviewCtx {
   /** Gilt dieses Zeichnen noch? Nach einem `await` prüfen, bevor der Slot schreibt. */
@@ -199,6 +211,12 @@ export interface PromptPanel {
   refreshModelBar(): void;
   /** Wertet die Schreibwege und ihre Sperrgründe neu aus (die zuletzt aktive Notiz hat gewechselt). */
   refreshAccept(): void;
+  /** Seit Welle 41: die Schreibwege der Sitzung mit ihrem Zustand, jetzt bewertet, ohne etwas zu zeichnen (für `checkCallback` eines Befehls). Nach `destroy()` leer. */
+  ways(): PromptPanelWayState[];
+  /** Seit Welle 41: drückt den Knopf des Wegs `id` von außen (Befehl, Hotkey). Wertet die Wege vorher neu aus wie `refreshAccept()`; ist der Knopf dann gesperrt, geschieht nichts. Sonst derselbe Pfad wie beim
+   *  Klick (`prepare`, Schnappschuss, Meldung im Fenster). `false`: nichts geschah (unbekannte id, gesperrt, ohne Runde, Lauf oder Übernehmen, Rahmen zerstört). `true`: der Weg lief; ob er geschrieben hat,
+   *  sagt wie beim Klick die Meldung. */
+  accept(id: string): Promise<boolean>;
   /** Seit Welle 38: zeichnet die Bedienteile (Slot `renderControls`, Station 3) neu, wenn ihr Stand außerhalb der Sitzung gewechselt hat (etwa die Quelle mit offenen Runden). `"drawn"`: neu gezeichnet;
    *  `"busy"`: im Lauf oder beim Schreiben nicht (das Ende zeichnet ohnehin neu); `"deferred"`: ein Textfeld des Slots hat den Fokus, gezeichnet wird einmal, wenn er den Slot verlässt. Fokus siehe Kopf. */
   refreshControls(): "drawn" | "busy" | "deferred";
@@ -543,6 +561,23 @@ export function buildPromptPanel<R, S extends PanelSession<R>>(root: HTMLElement
     });
   }
 
+  /** Ist der Knopf dieses Wegs jetzt drückbar? Die eine Quelle für den Knopf (`renderControls`), `ways()` und `accept(id)`. */
+  function wayState(way: PromptPanelWay<S>): { open: boolean; blocked: string | null } {
+    const blocked = way.blockedReason?.(session()) ?? null;
+    return { open: roundCount() > 0 && !host.busy() && blocked === null, blocked };
+  }
+
+  /** `accept(id)`: die Knöpfe auf den Stand jetzt bringen, dann denselben Weg wie der Klick, nur wenn sein Knopf nicht gesperrt ist. */
+  async function acceptById(id: string): Promise<boolean> {
+    if (destroyed) return false;
+    renderWays();
+    renderControls();
+    const v = wayViews.find((w) => w.way.id === id);
+    if (v === undefined || v.btn.disabled) return false;
+    await acceptVia(v.way);
+    return true;
+  }
+
   async function confirmDiscard(message: (n: number) => string): Promise<boolean> {
     const n = roundCount();
     return n === 0 || (await confirm(message(n), { confirm: st.confirmDiscard, cancel: st.confirmKeep }));
@@ -650,8 +685,8 @@ export function buildPromptPanel<R, S extends PanelSession<R>>(root: HTMLElement
     sendBtn.disabled = !canSend();
     stopBtn.toggleClass("is-hidden", !running);
     for (const v of wayViews) {
-      const blocked = v.way.blockedReason?.(session()) ?? null;
-      v.btn.disabled = n === 0 || busy || blocked !== null;
+      const { open, blocked } = wayState(v.way);
+      v.btn.disabled = !open;
       const hintText = blocked === null ? "" : wayViews.length === 1 ? blocked : `${v.way.label}: ${blocked}`;
       v.hint.setText(hintText);
       // Ein leerer Hinweis ist weder sichtbar noch fokussierbar (Welle 38, Teil C): `hidden` trägt die Regel der CSS, `disabled` hält auch, wenn ein Theme die Anzeige des Knopfs überschreibt.
@@ -946,6 +981,13 @@ export function buildPromptPanel<R, S extends PanelSession<R>>(root: HTMLElement
     },
     refreshControls() {
       return refreshControlsNow();
+    },
+    ways() {
+      if (destroyed) return [];
+      return slots.acceptWays(session()).map((w) => ({ id: w.id, label: w.label, ...wayState(w) }));
+    },
+    accept(id) {
+      return acceptById(id);
     },
     reloadModels() {
       void modelBar.refresh();
