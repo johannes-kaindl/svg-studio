@@ -8,6 +8,11 @@ All notable changes to this project are documented here. The format follows [Kee
 
 - **Commands at Obsidian's command line interface**: `svg-studio:status`, `svg-studio:check` (is an SVG file well-formed and accepted by the sanitizer, which elements lack a name, editor data), `svg-studio:apply-preview` (what **Apply** would do now), `svg-studio:export` (save an SVG file as PNG or JPG beside it, under a free name, with `dry-run`), and the previews `svg-studio:assign-names` and `svg-studio:strip-editor-data`. Applying a change to an existing SVG stays in the panel.
 
+### Changed
+
+- The whole plugin now runs as the app `svg-studio` of the shared library obsidian-kit (0.127.0, with code-kit 0.106.0); the plugin itself only mounts it. Commands, settings, stored data and the command line actions are unchanged.
+- The answer area of the panel has a copy button for the raw answer of the current round, and style rules for segmented controls and full-width settings content come with the new library version.
+
 ## [0.5.0] — 2026-12-02
 
 ### Added

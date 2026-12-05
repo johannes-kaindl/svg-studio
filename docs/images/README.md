@@ -55,7 +55,7 @@ npm run shots:check
 
 Der Vault entsteht unter `$STAGING_VAULTS_DIR/svg-studio` (die Variable ist Pflicht; ein absoluter Pfad darf nicht ins Repo, `scripts/check-no-abs-paths.mjs` erzwingt das) und ist Wegwerfware. `npm run shots` baut und deployt nicht selbst: `--setup` kopiert das gebaute `main.js`, `ladePluginNeu` prüft es gegen `src/`. Das Rezept schaltet das Panel je Bild auf eine Breite von 600 CSS-Pixel (Hero 560), blendet die linke Seitenleiste aus und räumt vor jedem Bild auf (Panel zu, Notizen zu, Stub leer).
 
-## UI-Strings (verbatim aus `src/i18n/strings.ts`)
+## UI-Strings (verbatim aus `src/vendor/kit-app/svg-studio/strings.ts`)
 
 - Panel: **New SVG** · **Edit: {Datei}:{Zeile}** · **New** · **Change** · **Apply** · **Discard** · **Preview of round {n}** · **Current state** · **Background: on** · **Light** / **Dark** / **Custom**
 - Status: **Done — check the preview, then apply or change further, or press New to start another image.** · **Done — check the result, then apply or change further.**

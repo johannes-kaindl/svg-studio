@@ -25,7 +25,7 @@ npm run lab -- --status
 - Jeder Fall läuft **strikt nacheinander**, nicht streamend; eine Anfrage wird nie vor 15 Minuten abgebrochen.
 - Wiederaufnahme: Schon vorhandene Fälle (Modell, Fall, Antwortform) werden übersprungen. Ein Transportfehler beendet den Lauf ohne Zeile: erst nachsehen, ob der Endpunkt lebt, dann neu starten.
 - Vorgabe ist `reasoning_effort: none` (Denken aus, Produktmodus `transform`, Temperatur 0,2). `--effort <x>` überschreibt, `--effort weglassen` sendet das Feld nicht. Mit Denken dauert ein Fall rund 50-mal so lang.
-- Das Rendern für die Maßtreue läuft in chrome-headless-shell aus dem Playwright-Cache (`getBBox()`; happy-dom kann das nicht). Die Maße misst dieselbe Funktion wie das Panel (`src/obsidian/panel/bbox.ts`).
+- Das Rendern für die Maßtreue läuft in chrome-headless-shell aus dem Playwright-Cache (`getBBox()`; happy-dom kann das nicht). Die Maße misst dieselbe Funktion wie das Panel (`src/vendor/kit-app/svg-studio/obsidian/panel/bbox.ts`).
 
 ## Fan-out-Messung (Rendern, kein Modell)
 
