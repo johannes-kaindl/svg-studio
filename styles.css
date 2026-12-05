@@ -125,6 +125,10 @@
   border-radius: var(--radius-s);
 }
 
+.okit-review-main.is-static {
+  cursor: auto;
+}
+
 .okit-review-main:focus-visible {
   box-shadow: 0 0 0 2px var(--background-modifier-border-focus);
 }
@@ -144,6 +148,21 @@
   font-size: var(--font-ui-smaller);
   color: var(--text-muted);
   overflow-wrap: anywhere;
+}
+
+.okit-review-note {
+  padding-inline-start: var(--size-4-2);
+  border-inline-start: 2px solid var(--interactive-accent);
+  font-size: var(--font-ui-small);
+  overflow-wrap: anywhere;
+}
+
+.okit-review-note-label {
+  font-weight: var(--font-semibold);
+}
+
+.okit-review-note-text {
+  white-space: pre-wrap;
 }
 
 .okit-review-anchor {
@@ -853,6 +872,127 @@ textarea.okit-prompt-field { resize: vertical; min-height: calc(var(--size-4-12)
 /* Am Telefon nähme die klebende Zeile mehr als ein Fünftel des Blatts: sie steht am Ende des Inhalts (der Rahmen setzt is-static). */
 .okit-prompt-panel-end.is-static {
   position: static;
+}
+
+/* Ohne Runde steht in der Fußzeile nur „Stände“: sie klebt nicht (sie läge sonst über den Bedienteilen), und die gesperrten Wege samt Hinweisen sind weg. */
+.okit-prompt-panel-end.is-only-stands {
+  position: static;
+}
+
+.okit-prompt-panel-end.is-only-stands .okit-prompt-panel-ways > :not(.okit-prompt-panel-stands),
+.okit-prompt-panel-end.is-only-stands .okit-prompt-panel-accept-hints {
+  display: none;
+}
+
+/* ── SNAPSHOT_BROWSER_CSS (src/vendor/kit-obsidian/snapshot-browser.ts) ── */
+.okit-snap-modal {
+  width: min(720px, 92vw);
+}
+
+.okit-snap-path {
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+  overflow-wrap: anywhere;
+  margin-bottom: var(--size-4-3);
+}
+
+.okit-snap-back {
+  margin-bottom: var(--size-4-2);
+}
+
+.okit-snap-heading {
+  font-weight: var(--font-semibold);
+  margin-bottom: var(--size-4-2);
+}
+
+.okit-snap-note,
+.okit-snap-legend,
+.okit-snap-large,
+.okit-snap-loading,
+.okit-snap-empty {
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+  margin-bottom: var(--size-4-2);
+}
+
+.okit-snap-error {
+  color: var(--text-error);
+  font-size: var(--font-ui-small);
+}
+
+.okit-snap-files {
+  font-family: var(--font-monospace);
+  font-size: var(--font-ui-smaller);
+  overflow-wrap: anywhere;
+  margin-bottom: var(--size-4-2);
+}
+
+.okit-snap-text {
+  max-height: 45vh;
+  overflow: auto;
+  padding: var(--size-4-2);
+  border: var(--border-width) solid var(--background-modifier-border);
+  border-radius: var(--radius-s);
+  user-select: text;
+}
+
+.okit-snap-gap {
+  color: var(--text-faint);
+  font-size: var(--font-ui-smaller);
+  text-align: center;
+  padding: var(--size-4-1) 0;
+}
+
+.okit-snap-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: var(--size-4-3);
+}
+
+/* ── CHANGE_REVIEW_CSS (src/vendor/kit-obsidian/change-review.ts) ── */
+.okit-change-review-modal .modal-content {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-4-2);
+  min-height: 0;
+}
+
+.okit-change-review-intro,
+.okit-change-review-coarse {
+  font-size: var(--font-ui-small);
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+
+.okit-change-review-notice {
+  padding: var(--size-4-2);
+  border: 1px solid var(--background-modifier-border);
+  border-inline-start: 3px solid var(--interactive-accent);
+  border-radius: var(--radius-s);
+  font-size: var(--font-ui-small);
+}
+
+.okit-change-review-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: 60vh;
+  overflow-y: auto;
+}
+
+.okit-change-review-status {
+  color: var(--text-error);
+  font-weight: var(--font-semibold);
+  overflow-wrap: anywhere;
+}
+
+.okit-change-review-status:empty {
+  display: none;
+}
+
+.okit-change-review-modal .modal-button-container {
+  flex-wrap: wrap;
+  gap: var(--size-4-2);
+  margin-top: 0;
 }
 
 /* ── SETTING_BODY_HOST_CSS (src/vendor/kit-obsidian/setting-body-host.ts) ── */

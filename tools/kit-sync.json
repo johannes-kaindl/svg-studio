@@ -1,10 +1,10 @@
 {
   "sources": {
     "obsidian-kit": {
-      "ref": "b7e06443"
+      "ref": "0.129.0"
     },
     "code-kit": {
-      "ref": "0.106.0"
+      "ref": "0.107.0"
     }
   },
   "targets": [
@@ -18,10 +18,18 @@
         "backend-probe",
         "bytes-equal",
         "capabilities",
+        "change-review",
         "cli-contract",
+        "clip-context",
+        "code-spans",
+        "critic-compare",
+        "critic-markup",
+        "critic-proposal",
+        "critic-review",
         "css-color",
         "css-rules",
         "data-url",
+        "diff",
         "editor-span",
         "embeddings-client",
         "endpoint",
@@ -33,7 +41,9 @@
         "fences",
         "filename-policy",
         "filename-template",
+        "fnv1a",
         "fold-case",
+        "format-bytes",
         "html-escape",
         "i18n",
         "is-record",
@@ -51,6 +61,7 @@
         "rotation",
         "rounds",
         "run-exclusive",
+        "run-manifest",
         "run-slot",
         "safe-markdown",
         "sampling-profiles",
@@ -59,6 +70,7 @@
         "sha256",
         "slug",
         "sse",
+        "text-anchor",
         "text-window",
         "think-splitter",
         "timeout",
@@ -95,7 +107,8 @@
         "output-target",
         "override-guard",
         "plugin-id",
-        "vault-path"
+        "vault-path",
+        "vault-write-guard"
       ],
       "rewrite": [
         [
@@ -119,6 +132,8 @@
       "modules": [
         "anthropic-transport",
         "backend-probe",
+        "change-review",
+        "change-review-strings",
         "chat-client",
         "chat-host",
         "chat-transport",
@@ -165,6 +180,8 @@
         "request-session",
         "resolve-link",
         "review-list",
+        "run-restore-modal",
+        "run-snapshot",
         "safe-file-name",
         "secrets",
         "segmented-control",
@@ -173,6 +190,8 @@
         "share-export",
         "shortcuts-bridge",
         "sidebar-view",
+        "snapshot-browser",
+        "snapshot-strings",
         "status-bar-item",
         "status-indicator",
         "stream-area",

@@ -22,6 +22,8 @@ const SOURCES = [
   ["src/vendor/kit-obsidian/endpoint-list.ts", "ENDPOINT_LIST_CSS"],
   ["src/vendor/kit-obsidian/prompt-text.ts", "PROMPT_TEXT_CSS"],
   ["src/vendor/kit-obsidian/prompt-panel.ts", "PROMPT_PANEL_CSS"],
+  ["src/vendor/kit-obsidian/snapshot-browser.ts", "SNAPSHOT_BROWSER_CSS"],
+  ["src/vendor/kit-obsidian/change-review.ts", "CHANGE_REVIEW_CSS"],
   ["src/vendor/kit-obsidian/setting-body-host.ts", "SETTING_BODY_HOST_CSS"],
   // Die eigenen Regeln der App zuletzt: sie dürfen die Kit-Regeln überschreiben.
   ["src/vendor/kit-app/svg-studio/styles.ts", "SVG_STUDIO_CSS"],

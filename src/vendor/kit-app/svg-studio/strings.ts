@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.127.0, src/apps/svg-studio/strings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.129.0, src/apps/svg-studio/strings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Oberflächentexte, englisch und deutsch (UI-STANDARD § i18n). Die Engine kommt aus code-kit `i18n`; die Sprache setzt `mountSvgStudio` einmal im `onload`.
 // Befehlsnamen: Verb plus Gegenstand, ohne Plugin-Namen (Obsidian stellt „SVG Studio:“ voran, UI-STANDARD).
 import { HELP_SETTING_TEXTS_DE, HELP_SETTING_TEXTS_EN } from "../../kit-obsidian/help-setting";

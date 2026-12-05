@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.127.0, src/obsidian/review-list.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.129.0, src/obsidian/review-list.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /**
  * Prüfliste: Karten für Änderungen und Kommentare mit Annehmen, Ablehnen, Kommentar, Antworten und Erledigt — der Prüfen-Tab von
  * Diachronic, aber ohne Wissen über CriticMarkup, Notizen oder Editor. Der Baustein bekommt fertige Einträge und meldet Aktionen.
@@ -23,6 +23,10 @@
  *   auf die sich die Änderung bezieht, gibt es nicht mehr so, und eine Aktion landete am falschen Ort.
  * - **Aktionskarten (Welle 40, kw40d, additiv):** `kindLabel` ersetzt die Art in der Meta-Zeile, `path` steht als eigene Zeile `div.okit-review-path` darunter, `lockedReason` sperrt Annehmen und Ablehnen wie `stale` und steht
  *   an Stelle von `strings.stale` (ein Grund je Karte). Ohne die drei Felder antworten die Karten wortgleich (Goldstand `tests/fixtures/review-list-bestand.json`). Wer `path` nutzt, kopiert `REVIEW_LIST_CSS` neu.
+ * - **Kommentare an der Änderungskarte (Welle 42, K-B):** `comments` (Vorbild svg-studio `src/obsidian/panel/review.ts`, das die Zeile bis dahin selbst zeichnete) steht unter dem Ausschnitt, je Eintrag eine Zeile
+ *   `div.okit-review-note` mit `strings.commentLabel` (fehlt sie, nur der Text); leere Einträge fallen weg. Ein Zusatzknopf `more` (etwa „Einzeln (3)“) steht hinter „Kommentar“, meldet an `onMore` (kein neuer Wert in `ReviewAction`)
+ *   und ist auf gesperrten Karten gesperrt; mit `pressed` trägt er `aria-pressed`. Ohne beide Felder bleibt das DOM wie vorher. Wer sie nutzt, kopiert `REVIEW_LIST_CSS` neu.
+ * - **Ohne Sprungziel** (`jumps: false`, Welle 42, K-B): der Rumpf einer Änderungskarte ist dann kein Knopf (keine Rolle, kein Tabstopp, kein `jump`), etwa in einem Dialog ohne Editor.
  * - **Kommentarkarte:** das Zitat der Stelle (oder `strings.orphan`, wenn `anchorText` `null` ist), der Faden, die Knöpfe Antworten und
  *   Erledigt. Ein erledigter Kommentar (`resolved`) trägt `is-resolved` und ist **eingeklappt**: eine Zeile (Autor und erste Zeile des
  *   ersten Beitrags) und „Wieder öffnen“.
@@ -86,6 +90,10 @@ export interface ReviewChange {
   /** Der Grund, warum diese Karte nicht entschieden werden kann („Pfad außerhalb des Schreibbereichs“, „Notiz hat sich geändert“). Sperrt Annehmen und Ablehnen wie `stale` (Kommentar bleibt) und steht
    *  an Stelle von `strings.stale` über der Meta-Zeile. Ein Grund je Karte statt eines Textes für alle. Fehlt er oder ist er leer, gilt allein `stale`. */
   lockedReason?: string;
+  /** Kommentare zu dieser Änderung (Welle 42, K-B), je Eintrag eine eigene Zeile unter dem Ausschnitt; leere oder nur Leerraum tragende Einträge fallen weg. Der Zustand liegt beim Aufrufer. */
+  comments?: readonly string[];
+  /** Zusatzknopf hinter „Kommentar“ (Welle 42, K-B, etwa „Einzeln (3)“ im Baustein `change-review`). Meldet an `onMore`; auf `stale`/`lockedReason` gesperrt. `pressed` setzt `aria-pressed`. */
+  more?: { label: string; pressed?: boolean };
 }
 
 export interface ReviewComment {
@@ -169,6 +177,8 @@ export interface ReviewListStrings {
   stale: string;
   orphan: string;
   kind: Record<"insertion" | "deletion" | "substitution", string>;
+  /** Beschriftung vor jedem Eintrag aus `ReviewChange.comments` („Kommentar“). Fehlt sie, steht nur der Text. */
+  commentLabel?: string;
   /** Anzeigetext einer entschiedenen Karte („Angenommen“, „Abgelehnt“). Fehlt er, tragen Klasse und `aria-pressed` den Zustand, nur der Text entfällt. */
   decided?: Record<"accepted" | "rejected", string>;
   /** Beschriftungen der Kandidatenkarte; Pflicht, sobald die Liste einen Kandidaten trägt. */
@@ -181,6 +191,10 @@ export interface ReviewListOptions {
   colorByAuthor?: boolean;
   onAction(action: ReviewAction, id: string): void | Promise<void>;
   onBulk(action: "accept-all" | "reject-all"): void | Promise<void>;
+  /** Vorgabe `true`: der Rumpf einer Änderungskarte springt (`jump`). `false`: er ist nur Text. */
+  jumps?: boolean;
+  /** Der Zusatzknopf einer Änderungskarte (`ReviewChange.more`). Läuft wie eine Aktion (eine zur Zeit, Fehler an `onError`). */
+  onMore?(id: string): void | Promise<void>;
   /** Kandidatenkarte: der Nutzer hat einen anderen Weg gewählt. Das Modul schreibt nichts; ein Wurf oder eine Ablehnung geht an `onError` (ohne: erneut geworfen). */
   onWay?(id: string, wayId: string): void | Promise<void>;
   /** Kandidatenkarte: der Nutzer hat „gehört zu“ geändert. */
@@ -354,7 +368,7 @@ export function buildReviewList(parent: HTMLElement, opts: ReviewListOptions): H
       if (opts.colorByAuthor && item.authorSlot !== undefined && Number.isInteger(item.authorSlot) && item.authorSlot >= 0 && item.authorSlot < AUTHOR_SLOTS) {
         card.setAttribute("data-author", String(item.authorSlot));
       }
-      const body = main(card, item.id);
+      const body = opts.jumps === false ? card.createDiv({ cls: "okit-review-main is-static" }) : main(card, item.id);
       const lockedReason = item.lockedReason !== undefined && item.lockedReason !== "" ? item.lockedReason : null;
       if (lockedReason !== null) body.createDiv({ cls: "okit-review-stale", text: lockedReason });
       else if (item.stale) body.createDiv({ cls: "okit-review-stale", text: strings.stale });
@@ -370,6 +384,12 @@ export function buildReviewList(parent: HTMLElement, opts: ReviewListOptions): H
         colorByAuthor: opts.colorByAuthor === true,
         labels: { del: strings.kind.deletion, ins: strings.kind.insertion },
       });
+      for (const text of item.comments ?? []) {
+        if (text.trim() === "") continue;
+        const note = body.createDiv({ cls: "okit-review-note" });
+        if (strings.commentLabel !== undefined && strings.commentLabel !== "") note.createSpan({ cls: "okit-review-note-label", text: `${strings.commentLabel}: ` });
+        note.createSpan({ cls: "okit-review-note-text", text: text.trim() });
+      }
       const actions = card.createDiv({ cls: "okit-review-actions" });
       const stale = item.stale === true || lockedReason !== null;
       const acceptBtn = button(actions, "mod-cta okit-review-accept", strings.accept, act("accept", item.id), stale);
@@ -379,6 +399,10 @@ export function buildReviewList(parent: HTMLElement, opts: ReviewListOptions): H
         rejectBtn.setAttribute("aria-pressed", String(item.decision === "rejected"));
       }
       button(actions, "okit-review-comment", strings.comment, act("comment", item.id));
+      if (item.more) {
+        const moreBtn = button(actions, "okit-review-more-btn", item.more.label, () => opts.onMore?.(item.id), stale);
+        if (item.more.pressed !== undefined) moreBtn.setAttribute("aria-pressed", String(item.more.pressed));
+      }
       continue;
     }
 
@@ -488,6 +512,10 @@ export const REVIEW_LIST_CSS = `
   border-radius: var(--radius-s);
 }
 
+.okit-review-main.is-static {
+  cursor: auto;
+}
+
 .okit-review-main:focus-visible {
   box-shadow: 0 0 0 2px var(--background-modifier-border-focus);
 }
@@ -507,6 +535,21 @@ export const REVIEW_LIST_CSS = `
   font-size: var(--font-ui-smaller);
   color: var(--text-muted);
   overflow-wrap: anywhere;
+}
+
+.okit-review-note {
+  padding-inline-start: var(--size-4-2);
+  border-inline-start: 2px solid var(--interactive-accent);
+  font-size: var(--font-ui-small);
+  overflow-wrap: anywhere;
+}
+
+.okit-review-note-label {
+  font-weight: var(--font-semibold);
+}
+
+.okit-review-note-text {
+  white-space: pre-wrap;
 }
 
 .okit-review-anchor {

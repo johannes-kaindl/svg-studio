@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.127.0, src/apps/svg-studio/core/protocol.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.129.0, src/apps/svg-studio/core/protocol.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Protokoll mit dem Modell: die Prompts der Messung (wortgleich), Antwortleser und Prüfer für `askUntilValid`. Pure.
 // Die Texte unten sind die Abschnitte „Gemeinsam“, „Erzeugen“ und „Verfeinern (vollständiges SVG)“ aus `scripts/lab/system-prompt.md`,
 // zusammengesetzt wie `loadSystem` im Messlabor (`Gemeinsam` + Leerzeile + Abschnitt). Eine Messzeile (`quality.ts`) gilt nur für DIESEN

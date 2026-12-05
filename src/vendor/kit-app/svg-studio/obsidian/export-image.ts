@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.127.0, src/apps/svg-studio/obsidian/export-image.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.129.0, src/apps/svg-studio/obsidian/export-image.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Ein SVG (Datei oder Block) als PNG oder JPG neben seine Notiz legen. Rastern und Schreiben sind Kit-Bausteine (`rasterize-svg`: Bereiniger zuerst, der geprüfte Baum,
 // Kosten- und Flächengrenze; `export-output`: freier Name, nichts wird überschrieben); hier stehen nur die Größe, die Texte und der Weg vom Ziel zum Namen.
 import type { App } from "obsidian";

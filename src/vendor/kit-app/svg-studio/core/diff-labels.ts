@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.127.0, src/apps/svg-studio/core/diff-labels.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.129.0, src/apps/svg-studio/core/diff-labels.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Beschriftung der Einträge des Element-Diffs für die Prüfliste (Spec § 6.2, Plan 2 D1). Pure und sprachfrei: die Wörter kommen als `LabelTexts` von außen
 // (`src/i18n/strings.ts`, `labelTexts()`), der Kern setzt nur zusammen. Der Titel ist auch die Beschriftung, unter der eine Ablehnung oder ein Kommentar ans Modell geht.
 //

@@ -4,14 +4,27 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Changed
+
+- The whole plugin now runs as the app `svg-studio` of the shared library obsidian-kit (0.129.0, with code-kit 0.107.0); the plugin itself only mounts it. Commands, settings, stored data and the command line actions are unchanged.
+- The answer area of the panel has a copy button for the raw answer of the current round.
+- The panel has a **Versions** button for a target with a file path: the versions saved before the plugin overwrites a file can be listed and restored.
+
+## [0.6.1] — 2026-12-05
+
+### Security
+
+- A crafted SVG could bypass the cost limit of the sanitizer and freeze the Obsidian window. Version 0.6.0 and earlier are affected, updating is recommended (shared CSS reader, code-kit 0.107.0).
+
+## [0.6.0] — 2026-12-05
+
 ### Added
 
 - **Commands at Obsidian's command line interface**: `svg-studio:status`, `svg-studio:check` (is an SVG file well-formed and accepted by the sanitizer, which elements lack a name, editor data), `svg-studio:apply-preview` (what **Apply** would do now), `svg-studio:export` (save an SVG file as PNG or JPG beside it, under a free name, with `dry-run`), and the previews `svg-studio:assign-names` and `svg-studio:strip-editor-data`. Applying a change to an existing SVG stays in the panel.
 
 ### Changed
 
-- The whole plugin now runs as the app `svg-studio` of the shared library obsidian-kit (0.127.0, with code-kit 0.106.0); the plugin itself only mounts it. Commands, settings, stored data and the command line actions are unchanged.
-- The answer area of the panel has a copy button for the raw answer of the current round, and style rules for segmented controls and full-width settings content come with the new library version.
+- Shared libraries move to code-kit 0.105.0 and obsidian-kit 0.126.0. The language-model block on the settings tab now keeps the same inner spacing and divider line as the rows next to it.
 
 ## [0.5.0] — 2026-12-02
 

@@ -6,7 +6,9 @@ import { readFileSync, statSync } from "node:fs";
 // plugin-settings und path-reservation; main.js 393 → 403 KB, keine neue Dependency.
 // 2026-12-04 von 440 auf 480 angehoben (gewollt): die Befehle am Obsidian-CLI (code-kit `cli-contract` 22 KB, obsidian-kit `cli-actions` 6 KB, `obsidian/cli.ts` 9 KB);
 // main.js 418 → 455 KB, keine neue Dependency.
-const LIMIT_KB = 480;
+// 2026-12-05 von 480 auf 560 angehoben (gewollt, Welle 42): das Auftrags-Fenster aus obsidian-kit 0.129.0 trägt „Stände dieser Datei“ (run-snapshot, snapshot-browser, run-manifest,
+// run-restore-modal) und den wählbaren Prüfschritt change-review, zusammen 56 KB; main.js 462 → 518 KB, keine neue Dependency.
+const LIMIT_KB = 560;
 const sizeKb = statSync("main.js").size / 1024;
 
 if (sizeKb > LIMIT_KB) {

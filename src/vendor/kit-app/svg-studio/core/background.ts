@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.127.0, src/apps/svg-studio/core/background.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.129.0, src/apps/svg-studio/core/background.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Hintergrund der Vorschau (Spec § 7.3): betrifft nur die Vorschau, nie das SVG. Pure; Besitzer des Typs `BackgroundState` (die Einstellungen tragen ihn nur).
 
 import { isHexColor } from "../../../kit/css-color";

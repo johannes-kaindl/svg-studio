@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.127.0, src/apps/svg-studio/obsidian/panel/slots.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.129.0, src/apps/svg-studio/obsidian/panel/slots.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Die SVG-gebundenen Teile des Panels (Slots für den Rahmen `buildPromptPanel`): Beschriftung der Runden, Messzeile, Vorschau, Felder, Prüfliste, Hinweise, Schreibwege.
 // Sitzung (`freshSession`) und Lauf (`runSvgPrompt`) stehen am Halter, nicht hier: der Lauf überlebt das Fenster.
 // Die Vorschau (Shadow Root, Hintergrund-Regler, Maßzeile, Auswahl) steht in `preview-view.ts`, der Bestand beim Öffnen (Reparieren, Namen vergeben, Editor-Angaben

@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.127.0, src/apps/svg-studio/obsidian/settings-tab.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.129.0, src/apps/svg-studio/obsidian/settings-tab.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Einstellungen, deklarativ: `getSettingDefinitions()` ist die einzige Definition, der Host zeichnet daraus (Floor 1.15.1, kein `display()`). Die Hilfe-Zeile steht zuerst (UI-STANDARD § 8), dann „Übernehmen als“, dann der Abschnitt „Sprachmodell“
 // der Kit-Verbindung (Endpunkte, Modell, Anfrage-Einstellungen; ein `render`-Notausgang der deklarativen Liste).
 import { PluginSettingTab, type App, type Plugin, type Setting, type SettingDefinitionItem } from "obsidian";

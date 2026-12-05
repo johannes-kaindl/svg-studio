@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.127.0, src/apps/svg-studio/obsidian/render-guard.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.129.0, src/apps/svg-studio/obsidian/render-guard.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Absturzmarke vor dem Rendern eines SVG (Kern: `src/core/render-guard.ts`, dauerhafter Speicher: `mark-store.ts`).
 //
 // Ablauf eines Bildes: `begin` schreibt die Marke (der Speicher stößt das dauerhafte Schreiben an, bevor der Aufrufer `src` setzt); nach `load` ruft er `settle`, und ein

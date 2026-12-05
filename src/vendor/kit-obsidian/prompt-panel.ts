@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.127.0, src/obsidian/prompt-panel.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.129.0, src/obsidian/prompt-panel.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Rahmen der Auftrags-Fenster (K9, Welle 36): zeichnet die acht Stationen eines Fensters, das einen Auftrag an ein Modell gibt, das Ergebnis zeigt und es auf Knopfdruck schreibt.
 // Herkunft: svg-studio@0.1.4 `src/obsidian/panel/shell.ts` (`buildPanelShell`, 628 Zeilen), verschoben und auf den Halter umgebaut; die Tests stammen aus `tests/obsidian/panel-shell.test.ts`
 // (17 Tests, von happy-dom auf das Fake-DOM des Kits umgeschrieben). Spec: Cockpit `_SDD/2026-11-15-auftrags-fenster-rahmen-design`, Plan `…-plan-etappe-1-3`.
@@ -16,8 +16,11 @@
 //
 // ## Was der Rahmen garantiert, nicht das Plugin
 //
+// - **Stände dieser Datei** (Welle 42, F3): bei einem Ziel mit Pfad (Datei, Block, Markierung) steht in der Fußzeile der Knopf aus `snapshot-browser`, auch ohne Runde (dann allein und nicht klebend). Die `styles.css` des Plugins braucht dafür zusätzlich `SNAPSHOT_BROWSER_CSS`, `VERSION_LIST_CSS` und `REDLINE_CSS`. Den Befehl dazu meldet das Plugin selbst an (`addSnapshotBrowserCommand`).
 // - **Übernehmen** läuft immer über `host.accept` und `acceptPanel`. Den Haken `beforeWrite` setzt der Rahmen selbst (`snapshotBeforeWrite` mit `deps.pluginId`); ein `beforeWrite` in `way.spec`
 //   wird überschrieben, und es gibt keinen Parameter, der den Schnappschuss abschaltet. Wirft `way.prepare`, wird nichts geschrieben. Ein Doppelklick schreibt einmal (Sperre im Halter).
+// - **Änderungen prüfen (Welle 42, K-B):** mit `deps.changeReview` prüft der Nutzer jeden Vorschlag, bevor er überschreibt (`acceptPanel`, `spec.review`). Abgelehntes und Kommentare stehen danach als
+//   Block im Auftragsfeld, hinter dem eigenen Text (nur ein unverändert am Ende stehender früherer Block wird ersetzt); abgeschickt wird nichts von selbst.
 // - **Eingaben gehen nie verloren.** Das Auftragsfeld wird aus `live().draft` nur beim Aufbau und nach einem Ergebnis gefüllt, das eine Runde ist (dann ist der Entwurf leer), nie bei einem anderen Ereignis.
 //   Bei Fehler und Abbruch bleibt der Text im Feld.
 // - **Prüfliste und Felder werden am Ende jedes Laufs und jedes Schreibens neu gezeichnet** (Übergang von `busy()` wahr nach falsch, über `run` und `apply`; Erfolg, Abbruch, Fehler, fehlgeschlagenes Übernehmen),
@@ -109,8 +112,10 @@ import { confirmAction } from "./confirm";
 import { createCopyButton } from "./copy-button";
 import type { LlmConnection } from "./llm-connection";
 import { buildModelBar, type ModelBar } from "./model-bar";
-import { acceptPanel, snapshotBeforeWrite, type AcceptEnv, type AcceptSpec } from "./panel-accept";
+import { acceptPanel, snapshotBeforeWrite, type AcceptEnv, type AcceptOutcome, type AcceptSpec } from "./panel-accept";
 import { resolvePromptPanelStrings, type PromptPanelStrings } from "./prompt-panel-strings";
+import { buildSnapshotBrowserButton, type SnapshotBrowserOptions } from "./snapshot-browser";
+import { changeFeedbackText, createChangeReviewHook, type ChangeReviewHookOptions } from "./change-review";
 import { buildStatus, paintStatus } from "./status-indicator";
 import { buildStreamArea, type StreamArea } from "./stream-area";
 import { thinkingLevelTexts, thinkingOffTexts, type ThinkingControlOptions } from "./thinking-control";
@@ -209,12 +214,16 @@ export interface PromptPanelDeps {
   /** Aktueller Text des Ziels; `null`: das Ziel ist weg (oder es gibt keinen, beim neuen Ziel). */
   readTargetText(t: Target): Promise<string | null>;
   openSettings(): void;
-  /** Kennung des Plugins für den Schnappschuss (`file-snapshot`). */
+  /** Kennung des Plugins für den Schnappschuss (`file-snapshot`) und für „Stände dieser Datei“ in der Fußzeile. */
   pluginId: string;
+  /** Zusätze für „Stände dieser Datei“ (`snapshot-browser`): etwa ein alter Lauf-Ordner (`legacy`) oder eigene Texte; die Sprache folgt `lang`. */
+  snapshots?: Omit<SnapshotBrowserOptions, "pluginId" | "path" | "onRestored">;
   accept: Omit<AcceptEnv, "settings" | "choose">;
   strings?: Partial<PromptPanelStrings>;
   /** Standard: `confirmAction` des Kits. */
   confirm?: (message: string, labels: { confirm: string; cancel: string }) => Promise<boolean>;
+  /** Welle 42 (K-B): „Änderungen prüfen“ vor dem Überschreiben (`change-review`); `mode` liest die gespeicherte Einstellung, die Sprache folgt `lang`. Fehlt die Option, schreibt der Knopf wie bisher. */
+  changeReview?: ChangeReviewHookOptions;
 }
 
 export interface PromptPanel {
@@ -348,6 +357,11 @@ export function measureEndFit(panelEl: HTMLElement, endEl: HTMLElement, env: End
 export function buildPromptPanel<R, S extends PanelSession<R>>(root: HTMLElement, host: PanelHost<S>, deps: PromptPanelDeps, slots: PromptPanelSlots<R, S>): PromptPanel {
   const uid = ++frameSeq;
   const st = resolvePromptPanelStrings({ lang: deps.lang, ...deps.strings });
+  const reviewStrings = { lang: deps.lang, ...deps.changeReview?.strings };
+  // Ein Haken je Fenster: er merkt sich die Entscheidungen eines nicht geschriebenen Vorschlags.
+  const review = deps.changeReview === undefined ? undefined : createChangeReviewHook(deps.app, { ...deps.changeReview, strings: reviewStrings });
+  /** Der zuletzt ins Auftragsfeld gestellte Rückmeldeblock (er wird ersetzt, solange er unverändert am Ende steht). */
+  let placedFeedback = "";
   const confirm = deps.confirm ?? ((message, labels) => confirmAction(deps.app, { message, confirmLabel: labels.confirm, cancelLabel: labels.cancel, warning: true }));
   let destroyed = false;
   /** Ohne Runde: der Text des Ziels, den die Vorschau zeigt (nur wenn `canPreviewBase` ihn zulässt); sonst `null`. */
@@ -452,6 +466,27 @@ export function buildPromptPanel<R, S extends PanelSession<R>>(root: HTMLElement
   const waysEl = endActions.createDiv({ cls: "okit-prompt-panel-ways" });
   const discardBtn = waysEl.createEl("button", { cls: "okit-prompt-panel-discard", text: st.discard, attr: { type: "button" } });
   discardBtn.addEventListener("click", () => { void discard(); });
+  // „Stände dieser Datei“ (F3): nur bei einem Ziel mit Pfad im Behälter, immer direkt vor „Verwerfen“; ohne Runde ist es der einzige Knopf der Fußzeile, denn nach dem Schreiben holt man zurück.
+  const standsPath = (): string | null => {
+    const t = host.session().target;
+    return t.kind === "file" || t.kind === "block" || t.kind === "selection" ? t.path : null;
+  };
+  const standsBtn = buildSnapshotBrowserButton(waysEl, deps.app, {
+    ...deps.snapshots,
+    pluginId: deps.pluginId,
+    strings: { lang: deps.lang, ...deps.snapshots?.strings },
+    path: standsPath,
+    onRestored: () => {
+      if (destroyed) return;
+      renderNotices();
+      renderPreview();
+      renderControls();
+    },
+  });
+  standsBtn.addClass("okit-prompt-panel-stands");
+  waysEl.removeChild(standsBtn);
+  /** Das Element, vor das ein Schreibweg gehört. */
+  const afterWays = (): HTMLElement => (standsBtn.parentElement === waysEl ? standsBtn : discardBtn);
   newBtn.addEventListener("click", () => { void startNew(); });
 
   /** Die Fußzeile übernimmt Hintergrund, Ränder und unteren Abstand des Blatts (`measureEndFit`); ohne Fenster-API (Tests im Fake-DOM, nicht im Dokument) bleibt sie bei den Vorgaben der CSS.
@@ -569,6 +604,7 @@ export function buildPromptPanel<R, S extends PanelSession<R>>(root: HTMLElement
 
   // ---- Übernehmen, Verwerfen, Neu -----------------------------------------------------------
   async function acceptVia(way: PromptPanelWay<S>): Promise<void> {
+    const done: { outcome?: AcceptOutcome } = {};
     await host.accept(async (s): Promise<HostAcceptOutcome> => {
       try {
         await way.prepare?.(s);
@@ -576,14 +612,34 @@ export function buildPromptPanel<R, S extends PanelSession<R>>(root: HTMLElement
         return { ok: false, message: deps.accept.strings.notApplied(errorMessage(e)) };
       }
       // `beforeWrite` steht NACH dem Spread: ein mitgebrachter Haken wird überschrieben, der Schnappschuss entsteht immer.
-      const spec: AcceptSpec = { ...way.spec, beforeWrite: snapshotBeforeWrite(deps.app, deps.pluginId, st.snapshotFailed) };
+      const spec: AcceptSpec = { ...way.spec, beforeWrite: snapshotBeforeWrite(deps.app, deps.pluginId, st.snapshotFailed), ...(review === undefined ? {} : { review }) };
       const target = way.target?.(s) ?? s.target;
       const out = await acceptPanel(deps.accept, spec, target, way.kind(s), way.where);
+      done.outcome = out;
       // Ein Weg mit eigenem, ANDEREM Ziel (neue Notiz aus einer Markierung) lässt die Sitzung auf ihrem Ziel: ohne `retarget` beginnt der Halter frisch auf dem alten. Schreibt der Weg aufs
       // Ziel der Sitzung (auch über `target`), bleibt das `retarget`: sonst behielte die Sitzung einen veralteten Fingerabdruck (Gegenlesung B2, Befund 8). Ein `where: "note"` legt immer neu an.
       const elsewhere = way.where === "note" || !sameTarget(target, s.target);
       return elsewhere && out.ok ? { ok: true, message: out.message } : out;
     });
+    if (done.outcome !== undefined) afterReview(done.outcome);
+  }
+
+  /** Nach der Prüfung vor dem Schreiben: eine Entscheidung des Nutzers ist kein Fehlerzustand, und die Rückmeldung geht ins Auftragsfeld (die nächste Runde). Bei „Abbrechen“ nur, wenn kommentiert
+   *  wurde: Getipptes geht nie verloren, bloß abgelehnte Karten merkt sich der Dialog selbst. */
+  function afterReview(out: AcceptOutcome): void {
+    const outcome = out.ok ? null : (out.review ?? null);
+    if (outcome !== null) host.setStatus("idle", out.message);
+    const feedback = out.feedback ?? [];
+    if (feedback.length === 0 || (outcome === "cancel" && !feedback.some((f) => f.comment !== undefined))) return;
+    const block = changeFeedbackText(feedback, reviewStrings);
+    const draft = host.live().draft;
+    const own = (placedFeedback !== "" && draft.endsWith(placedFeedback) ? draft.slice(0, -placedFeedback.length) : draft).trimEnd();
+    const next = own === "" ? block : `${own}\n\n${block}`;
+    placedFeedback = block;
+    host.setDraft(next);
+    if (destroyed) return;
+    input.value = next;
+    if (outcome === "revise") input.focus();
   }
 
   /** Ist der Knopf dieses Wegs jetzt drückbar? Die eine Quelle für den Knopf (`renderControls`), `ways()` und `accept(id)`. */
@@ -704,8 +760,14 @@ export function buildPromptPanel<R, S extends PanelSession<R>>(root: HTMLElement
     const busy = host.busy();
     const n = roundCount();
     // Station 7 erscheint erst mit der ersten Runde, wie die Vorschau (Welle 38, Teil B): ohne Runde gäbe es nur gesperrte Knöpfe ohne Grund, und am Telefon läge die klebende Zeile über den Bedienteilen.
-    // `hidden`, nicht nur eine Klasse: die Knöpfe darin sind dann auch nicht fokussierbar.
-    end.hidden = n === 0;
+    // `hidden`, nicht nur eine Klasse: die Knöpfe darin sind dann auch nicht fokussierbar. Seit der Folgeversion bleibt sie bei einem Ziel mit Pfad ohne Runde stehen, dann nur mit „Stände“, nicht klebend
+    // (`is-only-stands`; die CSS blendet Wege, Hinweise und „Verwerfen“ aus).
+    const stands = standsPath() !== null;
+    if (stands && standsBtn.parentElement !== waysEl) waysEl.insertBefore(standsBtn, discardBtn);
+    else if (!stands && standsBtn.parentElement === waysEl) waysEl.removeChild(standsBtn);
+    standsBtn.disabled = busy;
+    end.hidden = n === 0 && !stands;
+    end.toggleClass("is-only-stands", n === 0 && stands);
     modelBar.update(); // die Sperre der Modellzeile folgt demselben Zustand
     sendBtn.disabled = !canSend();
     stopBtn.toggleClass("is-hidden", !running);
@@ -757,7 +819,7 @@ export function buildPromptPanel<R, S extends PanelSession<R>>(root: HTMLElement
     wayViews = ways.map((way, i) => {
       const hintId = `okit-prompt-panel-${String(uid)}-hint-${String(i)}`;
       const btn = waysEl.createEl("button", { cls: i === 0 ? "mod-cta okit-prompt-panel-accept" : "okit-prompt-panel-accept", text: way.label, attr: { type: "button" } });
-      waysEl.insertBefore(btn, discardBtn);
+      waysEl.insertBefore(btn, afterWays());
       btn.addEventListener("click", () => {
         const v = wayViews[i];
         if (v !== undefined && v.btn === btn) void acceptVia(v.way);
@@ -1267,5 +1329,15 @@ export const PROMPT_PANEL_CSS = `
 /* Am Telefon nähme die klebende Zeile mehr als ein Fünftel des Blatts: sie steht am Ende des Inhalts (der Rahmen setzt is-static). */
 .okit-prompt-panel-end.is-static {
   position: static;
+}
+
+/* Ohne Runde steht in der Fußzeile nur „Stände“: sie klebt nicht (sie läge sonst über den Bedienteilen), und die gesperrten Wege samt Hinweisen sind weg. */
+.okit-prompt-panel-end.is-only-stands {
+  position: static;
+}
+
+.okit-prompt-panel-end.is-only-stands .okit-prompt-panel-ways > :not(.okit-prompt-panel-stands),
+.okit-prompt-panel-end.is-only-stands .okit-prompt-panel-accept-hints {
+  display: none;
 }
 `;
