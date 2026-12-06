@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.129.0, src/apps/svg-studio/core/diff-labels.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.135.0, src/apps/svg-studio/core/diff-labels.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Beschriftung der Einträge des Element-Diffs für die Prüfliste (Spec § 6.2, Plan 2 D1). Pure und sprachfrei: die Wörter kommen als `LabelTexts` von außen
 // (`src/i18n/strings.ts`, `labelTexts()`), der Kern setzt nur zusammen. Der Titel ist auch die Beschriftung, unter der eine Ablehnung oder ein Kommentar ans Modell geht.
 //
@@ -14,6 +14,7 @@ import { canonDocument } from "./canon";
 import type { DiffEntry } from "./diff";
 import { isUnnamedKey } from "./elements";
 import { diffWords, wordDiffSegments } from "../../../kit/word-diff";
+import { capText } from "../../../kit/text-clip";
 
 export interface LabelTexts {
   /** Elementart als Wort („circle“ → „Kreis“); unbekannt: der Name selbst. */
@@ -99,10 +100,10 @@ function shorten(segs: Seg[]): Seg[] {
   // Ein einzelnes Stück nimmt höchstens ein Viertel des Maßes, damit das Gelöschte nicht das Eingefügte verdrängt.
   const cap = MAX_DETAIL / 4;
   for (const seg0 of out) {
-    const seg: Seg = seg0.text.length > cap ? { kind: seg0.kind, text: `${seg0.text.slice(0, cap)}…` } : seg0;
+    const seg: Seg = { kind: seg0.kind, text: capText(seg0.text, cap) };
     const room = MAX_DETAIL - used;
     if (room <= 0) break;
-    kept.push(seg.text.length <= room ? seg : { kind: seg.kind, text: `${seg.text.slice(0, room)}…` });
+    kept.push({ kind: seg.kind, text: capText(seg.text, room) });
     used += seg.text.length;
   }
   if (kept.length < out.length) kept.push({ kind: "same", text: "…" });

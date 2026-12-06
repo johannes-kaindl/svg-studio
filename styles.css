@@ -338,6 +338,9 @@
 @keyframes okit-status-spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .okit-status.is-checking .okit-status-icon svg { animation: none; } }
 
+/* ── SETTINGS_OVERVIEW_CSS (src/vendor/kit-obsidian/settings-overview.ts) ── */
+.okit-overview-warning .okit-status { font-size: var(--font-ui-medium); color: var(--text-normal); }
+
 /* ── MODEL_BAR_CSS (src/vendor/kit-obsidian/model-bar.ts) ── */
 .okit-model-bar { position: relative; width: 100%; min-width: 0; container-type: inline-size; container-name: okit-model-bar; }
 .okit-model-bar-row { display: flex; flex-wrap: nowrap; align-items: center; gap: var(--size-2-2) var(--size-4-1); min-width: 0; }
@@ -723,6 +726,17 @@ textarea.okit-prompt-field { resize: vertical; min-height: calc(var(--size-4-12)
 }
 
 .okit-prompt-panel-queue:empty {
+  display: none;
+}
+
+/* Der Editor-Slot (Eingabefelder, die beim Tippen stehen bleiben). */
+.okit-prompt-panel-editor {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-4-2);
+}
+
+.okit-prompt-panel-editor:empty {
   display: none;
 }
 

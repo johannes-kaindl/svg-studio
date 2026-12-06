@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.129.0, src/apps/svg-studio/obsidian/render-block.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.135.0, src/apps/svg-studio/obsidian/render-block.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // ```svg-studio-Block als Bild (Spec § 5.3): in der Notiz läuft nie ein Skript, und kein `<style>` wirkt auf Obsidian, weil das SVG als `<img>` mit Data-URL
 // steht. Es kommt NIE Markup aus dem Quelltext in den DOM: bei Ablehnung steht eine Liste der Probleme, kein Bild.
 import { setIcon } from "obsidian";

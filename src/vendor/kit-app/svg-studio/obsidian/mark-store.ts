@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.129.0, src/apps/svg-studio/obsidian/mark-store.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.135.0, src/apps/svg-studio/obsidian/mark-store.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Dauerhafter Speicher der Absturzmarken (Kern: `src/core/render-guard.ts`, Wächter: `render-guard.ts`).
 //
 // Warum nicht `localStorage`: Chromium schreibt es mit einer Ratenbremse (`max(5 s, 60 min × Commits / 60 − verstrichene Zeit)`); nur der erste Schreibvorgang einer Sitzung

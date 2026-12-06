@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.129.0, src/apps/svg-studio/index.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.135.0, src/apps/svg-studio/index.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /** SVG Studio als App im Kit (Welle 42): ein Bild in Worten beschreiben und ein exaktes, bearbeitbares SVG in die Notiz bekommen, in Runden verfeinern, jede Änderung einzeln annehmen oder ablehnen.
  *  Das Plugin im Repo trägt nur Manifest, `main.ts` (Klasse `extends Plugin`, ruft `mountSvgStudio`), `styles.css` (`SVG_STUDIO_CSS` aus `./styles` und die Kit-Bausteine) und Doku.
  *  Kein Export über das Haupt-Barrel; vendort wird `src/apps/svg-studio/` nach `src/vendor/kit-app/svg-studio/`. `SVG_STUDIO_CSS` wird hier nicht re-exportiert (es stünde sonst doppelt in `main.js` und `styles.css`). */

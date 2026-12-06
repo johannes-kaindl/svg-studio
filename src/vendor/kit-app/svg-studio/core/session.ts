@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.129.0, src/apps/svg-studio/core/session.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.135.0, src/apps/svg-studio/core/session.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Rundenmodell des Panels (Spec § 6.3), auf dem Kit-Baustein `panel-session` und `rounds`. Pure.
 // Eine Runde speichert, was geschah (`art`, `instruction`, `body`) und das Ergebnis (`result`: der Text nach den angenommenen Einträgen). Das Modell bekommt beim
 // Verfeinern den Text der aktiven Runde; Übernehmen wendet die angenommenen Einträge aller Runden bis zur aktiven, in Reihenfolge, auf den Text an, der JETZT dasteht:

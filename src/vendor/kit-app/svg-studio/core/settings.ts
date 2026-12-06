@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.129.0, src/apps/svg-studio/core/settings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.135.0, src/apps/svg-studio/core/settings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Einstellungen des Plugins. Pure.
 // `loadSettings` liest, was in `data.json` steht, und gibt Vorgaben für alles Fehlende oder Ungültige; unbekannte Schlüssel melden sich in `dropped`
 // (das Plugin schreibt sie beim nächsten Speichern nicht zurück, sagt es aber nicht still: der Aufrufer darf sie loggen).
@@ -22,6 +22,7 @@ export interface SvgStudioSettings {
 }
 
 export const DEFAULT_SETTINGS: SvgStudioSettings = {
+  // Datei, nicht Codeblock (3d-codeblocks: umgekehrt, bewusst; Einstellungs-Spec E9): Obsidian zeigt eine SVG-Datei auch ohne dieses Plugin an, der Hauptweg legt also eine Datei an.
   acceptAs: "file",
   showStatusBar: true,
   autoShow: true,

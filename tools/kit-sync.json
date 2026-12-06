@@ -1,10 +1,10 @@
 {
   "sources": {
     "obsidian-kit": {
-      "ref": "0.129.0"
+      "ref": "0.135.0"
     },
     "code-kit": {
-      "ref": "0.107.0"
+      "ref": "0.115.0"
     }
   },
   "targets": [
@@ -74,7 +74,9 @@
         "text-window",
         "think-splitter",
         "timeout",
-        "word-diff"
+        "word-diff",
+        "fence-body",
+        "text-clip"
       ]
     },
     {
@@ -108,7 +110,8 @@
         "override-guard",
         "plugin-id",
         "vault-path",
-        "vault-write-guard"
+        "vault-write-guard",
+        "link-retarget"
       ],
       "rewrite": [
         [
@@ -197,7 +200,9 @@
         "stream-area",
         "thinking-control",
         "version-list",
-        "write-ports"
+        "write-ports",
+        "insert-at-cursor",
+        "settings-overview"
       ],
       "rewrite": [
         [

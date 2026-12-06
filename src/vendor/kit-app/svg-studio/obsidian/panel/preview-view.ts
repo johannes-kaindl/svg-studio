@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.129.0, src/apps/svg-studio/obsidian/panel/preview-view.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.135.0, src/apps/svg-studio/obsidian/panel/preview-view.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Die Vorschau des Panels als Ganzes: Regler im Kopf, Vorschau im Shadow Root, Maßzeile darunter (Spec § 7.2 bis § 7.4). Die Teile sind formatgebunden und
 // gehören deshalb nicht in den Rahmen (Kit `prompt-panel`); `slots.ts` ruft diese Funktion aus dem Slot `renderPreview`.
 import { backgroundColor, type BackgroundState } from "../../core/background";

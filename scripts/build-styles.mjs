@@ -11,6 +11,7 @@ const SOURCES = [
   ["src/vendor/kit-obsidian/review-list.ts", "REVIEW_LIST_CSS"],
   ["src/vendor/kit-obsidian/segmented-control.ts", "SEGMENTED_CONTROL_CSS"],
   ["src/vendor/kit-obsidian/status-indicator.ts", "STATUS_INDICATOR_CSS"],
+  ["src/vendor/kit-obsidian/settings-overview.ts", "SETTINGS_OVERVIEW_CSS"],
   ["src/vendor/kit-obsidian/model-bar.ts", "MODEL_BAR_CSS"],
   ["src/vendor/kit-obsidian/thinking-control.ts", "THINKING_CONTROL_CSS"],
   ["src/vendor/kit-obsidian/stream-area.ts", "STREAM_AREA_CSS"],

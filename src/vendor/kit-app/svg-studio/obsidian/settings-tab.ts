@@ -1,13 +1,14 @@
-// vendored from obsidian-kit@0.129.0, src/apps/svg-studio/obsidian/settings-tab.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
-// Einstellungen, deklarativ: `getSettingDefinitions()` ist die einzige Definition, der Host zeichnet daraus (Floor 1.15.1, kein `display()`). Die Hilfe-Zeile steht zuerst (UI-STANDARD § 8), dann „Übernehmen als“, dann der Abschnitt „Sprachmodell“
-// der Kit-Verbindung (Endpunkte, Modell, Anfrage-Einstellungen; ein `render`-Notausgang der deklarativen Liste).
+// vendored from obsidian-kit@0.135.0, src/apps/svg-studio/obsidian/settings-tab.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// Einstellungen, deklarativ: `getSettingDefinitions()` ist die einzige Definition, der Host zeichnet daraus (Floor 1.15.1, kein `display()`). Die Seite kommt aus der Kit-Übersicht (`settings-overview`): Hilfe-Zeile zuerst
+// (UI-STANDARD § 8), dann die festen Bereiche Ablage (Übernehmen als), Darstellung (Statusleiste, automatisch anzeigen) und Verbindung (Sprachmodell der Kit-Verbindung: Endpunkte, Modell, Anfrage-Einstellungen; ein
+// `render`-Notausgang der deklarativen Liste). Drei Zeilen und ein Hatch liegen unter der Schwelle: eine Seite mit Abschnitten, keine Unterseiten.
 import { PluginSettingTab, type App, type Plugin, type Setting, type SettingDefinitionItem } from "obsidian";
 import { DEFAULT_SETTINGS, loadSettings, type SvgStudioSettings } from "../core/settings";
 import { getLang, t } from "../strings";
-import { githubHelpUrls, HELP_SETTING_TEXTS_DE, HELP_SETTING_TEXTS_EN, helpSettingDefinition } from "../../../kit-obsidian/help-setting";
 import type { LlmConnection } from "../../../kit-obsidian/llm-connection";
 import { statusBarSettingDefinition } from "../../../kit-obsidian/status-bar-item";
 import { settingBodyHost } from "../../../kit-obsidian/settings_walker";
+import { installSettingsOverviewRefresh, settingsOverviewDefinitions, type SettingsArea } from "../../../kit-obsidian/settings-overview";
 
 export interface SettingsHost {
   settings: SvgStudioSettings;
@@ -20,34 +21,50 @@ export interface SettingsHost {
 export class SvgStudioSettingTab extends PluginSettingTab {
   constructor(app: App, plugin: Plugin, private readonly host: SettingsHost) {
     super(app, plugin);
+    installSettingsOverviewRefresh(this, () => this.areas());
+  }
+
+  /** Die Zeilen nach Bereichen: Ablage · Darstellung · Verbindung (feste Namen und Texte aus dem Kit). */
+  private areas(): SettingsArea[] {
+    return [
+      {
+        kind: "storage",
+        items: [{
+          name: t("settings.acceptAs"),
+          desc: t("settings.acceptAs.desc"),
+          control: {
+            type: "dropdown",
+            key: "acceptAs",
+            options: { file: t("settings.acceptAs.file"), block: t("settings.acceptAs.block") },
+          },
+        }],
+      },
+      {
+        kind: "appearance",
+        items: [
+          // Der Eintrag erscheint nur, solange ein Lauf ohne Fenster läuft oder sein Ergebnis wartet (Kit `prompt-panel-host`); Standard an.
+          statusBarSettingDefinition({
+            value: this.host.settings.showStatusBar,
+            strings: { lang: getLang() },
+            onChange: async (on) => {
+              this.host.settings.showStatusBar = on;
+              this.host.host.setStatusBarVisible(on);
+              await this.host.saveSettings();
+            },
+          }),
+          { name: t("settings.autoShow"), desc: t("settings.autoShow.desc"), control: { type: "toggle", key: "autoShow" } },
+        ],
+      },
+      {
+        kind: "connection",
+        // Die Texte des Abschnitts kommen aus dem Kit (EN/DE nach `lang`), kein eigenes Bündel.
+        items: [{ name: t("settings.model"), desc: "", render: (setting: Setting) => { this.host.llm.renderSettings(settingBodyHost(setting), { lang: getLang() }); } }],
+      },
+    ];
   }
 
   getSettingDefinitions(): SettingDefinitionItem<keyof SvgStudioSettings>[] {
-    return [
-      helpSettingDefinition({ ...githubHelpUrls("svg-studio"), texts: getLang() === "de" ? HELP_SETTING_TEXTS_DE : HELP_SETTING_TEXTS_EN }),
-      {
-        name: t("settings.acceptAs"),
-        desc: t("settings.acceptAs.desc"),
-        control: {
-          type: "dropdown",
-          key: "acceptAs",
-          options: { file: t("settings.acceptAs.file"), block: t("settings.acceptAs.block") },
-        },
-      },
-      // Der Eintrag erscheint nur, solange ein Lauf ohne Fenster läuft oder sein Ergebnis wartet (Kit `prompt-panel-host`); Standard an.
-      statusBarSettingDefinition({
-        value: this.host.settings.showStatusBar,
-        strings: { lang: getLang() },
-        onChange: async (on) => {
-          this.host.settings.showStatusBar = on;
-          this.host.host.setStatusBarVisible(on);
-          await this.host.saveSettings();
-        },
-      }),
-      { name: t("settings.autoShow"), desc: t("settings.autoShow.desc"), control: { type: "toggle", key: "autoShow" } },
-      // Die Texte des Abschnitts kommen aus dem Kit (EN/DE nach `lang`), kein eigenes Bündel.
-      { name: t("settings.model"), desc: "", render: (setting: Setting) => { this.host.llm.renderSettings(settingBodyHost(setting), { lang: getLang() }); } },
-    ];
+    return settingsOverviewDefinitions({ help: { repo: "svg-studio" }, areas: this.areas(), lang: getLang() }) as SettingDefinitionItem<keyof SvgStudioSettings>[];
   }
 
   getControlValue(key: string): unknown {

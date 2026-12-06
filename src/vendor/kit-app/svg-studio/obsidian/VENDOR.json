@@ -1,7 +1,7 @@
 {
   "source": "obsidian-kit",
-  "version": "0.129.0",
-  "sha": "43c3159",
+  "version": "0.135.0",
+  "sha": "38a70b4",
   "vendored": "accept.ts, app.ts, cli.ts, embed-button.ts, entry.ts, export-image.ts, mark-store.ts, read-target.ts, render-block.ts, render-guard.ts, settings-tab.ts",
   "license": "AGPL-3.0-or-later"
 }
