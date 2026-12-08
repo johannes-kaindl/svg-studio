@@ -7,7 +7,7 @@ All notable changes to this project are documented here. The format follows [Kee
 ### Changed
 
 - The settings page is now laid out in areas — Storage, Appearance and Connection, with the help line on top — and uses the same overview as the other plugins of this family. All settings keep their names and stored values; nothing to migrate.
-- The whole plugin now runs as the app `svg-studio` of the shared library obsidian-kit (0.129.0, with code-kit 0.107.0); the plugin itself only mounts it. Commands, settings, stored data and the command line actions are unchanged.
+- The whole plugin now runs as the app `svg-studio` of the shared library obsidian-kit (0.136.0, with code-kit 0.115.0); the plugin itself only mounts it. Commands, settings, stored data and the command line actions are unchanged.
 - The answer area of the panel has a copy button for the raw answer of the current round.
 - The panel has a **Versions** button for a target with a file path: the versions saved before the plugin overwrites a file can be listed and restored.
 

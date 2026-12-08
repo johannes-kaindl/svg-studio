@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.135.0, src/apps/svg-studio/core/measure.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.136.0, src/apps/svg-studio/core/measure.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Bildfläche der Wurzel: viewBox, sonst width/height; Einheit aus `data-unit` (Spec § 5.1). Pure.
 import { attr, scanElements } from "./elements";
 

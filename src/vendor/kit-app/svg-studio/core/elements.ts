@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.135.0, src/apps/svg-studio/core/elements.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.136.0, src/apps/svg-studio/core/elements.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Elementliste mit Byte-Offsets. Pure.
 // Der Scanner ist KEIN Prüfer (das ist `svg-guard`): er meldet Struktur und Offsets in den
 // ORIGINALTEXT, damit spätere Änderungen nur die betroffenen Spannen umschreiben und alle

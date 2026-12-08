@@ -3,8 +3,8 @@
   "version": "0.115.0",
   "sha": "dad00b9",
   "vendored": "answer-retry.ts, anthropic-wire.ts, backend-probe.ts, bytes-equal.ts, capabilities.ts, change-review.ts, cli-contract.ts, clip-context.ts, code-spans.ts, critic-compare.ts, critic-markup.ts, critic-proposal.ts, critic-review.ts, css-color.ts, css-rules.ts, data-url.ts, diff.ts, editor-span.ts, embeddings-client.ts, endpoint.ts, endpoint_config.ts, endpoint_diagnostics.ts, ensure-dir.ts, error-message.ts, error_body.ts, fences.ts, filename-policy.ts, filename-template.ts, fnv1a.ts, fold-case.ts, format-bytes.ts, html-escape.ts, i18n.ts, is-record.ts, measured-quality.ts, model-choice.ts, model-context.ts, model-list-cache.ts, num.ts, panel-host.ts, panel-session.ts, reasoning.ts, redact.ts, regexp-escape.ts, rel-path.ts, rotation.ts, rounds.ts, run-exclusive.ts, run-manifest.ts, run-slot.ts, safe-markdown.ts, sampling-profiles.ts, secrets.ts, settings_schema.ts, sha256.ts, slug.ts, sse.ts, text-anchor.ts, text-window.ts, think-splitter.ts, timeout.ts, word-diff.ts, fence-body.ts, text-clip.ts, clipboard.ts, svg-guard.ts",
-  "obsidian_kit_version": "0.135.0",
-  "obsidian_kit_sha": "38a70b4",
+  "obsidian_kit_version": "0.136.0",
+  "obsidian_kit_sha": "1d73562",
   "obsidian_kit_vendored": "block-writer.ts, endpoint-secret-hook.ts, endpoint-source.ts, filename-sanitizer-source.ts, link-target.ts, llm-settings.ts, note-edit.ts, output-target.ts, override-guard.ts, plugin-id.ts, vault-path.ts, vault-write-guard.ts, link-retarget.ts",
   "license": "AGPL-3.0-or-later"
 }

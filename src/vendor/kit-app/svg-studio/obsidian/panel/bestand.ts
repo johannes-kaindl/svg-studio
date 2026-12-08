@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.135.0, src/apps/svg-studio/obsidian/panel/bestand.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.136.0, src/apps/svg-studio/obsidian/panel/bestand.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Der Bestand beim Öffnen (Plan 2, C4): ist das SVG, auf dem das Panel steht, unlesbar, vom Bereiniger abgelehnt, ohne Namen oder voller Editor-Angaben?
 // `bestandProblems` misst es, `renderBestandNotice` zeigt je Befund eine Karte mit dem Knopf, der ihn behebt: „Reparieren“ (Modell, Runde `repair`), „Namen vergeben“
 // und „Editor-Angaben entfernen“ (Regelrunden ohne Modell, Entscheidung 13 und E4 a). Die Knöpfe setzen nur Runden; geschrieben wird erst mit Übernehmen.

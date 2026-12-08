@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.135.0, src/apps/svg-studio/obsidian/embed-button.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.136.0, src/apps/svg-studio/obsidian/embed-button.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Knopf „In SVG Studio bearbeiten“ an eingebetteten `.svg`-Dateien (Spec § 7.1). Obsidian zeigt die Einbettung selbst; das Plugin hängt nur einen Knopf an.
 // Ein Beobachter je Fenster (Hauptfenster und Popouts, Review-Fokus 3 des Plans): die Einbettung entsteht erst beim Rendern, und im Live Preview baut Obsidian
 // sie bei jeder Zeilenänderung neu. Der Knopf trägt `data-svg-studio-button`, damit eine erneute Mutation keinen zweiten anhängt.

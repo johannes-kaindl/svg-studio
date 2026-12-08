@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.135.0, src/apps/svg-studio/core/format.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.136.0, src/apps/svg-studio/core/format.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Formatierer: Werte, die nur beim ersten Erzeugen oder beim Öffnen gesetzt werden. Pure.
 // Wie `changes.ts` rührt jede Funktion nur die betroffenen Spannen an; alles andere bleibt byte-gleich.
 import { applySpans, attrAppendSpan, type TextSpan } from "./changes";

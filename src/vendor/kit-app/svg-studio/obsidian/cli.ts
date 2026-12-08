@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.135.0, src/apps/svg-studio/obsidian/cli.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.136.0, src/apps/svg-studio/obsidian/cli.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Die Aktionen des Plugins am Obsidian-CLI (`svg-studio:<name>`), unter dem Vertrag des Kits (`cli-actions`).
 // Jede Aktion übersetzt Parameter in den Aufruf, den auch die Oberfläche macht, und dessen Ergebnis in eine Antwort; die Arbeit steht in
 // `panel/bestand.ts`, `export-image.ts`, `core/session.ts`, `core/format.ts` und `core/editor-metadata.ts`. Antworten sind Englisch und gehen nicht durch das i18n.
