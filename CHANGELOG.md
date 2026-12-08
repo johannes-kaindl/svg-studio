@@ -4,6 +4,8 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [0.7.0] — 2026-12-08
+
 ### Changed
 
 - The settings page is now laid out in areas — Storage, Appearance and Connection, with the help line on top — and uses the same overview as the other plugins of this family. All settings keep their names and stored values; nothing to migrate.
