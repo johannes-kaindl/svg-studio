@@ -113,22 +113,22 @@ const SNAP_JS = `
   const txt = (s) => { const e = root.querySelector(s); return e ? (e.textContent || "").trim() : null; };
   const stage = root.querySelector(".svg-studio-stage");
   const svg = stage && stage.shadowRoot ? stage.shadowRoot.querySelector("svg") : null;
-  const stop = root.querySelector(".svg-studio-stop");
-  const prev = root.querySelector(".svg-studio-preview");
-  const status = root.querySelector(".svg-studio-status");
+  const stop = root.querySelector(".okit-prompt-panel-stop");
+  const prev = root.querySelector(".okit-prompt-panel-preview");
+  const status = root.querySelector(".okit-prompt-panel-status");
   const leaf = app.workspace.getLeavesOfType("svg-studio-panel")[0];
   const sit = leaf && leaf.view && leaf.view.state ? leaf.view.state() : null;
   return {
-    target: txt(".svg-studio-target"),
+    target: txt(".okit-prompt-panel-target"),
     statusClass: status ? status.className : "",
-    status: txt(".svg-studio-status"),
+    status: txt(".okit-prompt-panel-status"),
     rounds: sit ? sit.rounds.rounds.length : 0,
     running: stop ? !stop.classList.contains("is-hidden") : false,
     previewHidden: prev ? prev.classList.contains("is-hidden") : true,
-    measure: txt(".svg-studio-measure"),
+    measure: txt(".okit-prompt-panel-quality"),
     svgIds: svg ? Array.from(svg.querySelectorAll("[id]")).map((e) => e.getAttribute("id")) : null,
-    cards: root.querySelectorAll(".svg-studio-changes .okit-review-card").length,
-    rejected: root.querySelectorAll(".svg-studio-changes .okit-review-card.is-rejected").length,
+    cards: root.querySelectorAll(".okit-prompt-panel-changes .okit-review-card").length,
+    rejected: root.querySelectorAll(".okit-prompt-panel-changes .okit-review-card.is-rejected").length,
     fieldsHead: txt(".svg-studio-fields-head"),
     notices: Array.from(root.querySelectorAll(".svg-studio-notice")).map((n) => (n.textContent || "").trim()),
   };
@@ -153,9 +153,9 @@ async function klick(cdp: Cdp, ausdruck: string): Promise<boolean> {
 }
 
 async function tippe(cdp: Cdp, text: string): Promise<void> {
-  await cdp.evaluate(`const el = document.querySelector(".svg-studio-input"); el.focus(); el.value = ""; el.dispatchEvent(new Event("input", { bubbles: true })); return true;`);
+  await cdp.evaluate(`const el = document.querySelector(".okit-prompt-panel-input"); el.focus(); el.value = ""; el.dispatchEvent(new Event("input", { bubbles: true })); return true;`);
   await cdp.send("Input.insertText", { text });
-  const wert = await cdp.evaluate<string>(`return document.querySelector(".svg-studio-input").value;`);
+  const wert = await cdp.evaluate<string>(`return document.querySelector(".okit-prompt-panel-input").value;`);
   if (wert !== text) throw new Error(`Eingabefeld enthält „${wert}“ statt des Prompts`);
 }
 
@@ -163,14 +163,14 @@ async function tippe(cdp: Cdp, text: string): Promise<void> {
 async function frage(cdp: Cdp, text: string, ms = 30000): Promise<Snap> {
   const vorher = (await snap(cdp))?.rounds ?? 0;
   await tippe(cdp, text);
-  if (!(await klick(cdp, `document.querySelector(".svg-studio-send")`))) throw new Error("Senden-Knopf nicht klickbar");
+  if (!(await klick(cdp, `document.querySelector(".okit-prompt-panel-send")`))) throw new Error("Senden-Knopf nicht klickbar");
   const s = await warteSnap(cdp, (x) => x.rounds > vorher || (x.statusClass.includes("is-error") && !x.running), ms);
   if (s === null || s.rounds <= vorher) throw new Error(`Keine neue Runde nach dem Senden (Status ${q(s?.status ?? (await snap(cdp))?.status)}; Stub ${q(stub.zaehler())})`);
   return s;
 }
 
 const kartenKnopf = (re: RegExp, knopf: string): string =>
-  `(() => { const c = Array.from(document.querySelectorAll(".svg-studio-changes .okit-review-card")).find((x) => new RegExp(${q(re.source)}, ${q(re.flags)}).test((x.querySelector(".okit-review-main") || {}).innerText || "")); return c ? c.querySelector(${q(knopf)}) : null; })()`;
+  `(() => { const c = Array.from(document.querySelectorAll(".okit-prompt-panel-changes .okit-review-card")).find((x) => new RegExp(${q(re.source)}, ${q(re.flags)}).test((x.querySelector(".okit-review-main") || {}).innerText || "")); return c ? c.querySelector(${q(knopf)}) : null; })()`;
 
 const IM_BILD = (id: string): string =>
   `(() => { const st = document.querySelector(".svg-studio-stage"); const svg = st && st.shadowRoot ? st.shadowRoot.querySelector("svg") : null; return svg ? Array.from(svg.querySelectorAll("[id]")).find((e) => e.getAttribute("id") === ${q(id)}) : null; })()`;
@@ -286,7 +286,7 @@ async function panelBox(cdp: Cdp): Promise<Rect | null> {
 async function rolleZurVorschau(cdp: Cdp): Promise<void> {
   await cdp.evaluate(`
     const p = document.querySelector(".svg-studio-panel");
-    const cap = p.querySelector(".svg-studio-preview-caption");
+    const cap = p.querySelector(".okit-prompt-panel-preview-caption");
     p.scrollTop = cap.getBoundingClientRect().top - p.getBoundingClientRect().top + p.scrollTop - 8;
     return true;
   `);
@@ -342,8 +342,8 @@ const SHOTS: Shot[] = [
       // Von der Beschriftung der Vorschau bis unter „Apply“: der Kopf mit Modellzeile und Eingabe bleibt weg.
       return cdp.evaluate<Rect | null>(`
         const leaf = document.querySelector('.workspace-leaf-content[data-type="${VIEW_TYPE}"]').getBoundingClientRect();
-        const cap = document.querySelector(".svg-studio-preview-caption").getBoundingClientRect();
-        const acc = document.querySelector(".svg-studio-accept").getBoundingClientRect();
+        const cap = document.querySelector(".okit-prompt-panel-preview-caption").getBoundingClientRect();
+        const acc = document.querySelector(".okit-prompt-panel-accept").getBoundingClientRect();
         return { x: leaf.left, y: cap.top - 4, width: leaf.width, height: acc.bottom - cap.top + 20 };
       `);
     },
@@ -357,10 +357,22 @@ const SHOTS: Shot[] = [
     async run(cdp) {
       await raeume(cdp);
       await layout(cdp, 600);
+      // Panel samt Fußzeile (ohne Runde nur „Versions“) ist höher als das Fenster: hoher virtueller Viewport nur für diese Aufnahme, wie bei review.png.
+      await cdp.send("Emulation.setDeviceMetricsOverride", { width: FENSTER_B, height: 1200, deviceScaleFactor: DPR, mobile: false });
+      await sleep(600);
       await oeffneBlockImPanel(cdp);
       await klickImBild(cdp, "sofa");
       await sleep(600);
-      return panelBox(cdp);
+      await cdp.evaluate(`const p = document.querySelector(".svg-studio-panel"); p.scrollTop = 0; return true;`);
+      await sleep(400);
+      return cdp.evaluate<Rect | null>(`
+        const leaf = document.querySelector('.workspace-leaf-content[data-type="${VIEW_TYPE}"]').getBoundingClientRect();
+        const stands = document.querySelector(".okit-prompt-panel-stands").getBoundingClientRect();
+        return { x: leaf.left, y: leaf.top, width: leaf.width, height: stands.bottom - leaf.top + 14 };
+      `);
+    },
+    async danach(cdp) {
+      await cdp.send("Emulation.clearDeviceMetricsOverride");
     },
   },
   {
