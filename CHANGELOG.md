@@ -4,6 +4,8 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [0.8.0] — 2026-12-10
+
 ### Added
 
 - Export an SVG as PDF, with the command **Save SVG as PDF** or **Save as PDF** in the file menu of an `.svg` file. The page has exactly the size of the drawing: vector on desktop, a 300 dpi image on mobile.
