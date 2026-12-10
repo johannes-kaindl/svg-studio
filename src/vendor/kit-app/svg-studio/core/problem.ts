@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.136.0, src/apps/svg-studio/core/problem.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.146.0, src/apps/svg-studio/core/problem.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Probleme des Kerns als Wert: ein Code und Parameter, nie ein Satz. Die Oberfläche übersetzt (`src/i18n/strings.ts`, `problemText`), der Kern bleibt sprachfrei
 // (Rest-Task C4 Punkt 9). Was ans MODELL geht (`protocol.ts`), bleibt ein deutscher Satz und ist kein `Problem`.
 // `detail`-Parameter tragen den Text einer tieferen Schicht (Scanner, `applyChanges`), der noch nicht in Codes gefasst ist; er erscheint dort unübersetzt.

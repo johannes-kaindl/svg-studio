@@ -1,10 +1,10 @@
 {
   "sources": {
     "obsidian-kit": {
-      "ref": "0.136.0"
+      "ref": "0.146.0"
     },
     "code-kit": {
-      "ref": "0.115.0"
+      "ref": "0.121.0"
     }
   },
   "targets": [
@@ -76,7 +76,9 @@
         "timeout",
         "word-diff",
         "fence-body",
-        "text-clip"
+        "text-clip",
+        "svg-size",
+        "embed-prefix"
       ]
     },
     {
@@ -127,6 +129,18 @@
           "./"
         ]
       ]
+    },
+    {
+      "dir": "src/vendor/kit/pdf",
+      "source": "obsidian-kit",
+      "from": "src/pure/pdf",
+      "modules": [
+        "writer",
+        "encoding",
+        "metrics",
+        "outline"
+      ],
+      "vendorJson": "src/vendor/kit"
     },
     {
       "dir": "src/vendor/kit-obsidian",
@@ -202,7 +216,9 @@
         "version-list",
         "write-ports",
         "insert-at-cursor",
-        "settings-overview"
+        "settings-overview",
+        "print-to-pdf",
+        "non-utf8-linkers"
       ],
       "rewrite": [
         [
@@ -304,7 +320,8 @@
         "read-target",
         "render-block",
         "render-guard",
-        "settings-tab"
+        "settings-tab",
+        "export-pdf"
       ],
       "rewrite": [
         [

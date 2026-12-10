@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.136.0, src/apps/svg-studio/obsidian/panel/preview.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.146.0, src/apps/svg-studio/obsidian/panel/preview.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Die Vorschau im Panel (Spec § 5.3): das geprüfte SVG als DOM in einem OFFENEN Shadow Root, damit sein `<style>` nicht in Obsidian hineinwirkt und
 // Obsidians CSS nicht ins Bild. Anklickbar sind die Elemente mit `id` (Auswahl für die Zahlenfelder, § 7.5).
 //
@@ -23,6 +23,8 @@ export interface PreviewHandle {
   boxOf: (id: string | null) => Box | null;
   /** Ausdehnung des Elements in seinem EIGENEN Koordinatenraum (vor jedem `transform`): die Mitte für `rotate(a cx cy)` (Zahlenfelder, Spec § 7.5). `null`, wo nichts zu messen ist. */
   localBoxOf: (id: string) => Box | null;
+  /** Setzt CSS (ein `<style>`, ein Attribut) den Drehpunkt oder dessen Bezugsrahmen dieses Elements um? Dann dreht `rotate(a cx cy)` um eine andere Stelle. */
+  originShifted: (id: string) => boolean;
   /** Trägt mehr als ein Element diese `id`? Dann ist die Auswahl über die `id` mehrdeutig (Plan 2, Review-Fokus 5). */
   isAmbiguous: (id: string) => boolean;
   /** Farbe der Vorschaufläche (Inline-Stil am Host); `null` = Obsidians Grund. */
@@ -148,6 +150,14 @@ svg { display: block; max-width: 100%; height: auto; }
       if (id === null) return drawingBox(svg);
       const el = marked !== null && marked.getAttribute("id") === id ? (marked as SVGGraphicsElement) : (withId(id)[0] ?? null);
       return el === null ? null : userBox(svg, el);
+    },
+    originShifted(id) {
+      const el = marked !== null && marked.getAttribute("id") === id ? marked : (withId(id)[0] ?? null);
+      const style = el === null ? undefined : el.ownerDocument.defaultView?.getComputedStyle(el);
+      if (style === undefined) return false;
+      // Vorgabe für Elemente in einem SVG: Ursprung 0 0 im `view-box`.
+      const { transformOrigin: origin, transformBox: box } = style;
+      return (!!origin && !/^0(px)? 0(px)?( 0(px)?)?$/.test(origin)) || (!!box && box !== "view-box");
     },
     localBoxOf(id) {
       const el = marked !== null && marked.getAttribute("id") === id ? (marked as SVGGraphicsElement) : (withId(id)[0] ?? null);

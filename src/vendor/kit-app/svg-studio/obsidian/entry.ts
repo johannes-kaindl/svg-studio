@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.136.0, src/apps/svg-studio/obsidian/entry.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.146.0, src/apps/svg-studio/obsidian/entry.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Einstiege (Spec § 7.1): welche Stelle meint der Nutzer, wenn er „SVG bearbeiten“ wählt? Die aktive `.svg`-Datei; sonst im Quellmodus der Block am
 // Cursor oder die `![[….svg]]`-Einbettung am Cursor. Im Lesemodus gibt es keinen Cursor (und `view.editor` zeigt dort nicht den angezeigten Puffer):
 // dort ist die Antwort `null`, der Weg läuft über den Knopf am Block bzw. an der Einbettung.
@@ -43,14 +43,15 @@ export function targetFromContext(app: App): Target | null {
   return null;
 }
 
-/** „SVG bearbeiten“ und die beiden Bildwege im Kontextmenü einer `.svg`-Datei (Dateiexplorer, Tab). */
-export function registerFileMenu(plugin: Plugin, onEdit: (file: TFile) => void, onExport: (file: TFile, format: "png" | "jpeg") => void): void {
+/** „SVG bearbeiten“ und die drei Exportwege im Kontextmenü einer `.svg`-Datei (Dateiexplorer, Tab). */
+export function registerFileMenu(plugin: Plugin, onEdit: (file: TFile) => void, onExport: (file: TFile, format: "png" | "jpeg" | "pdf") => void): void {
   plugin.registerEvent(
     plugin.app.workspace.on("file-menu", (menu, file) => {
       if (!isSvg(file)) return;
       menu.addItem((item) => item.setTitle(t("menu.edit")).setIcon("pencil").onClick(() => { onEdit(file); }));
       menu.addItem((item) => item.setTitle(t("menu.exportPng")).setIcon("image-down").onClick(() => { onExport(file, "png"); }));
       menu.addItem((item) => item.setTitle(t("menu.exportJpg")).setIcon("image-down").onClick(() => { onExport(file, "jpeg"); }));
+      menu.addItem((item) => item.setTitle(t("menu.exportPdf")).setIcon("file-down").onClick(() => { onExport(file, "pdf"); }));
     }),
   );
 }

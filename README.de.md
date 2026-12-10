@@ -30,7 +30,7 @@ Ein Sprachmodell schreibt das SVG, SVG Studio hält es exakt. Das SVG selbst ist
 
 <img src="https://raw.githubusercontent.com/johannes-kaindl/svg-studio/main/docs/images/repair.png" width="820" alt="Ein Codeblock, den der Bereiniger ablehnt: Die Notiz nennt den Grund und bietet Reparieren und Bearbeiten an.">
 
-- **Als PNG oder JPG speichern** — über das Kontextmenü einer `.svg`-Datei oder die Befehle *SVG als PNG / JPG speichern* (offene Datei, Block am Cursor oder Einbettung). Das Bild liegt neben der Notiz, eine vorhandene Datei wird nie überschrieben; die längere Seite ist mindestens 1024 px, größere Zeichnungen behalten ihre Maße, JPG bekommt weißen Hintergrund. PDF gibt es noch nicht.
+- **Als PNG, JPG oder PDF speichern** — über das Kontextmenü einer `.svg`-Datei oder die Befehle *SVG als PNG / JPG / PDF speichern* (offene Datei, Block am Cursor oder Einbettung). Das Ergebnis liegt neben der Notiz, eine vorhandene Datei wird nie überschrieben. Bei PNG und JPG ist die längere Seite mindestens 1024 px, größere Zeichnungen behalten ihre Maße, JPG bekommt weißen Hintergrund. Eine PDF-Seite hat genau die Maße der Zeichnung (96 px je Zoll): am Desktop als Vektor, am Mobilgerät als Bild mit 300 dpi (bei sehr großen Zeichnungen weniger). Ein SVG ohne Breite und Höhe oder `viewBox` hat keine Seitengröße und wird nicht als PDF gespeichert. Der Export über die Kommandozeile schreibt nur PNG und JPG.
 - **Übernehmen als Datei oder Block** — ein neues SVG wird zur Datei im Anhangordner (mit Link am Cursor) oder zum Codeblock in der Notiz.
 
 ## Voraussetzungen

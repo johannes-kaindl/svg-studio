@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.136.0, src/obsidian/prompt-panel.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.146.0, src/obsidian/prompt-panel.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Rahmen der Auftrags-Fenster (K9, Welle 36): zeichnet die acht Stationen eines Fensters, das einen Auftrag an ein Modell gibt, das Ergebnis zeigt und es auf Knopfdruck schreibt.
 // Herkunft: svg-studio@0.1.4 `src/obsidian/panel/shell.ts` (`buildPanelShell`, 628 Zeilen), verschoben und auf den Halter umgebaut; die Tests stammen aus `tests/obsidian/panel-shell.test.ts`
 // (17 Tests, von happy-dom auf das Fake-DOM des Kits umgeschrieben). Spec: Cockpit `_SDD/2026-11-15-auftrags-fenster-rahmen-design`, Plan `…-plan-etappe-1-3`.
@@ -116,7 +116,7 @@
 //
 // Ungemessen: iOS und iPadOS, Windows, Linux, der Kompaktmodus der Seitenleiste, Layout mit mehr als zwei Wegen und anderen Sprachen als Deutsch und Englisch, ein echter Endpunkt (der Lauf ist ein Zeitgeber).
 
-import type { App } from "obsidian";
+import { normalizePath, type App } from "obsidian";
 import { sameTarget, taskKind, type PanelSession, type Target } from "../kit/panel-session";
 import { selectRound } from "../kit/rounds";
 import { errorMessage } from "../kit/error-message";
@@ -275,6 +275,11 @@ export interface PromptPanelDeps {
   pluginId: string;
   /** Zusätze für „Stände dieser Datei“ (`snapshot-browser`): etwa ein alter Lauf-Ordner (`legacy`) oder eigene Texte; die Sprache folgt `lang`. */
   snapshots?: Omit<SnapshotBrowserOptions, "pluginId" | "path" | "onRestored">;
+  /** Seit Welle 45: das Ziel neu bestimmen, nachdem „Stände dieser Datei“ etwas zurückgeholt hat. Ein Block- oder Markierungs-Ziel trägt den Text von davor als Fingerabdruck, das nächste Übernehmen
+   *  meldete sonst „Block geändert“. Der Plugin-Code nimmt denselben Weg wie beim Öffnen. Liefert er ein Ziel in DERSELBEN Datei (gleicher normalisierter Pfad), setzt der Rahmen es in die Sitzung, die Runden bleiben.
+   *  Nennt es eine andere Datei (etwa weil der Weg die aktive Notiz liest und inzwischen eine andere vorn ist), bleibt das alte Ziel, die Statuszeile sagt es und Übernehmen darauf bricht ab, bis die Runden weg sind. Bei `null` und ohne Rückruf bleibt
+   *  das Ziel (der Rahmen schreibt es nie selbst um). Wirft er, steht der Grund in der Statuszeile. Die Antwort verfällt, wenn die Sitzung inzwischen ein anderes Ziel hat oder ein Lauf geht. */
+  retarget?(session: PanelSession<unknown>): Target | null | Promise<Target | null>;
   accept: Omit<AcceptEnv, "settings" | "choose">;
   strings?: Partial<PromptPanelStrings>;
   /** Standard: `confirmAction` des Kits. */
@@ -421,6 +426,8 @@ export function buildPromptPanel<R, S extends PanelSession<R>>(root: HTMLElement
   const review = deps.changeReview === undefined ? undefined : createChangeReviewHook(deps.app, { ...deps.changeReview, strings: reviewStrings });
   /** Der zuletzt ins Auftragsfeld gestellte Rückmeldeblock (er wird ersetzt, solange er unverändert am Ende steht). */
   let placedFeedback = "";
+  /** Das Ziel, dessen Nachzug nach einem Zurückholen eine andere Datei nannte, samt Meldung (`retargetAfterRestore`). */
+  let refused: { target: Target; message: string } | null = null;
   const confirm = deps.confirm ?? ((message, labels) => confirmAction(deps.app, { message, confirmLabel: labels.confirm, cancelLabel: labels.cancel, warning: true }));
   let destroyed = false;
   /** Ohne Runde: der Text des Ziels, den die Vorschau zeigt (nur wenn `canPreviewBase` ihn zulässt); sonst `null`. */
@@ -527,10 +534,9 @@ export function buildPromptPanel<R, S extends PanelSession<R>>(root: HTMLElement
   const discardBtn = waysEl.createEl("button", { cls: "okit-prompt-panel-discard", text: st.discard, attr: { type: "button" } });
   discardBtn.addEventListener("click", () => { void discard(); });
   // „Stände dieser Datei“ (F3): nur bei einem Ziel mit Pfad im Behälter, immer direkt vor „Verwerfen“; ohne Runde ist es der einzige Knopf der Fußzeile, denn nach dem Schreiben holt man zurück.
-  const standsPath = (): string | null => {
-    const t = host.session().target;
-    return t.kind === "file" || t.kind === "block" || t.kind === "selection" ? t.path : null;
-  };
+  /** Die Datei eines Ziels; `null` beim neuen und beim fremden. */
+  const pathOf = (t: Target): string | null => (t.kind === "file" || t.kind === "block" || t.kind === "selection" ? t.path : null);
+  const standsPath = (): string | null => pathOf(host.session().target);
   const standsBtn = buildSnapshotBrowserButton(waysEl, deps.app, {
     ...deps.snapshots,
     pluginId: deps.pluginId,
@@ -541,6 +547,7 @@ export function buildPromptPanel<R, S extends PanelSession<R>>(root: HTMLElement
       renderNotices();
       renderPreview();
       renderControls();
+      void retargetAfterRestore();
     },
   });
   standsBtn.addClass("okit-prompt-panel-stands");
@@ -643,6 +650,8 @@ export function buildPromptPanel<R, S extends PanelSession<R>>(root: HTMLElement
       }
       shownAnswer = l.answer;
     }
+    // Nach dem Lauf heißt der Block nicht mehr „Denkt nach …“ (wie im Chat-Fenster, `reasoningDone`).
+    if (l.status.phase === "ok" && l.reasoning !== "") area.setReasoningSummary(st.reasoningDone);
     area.followTail();
   }
 
@@ -694,6 +703,7 @@ export function buildPromptPanel<R, S extends PanelSession<R>>(root: HTMLElement
   async function acceptVia(way: PromptPanelWay<S>): Promise<void> {
     const done: { outcome?: AcceptOutcome } = {};
     await host.accept(async (s): Promise<HostAcceptOutcome> => {
+      if (refused !== null && way.where !== "note" && sameTarget(way.target?.(s) ?? s.target, refused.target)) return { ok: false, message: deps.accept.strings.notApplied(refused.message) };
       try {
         await way.prepare?.(s);
       } catch (e) {
@@ -747,6 +757,30 @@ export function buildPromptPanel<R, S extends PanelSession<R>>(root: HTMLElement
     return true;
   }
 
+  /** Nach einem Zurückholen: das Ziel vom Plugin neu bestimmen lassen (`deps.retarget`), siehe dort. */
+  async function retargetAfterRestore(): Promise<void> {
+    if (deps.retarget === undefined) return;
+    const before = session().target;
+    let next: Target | null;
+    try {
+      next = await deps.retarget(session());
+    } catch (e) {
+      if (!destroyed) host.setStatus("error", errorMessage(e));
+      return;
+    }
+    // `setSession` lehnt im Lauf und beim Schreiben selbst ab.
+    if (destroyed || next === null || !sameTarget(session().target, before)) return;
+    const path = pathOf(before);
+    const other = pathOf(next);
+    if (path !== null && (other === null || normalizePath(other) !== normalizePath(path))) {
+      refused = { target: before, message: st.retargetOtherFile(path, other ?? "–") };
+      host.setStatus("error", refused.message);
+      return;
+    }
+    refused = null;
+    host.setSession({ ...session(), target: next });
+  }
+
   async function confirmDiscard(message: (n: number) => string): Promise<boolean> {
     const n = roundCount();
     return n === 0 || (await confirm(message(n), { confirm: st.confirmDiscard, cancel: st.confirmKeep }));
@@ -768,6 +802,7 @@ export function buildPromptPanel<R, S extends PanelSession<R>>(root: HTMLElement
   // ---- Zeichnen -----------------------------------------------------------------------------
   function renderHeader(): void {
     if (destroyed) return;
+    if (roundCount() === 0) refused = null;
     const t = session().target;
     const label = t.kind === "new" ? st.targetNew : t.label;
     targetEl.setText(host.kept() ? st.targetKept(label) : t.kind === "new" ? st.targetNew : st.targetEdit(label));

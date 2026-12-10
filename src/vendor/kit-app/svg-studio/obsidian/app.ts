@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.136.0, src/apps/svg-studio/obsidian/app.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.146.0, src/apps/svg-studio/obsidian/app.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /** Der Ablauf von SVG Studio: Einstellungen, Verbindung, Panel, Befehle, Codeblock, Einbettungsknopf und CLI (früher die Plugin-Klasse in `main.ts`). */
 import { MarkdownRenderChild, MarkdownView, Notice, type App, type Plugin, type TFile } from "obsidian";
 import { DEFAULT_SETTINGS, loadSettings, type SvgStudioSettings } from "../core/settings";
@@ -8,6 +8,7 @@ import { buildAcceptEnv, svgAcceptWays } from "./accept";
 import { cliState, svgCliActions, type SvgCliDeps } from "./cli";
 import { installEmbedButtons } from "./embed-button";
 import { exportSvgImage, type ImageFormat } from "./export-image";
+import { exportSvgPdf } from "./export-pdf";
 import { BLOCK_LANG, fileTarget, registerFileMenu, targetFromContext } from "./entry";
 import { runSvgPrompt } from "./panel/run";
 import { freshSession } from "./panel/slots";
@@ -161,7 +162,7 @@ export class SvgStudioApp {
       },
     });
 
-    for (const [id, name, format] of [["export-png", "cmd.exportPng", "png"], ["export-jpg", "cmd.exportJpg", "jpeg"]] as const) {
+    for (const [id, name, format] of [["export-png", "cmd.exportPng", "png"], ["export-jpg", "cmd.exportJpg", "jpeg"], ["export-pdf", "cmd.exportPdf", "pdf"]] as const) {
       this.plugin.addCommand({
         id,
         name: t(name),
@@ -219,9 +220,11 @@ export class SvgStudioApp {
     return source.sentModel || source.model;
   }
 
-  /** Das SVG des Ziels als PNG oder JPG neben die Notiz legen (Kit `rasterize-svg` und `export-output`). */
-  private async exportImage(target: Target, format: ImageFormat): Promise<void> {
-    await exportSvgImage({ app: this.app, notify: (message) => { new Notice(message); } }, target, format);
+  /** Das SVG des Ziels als PNG, JPG oder PDF neben die Notiz legen (Kit `rasterize-svg`, `print-to-pdf` und `export-output`). */
+  private async exportImage(target: Target, format: ImageFormat | "pdf"): Promise<void> {
+    const d = { app: this.app, notify: (message: string) => { new Notice(message); } };
+    if (format !== "pdf") await exportSvgImage(d, target, format);
+    else if (target.kind === "file" || target.kind === "block") await exportSvgPdf(d, target);
   }
 
   async saveSettings(): Promise<void> {

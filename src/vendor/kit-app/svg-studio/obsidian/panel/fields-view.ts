@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.136.0, src/apps/svg-studio/obsidian/panel/fields-view.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.146.0, src/apps/svg-studio/obsidian/panel/fields-view.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Die Zahlenfelder des gewählten Elements unter der Vorschau (Spec § 7.5, Plan 2 D2). Die Felder und ihre Regeln stehen in `core/fields.ts`; hier steht nur das Zeichnen und das
 // Bestätigen: Enter oder Verlassen des Felds (`change`, `blur`) gibt EINE Änderungsliste an `commit`, das daraus eine Handrunde macht. Ein ungültiger Wert zeigt das Problem am Feld und
 // verändert die Sitzung nicht. Während eines Laufs oder Übernehmens (`busy`) sind die Felder gesperrt und bestätigen nichts: ein Enter dort schriebe sonst ein zweites Mal.
@@ -14,6 +14,8 @@ export interface FieldsInput {
   id: string;
   /** Mitte des Elements im eigenen Koordinatenraum (Mitte von `getBBox()`), `null` wo der Browser nichts misst; nur die erste Drehung fragt danach. */
   center: () => [number, number] | null;
+  /** Hat CSS den Drehpunkt des Elements umgesetzt (aus der Vorschau gelesen)? Dann ist das Drehfeld gesperrt. */
+  originShifted?: () => boolean;
   /** Läuft ein Lauf oder Übernehmen? Dann ist alles gesperrt. */
   busy: () => boolean;
   /** Die Änderung als Handrunde festhalten; ein Problem (Wert wird nicht übernommen) zeigt das Feld. */
@@ -108,7 +110,8 @@ function build(row: HTMLElement, spec: FieldSpec, o: FieldsInput, run: (name: st
 export function renderFields(host: HTMLElement, o: FieldsInput): void {
   const el = scanElements(o.text).elements.find((e) => e.id === o.id);
   if (el === undefined) return;
-  const specs = fieldsFor(el, o.text);
+  const shifted = o.originShifted?.() === true;
+  const specs = fieldsFor(el, o.text).map((s): FieldSpec => (shifted && s.name === "rotate" && s.readonly === undefined ? { ...s, readonly: "origin" } : s));
   if (specs.length === 0) return;
   const lang = getLang() === "de" ? "de" : "en";
   const heading = t("fields.heading", labelTexts().tag(el.tag), o.id);

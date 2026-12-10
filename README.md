@@ -30,7 +30,7 @@ A language model writes the SVG; SVG Studio keeps it exact. The SVG itself is th
 
 <img src="https://raw.githubusercontent.com/johannes-kaindl/svg-studio/main/docs/images/repair.png" width="820" alt="A code block that the sanitizer rejects: the note names the reason and offers Repair and Edit.">
 
-- **Save as PNG or JPG** — from the file menu of an `.svg` file or with the commands *Save SVG as PNG / JPG* (open file, block at the cursor or embed). The picture lands beside the note, never over an existing file; the longer side is at least 1024 px, larger drawings keep their size, JPG gets a white background. PDF is not offered yet.
+- **Save as PNG, JPG or PDF** — from the file menu of an `.svg` file or with the commands *Save SVG as PNG / JPG / PDF* (open file, block at the cursor or embed). The result lands beside the note, never over an existing file. For PNG and JPG the longer side is at least 1024 px, larger drawings keep their size, JPG gets a white background. A PDF page has exactly the size of the drawing (96 px per inch): vector on desktop, a 300 dpi image on mobile (lower for very large drawings). An SVG without width and height or a `viewBox` has no page size and is not saved as PDF. The command line export writes PNG and JPG only.
 - **Apply as file or block** — a new SVG becomes a file in your attachment folder (with its link at the cursor) or a code block in the note.
 
 ## Requirements

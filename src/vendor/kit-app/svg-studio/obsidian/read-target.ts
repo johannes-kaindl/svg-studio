@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.136.0, src/apps/svg-studio/obsidian/read-target.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.146.0, src/apps/svg-studio/obsidian/read-target.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Der Text des Ziels JETZT (Spec § 6.3: jede Runde setzt auf dem aktuellen Text auf, nicht auf einem gespeicherten).
 import { TFile, type App } from "obsidian";
 import type { Target } from "../../../kit/panel-session";

@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.136.0, src/apps/svg-studio/core/elements.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.146.0, src/apps/svg-studio/core/elements.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Elementliste mit Byte-Offsets. Pure.
 // Der Scanner ist KEIN Prüfer (das ist `svg-guard`): er meldet Struktur und Offsets in den
 // ORIGINALTEXT, damit spätere Änderungen nur die betroffenen Spannen umschreiben und alle
@@ -407,6 +407,16 @@ export function scanElements(text: string): {
     open.el.end = n;
   }
   return { elements, issues, comments };
+}
+
+/** Namensraum-Präfixe, die ein Element- oder Attributname benutzt, ohne dass irgendwo ein `xmlns:` sie erklärt: daran ist das SVG kein XML mehr (typisch nach einer Teilannahme). */
+export function undeclaredPrefixes(text: string, elements: readonly SvgElement[]): string[] {
+  const tags = elements.map((e) => text.slice(e.start, e.openEnd).replace(/=\s*("[^"]*"|'[^']*')/g, "="));
+  const declared = new Set(["xml", "xmlns"]);
+  for (const tag of tags) for (const m of tag.matchAll(/\sxmlns:([\w.-]+)\s*=/g)) declared.add(m[1] as string);
+  const missing = new Set<string>();
+  for (const tag of tags) for (const m of tag.matchAll(/(?:^<|\s)([A-Za-z_][\w.-]*):[\w.-]+/g)) if (!declared.has(m[1] as string)) missing.add(m[1] as string);
+  return [...missing];
 }
 
 /** Ist das der Schlüssel eines Elements ohne `id` (`@<laufende Nummer>`, positionsabhängig)? Er taugt weder als Anker einer Änderung noch als Ziel einer Zeile; eine echte `id` mit

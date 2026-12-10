@@ -1,7 +1,13 @@
-// vendored from obsidian-kit@0.136.0, src/apps/svg-studio/styles.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.146.0, src/apps/svg-studio/styles.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /** Die eigenen Regeln von SVG Studio (nur Theme-Variablen). Reines Literal: das Plugin erzeugt daraus und aus den `*_CSS`-Konstanten der Kit-Bausteine seine `styles.css`. */
 export const SVG_STUDIO_CSS = `/* ── SVG Studio ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── */
 /* Nur Theme-Variablen, keine festen Farben. */
+
+/* Obsidians unsichtbares Messfeld neben jedem Dropdown ist so breit wie sein längster Text und machte die Einstellungsseite am Telefon seitlich verschiebbar. Links außerhalb zählt es nicht zur Rollbreite. */
+.svg-studio-settings .dropdown.is-measuring {
+  left: -10000px;
+  top: 0;
+}
 
 .svg-studio-block {
   position: relative;

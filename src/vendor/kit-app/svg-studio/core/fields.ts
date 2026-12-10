@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.136.0, src/apps/svg-studio/core/fields.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.146.0, src/apps/svg-studio/core/fields.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Zahlenfelder (Spec § 7.5): welche Werte ein gewähltes Element als Felder zeigt und welche Änderungsliste eine Eingabe ergibt. Pure.
 // Ein Feld ändert über `applyChanges` genau ein Attribut (`change`), alles andere bleibt byte-gleich. Ausnahme ist der Text eines `<text>`: Text ist kein Attribut,
 // er wird mit `remove` (mit `expect`) plus `add` des Elements mit neuem Inhalt ersetzt. Die Sprache gehört der Oberfläche: Probleme sind `Problem { code, params }`,
@@ -18,7 +18,7 @@ export type ReadonlyReason =
   | "markup" // Text mit Unterelementen, Zeilenumbruch oder Kommentar
   | "unnamed" // das Element, sein Elternknoten oder sein Vorgänger hat keine id
   | "ambiguous" // die id kommt mehrfach vor
-  | TransformReason;
+  | TransformReason | "origin";
 export type TransformReason = "matrix" | "scale" | "skew" | "transform";
 export interface FieldSpec {
   name: string;

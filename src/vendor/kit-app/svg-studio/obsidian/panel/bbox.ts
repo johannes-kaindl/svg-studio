@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.136.0, src/apps/svg-studio/obsidian/panel/bbox.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.146.0, src/apps/svg-studio/obsidian/panel/bbox.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Ausdehnung eines Elements im Benutzerraum der Wurzel, gemessen vom Browser (`getBBox()`, Spec § 7.4). Keine eigene Bounding-Box-Rechnung für Pfade und
 // Bögen. Das Panel (Vorschau im Shadow Root) und das Messlabor (`scripts/lab/page.ts`, chrome-headless-shell) rufen dieselbe Funktion.
 // Die Umrechnung kommt aus `getScreenCTM()` der Wurzel und des Elements: sie kennt `viewBox`, `preserveAspectRatio`, verschachtelte `<svg>`, `transform` an

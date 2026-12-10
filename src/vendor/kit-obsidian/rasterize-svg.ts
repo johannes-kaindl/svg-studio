@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.136.0, src/obsidian/rasterize-svg.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.146.0, src/obsidian/rasterize-svg.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /**
  * `rasterizeSvg`: SVG-Text zu PNG-, JPEG- oder WebP-Bytes über `Image` und Canvas. Fehler sind ein Wert (`RasterError`), die Funktion wirft nie (Spec DrawPad 2.3, Etappe 2, Welle 40, kw40f).
  *
@@ -13,8 +13,10 @@
  * - Zielgröße: `width` und/oder `height` des Aufrufers; fehlt eine Seite, folgt sie dem Seitenverhältnis der Quelle (`width`/`height` am Wurzelelement, sonst `viewBox`). Ohne beides die Maße der Quelle.
  *   Hat die Quelle weder Maße noch `viewBox` und nennt der Aufrufer nicht beide Seiten, ist es `unsupported` (kein erfundenes 300×150).
  * - `maxPx` (Standard 16 777 216 Bildpunkte, `DEFAULT_MAX_PX`) begrenzt Breite × Höhe; darüber `too-large`, **bevor** Speicher gebunden ist. Das Ergebnis wird nie still verkleinert.
- * - Der Zeichenaufwand, den `checkSvg` schätzt, gilt für ein 600 px breites Bild (`SVG_RENDER_COST.referenceWidthPx`); Filter und Masken wachsen mit der Fläche. Gegen die Grenze gilt `cost × rasterCostFactor` (Zielfläche ÷ 600 × 600·vbH/vbW, mindestens 1; bei `slice` zusätzlich der Maßstab zum Quadrat)
- *   (`maxRenderCost`, Standard 1 000 000 wie im Wächter), darüber `too-costly`. Eine Seite über 32 767 px ist `too-large` (`MAX_CANVAS_SIDE`); ein Bild, das nach `timeoutMs` (10 000) weder lädt noch scheitert, ist `decode-failed`, die Blob-URL wird in jedem Pfad freigegeben; ein ungültiges `background`, `width`/`height` ohne Zahl und ein unbekanntes `format` sind `unsupported`. Die Schätzung ist keine Garantie (siehe Kopf von `svg-guard`).
+ * - Der Zeichenaufwand, den `checkSvg` schätzt, gilt für ein 600 px breites Bild (`RASTER_COST_REFERENCE_WIDTH_PX`). Gegen die Grenze gilt `rasterRenderCost(checked, Ziel, viewBox, preserveAspectRatio)` (code-kit `pure/svg-size`, Herkunft der Maßfunktionen und der Kostenrechnung), in drei Teilen:
+ *   die Ecken der Linien (`lineCost`) bleiben, wie sie sind (ein Strich kostet bei 2400 px nicht mehr als bei 600 px); die Kantenzeilen (`edgeRows`, nicht in `cost`) wachsen mit der Seite hoch 1,5 (`rasterCostFactor ** 0,75`, Gewicht `CANVAS_EDGE_ROW_WEIGHT`); der Rest (Filter, Masken, Flächen) wächst mit der Fläche (`rasterCostFactor`: Zielfläche ÷ 600 × 600·vbH/vbW, mindestens 1; bei `slice` zusätzlich der Maßstab zum Quadrat).
+ *   Liefert ein Wächter `lineCost` und `edgeRows` nicht (älterer Wächter, Test-Double), wächst die ganze Schätzung mit der Fläche wie vor Welle 44.
+ *   Grenze `maxRenderCost` (Standard `DEFAULT_MAX_RENDER_COST` = 1 000 000 wie im Wächter), darüber `too-costly`. Eine Seite über 32 767 px ist `too-large` (`MAX_CANVAS_SIDE`); ein Bild, das nach `timeoutMs` (10 000) weder lädt noch scheitert, ist `decode-failed`, die Blob-URL wird in jedem Pfad freigegeben; ein ungültiges `background`, `width`/`height` ohne Zahl und ein unbekanntes `format` sind `unsupported`. Die Schätzung ist keine Garantie (siehe Kopf von `svg-guard`).
  * - Hintergrund: ohne Angabe transparent bei PNG und WebP, **weiß bei JPEG** (JPEG kennt keine Transparenz). `background` ist eine CSS-Farbe und wird als Canvas-Füllung gesetzt, nie in das Markup eingefügt.
  *
  * ## Ports statt Globals
@@ -23,9 +25,13 @@
  * Herkunft der Kodierung und Größenprüfung: `raster-canvas`.
  */
 
-import { checkSvg, type SvgGuardOptions, type SvgGuardResult, type SvgProblem } from "../kit/svg-guard";
+import { DEFAULT_MAX_RENDER_COST, checkSvg, type SvgGuardOptions, type SvgGuardResult, type SvgProblem } from "../kit/svg-guard";
+import { parseViewBoxSize, rasterCostFactor, rasterRenderCost, svgIntrinsicSize, svgLengthToPx } from "../kit/svg-size";
 import { errorMessage } from "../kit/error-message";
 import { DEFAULT_MAX_PX, checkRasterSize, encodeCanvas, isRasterFormat, openRasterCanvas, type RasterBytes, type RasterError, type RasterFormat, type RasterPorts } from "./raster-canvas";
+
+/** Die Maßfunktionen liegen in code-kit `pure/svg-size` (Welle 44, Linie d); hier unter den alten Namen weiter ausgeliefert, damit Verbraucher nichts umstellen. */
+export { parseViewBoxSize, rasterCostFactor, svgIntrinsicSize, svgLengthToPx };
 
 export interface RasterizeSvgOptions {
   /** Zielbreite in Bildpunkten (ganze Zahl > 0). Fehlt sie, folgt sie der Höhe oder der Quelle. */
@@ -65,9 +71,6 @@ export interface SvgRasterError extends RasterError {
 
 export type RasterizeSvgResult = (RasterBytes & { cost: number }) | SvgRasterError;
 
-/** Die Grenze des Wächters (`DEFAULT_MAX_RENDER_COST` in `svg-guard`, nicht exportiert) und die Breite, für die seine Schätzung gilt (`SVG_RENDER_COST.referenceWidthPx`). */
-const DEFAULT_COST_LIMIT = 1_000_000;
-const COST_REFERENCE_WIDTH = 600;
 const DEFAULT_LOAD_TIMEOUT_MS = 10_000;
 
 /** Nimmt das Canvas die Farbe an? Eine ungültige lässt `fillStyle` unverändert (und es würde schwarz gefüllt). Zwei Wächterwerte, damit eine gewünschte Farbe, die gerade der Wächter ist, nicht abgewiesen wird. */
@@ -78,38 +81,6 @@ function acceptsColor(ctx: CanvasRenderingContext2D, color: unknown): boolean {
     ctx.fillStyle = color;
     return ctx.fillStyle !== guard;
   });
-}
-
-/** Eine SVG-Länge als Bildpunkte (CSS: 96 je Zoll). Prozent, `em`, `ex` und alles Unlesbare sind `null` (hängen vom Umfeld ab). */
-export function svgLengthToPx(value: string | null | undefined): number | null {
-  if (value === null || value === undefined) return null;
-  const m = /^\s*([+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?)\s*(px|pt|pc|mm|cm|in)?\s*$/i.exec(value);
-  if (!m) return null;
-  const n = Number(m[1]);
-  const factor = { px: 1, pt: 96 / 72, pc: 16, mm: 96 / 25.4, cm: 96 / 2.54, in: 96 }[(m[2] ?? "px").toLowerCase() as "px"];
-  const px = n * factor;
-  return Number.isFinite(px) && px > 0 ? px : null;
-}
-
-/** `viewBox="x y w h"` zu Breite und Höhe; `null` bei allem anderen (auch bei 0 oder negativen Maßen). */
-export function parseViewBoxSize(value: string | null | undefined): { w: number; h: number } | null {
-  if (!value) return null;
-  const parts = value.trim().split(/[\s,]+/).map(Number);
-  if (parts.length !== 4 || parts.some((p) => !Number.isFinite(p))) return null;
-  const [, , w, h] = parts as [number, number, number, number];
-  return w > 0 && h > 0 ? { w, h } : null;
-}
-
-/** Die Maße der Quelle: `width` und `height` des Wurzelelements, fehlt eine, folgt sie der `viewBox`; fehlen beide, die `viewBox` selbst. `null`, wenn nichts davon lesbar ist. */
-export function svgIntrinsicSize(attrs: { width?: string | null; height?: string | null; viewBox?: string | null }): { width: number; height: number } | null {
-  const w = svgLengthToPx(attrs.width);
-  const h = svgLengthToPx(attrs.height);
-  const vb = parseViewBoxSize(attrs.viewBox);
-  if (w !== null && h !== null) return { width: w, height: h };
-  if (!vb) return null;
-  if (w !== null) return { width: w, height: (w * vb.h) / vb.w };
-  if (h !== null) return { width: (h * vb.w) / vb.h, height: h };
-  return { width: vb.w, height: vb.h };
 }
 
 const reject = (kind: SvgRasterError["kind"], detail: string): SvgRasterError => ({ ok: false, kind, detail });
@@ -147,19 +118,6 @@ function withDeadline<T>(work: Promise<T>, timeoutMs: number, clock: NonNullable
   let timer: number | undefined;
   const late = new Promise<never>((_, reject2) => { timer = clock.setTimeout(() => reject2(new Error(`the image did not load within ${timeoutMs} ms`)), timeoutMs); });
   return Promise.race([work, late]).finally(() => { if (timer !== undefined) clock.clearTimeout(timer); });
-}
-
-/** Der Faktor, um den die Schätzung des Wächters (gilt für ein Bild von 600 px Breite, also die Fläche 600 × 600·vbH/vbW) bei `width × height` wächst, mindestens 1.
- *  Nach der **Fläche**, nicht nur nach der Breite: eine schmale, hohe Fläche (auch mit `preserveAspectRatio="none"` oder Formen im Rand) kostete sonst ein Vielfaches (Opus-Review op40: 600 × 27 900 hielt Obsidian 28 bis 58 s an).
- *  Bei `slice` am Wurzelelement wird das Bild auf die größere Seite skaliert und beschnitten, dann zählt zusätzlich das Quadrat dieses Maßstabs; der größere Wert gilt. */
-export function rasterCostFactor(target: { width: number; height: number }, viewBox: { w: number; h: number }, preserveAspectRatio: string | null = null): number {
-  const reference = COST_REFERENCE_WIDTH * COST_REFERENCE_WIDTH * (viewBox.h / viewBox.w);
-  let factor = (target.width * target.height) / reference;
-  if (/\bslice\b/i.test(preserveAspectRatio ?? "")) {
-    const scale = (Math.max(target.width / viewBox.w, target.height / viewBox.h) * viewBox.w) / COST_REFERENCE_WIDTH;
-    factor = Math.max(factor, scale * scale);
-  }
-  return Math.max(1, factor);
 }
 
 /** SVG-Text zu Bildbytes. Siehe Kopf: erst `checkSvg`, dann der geprüfte Baum, Fehler als Wert. */
@@ -200,8 +158,8 @@ export async function rasterizeSvg(svgText: string, opts: RasterizeSvgOptions = 
 
     // 3. Kosten bei der Zielgröße (die Schätzung des Wächters gilt für 600 px Breite): nach der Fläche.
     const box = parseViewBoxSize(root.getAttribute("viewBox")) ?? (intrinsic ? { w: intrinsic.width, h: intrinsic.height } : { w: width, h: height });
-    const scaled = checked.cost * rasterCostFactor({ width, height }, box, root.getAttribute("preserveAspectRatio"));
-    const limit = opts.maxRenderCost ?? DEFAULT_COST_LIMIT;
+    const scaled = rasterRenderCost(checked, { width, height }, box, root.getAttribute("preserveAspectRatio"));
+    const limit = opts.maxRenderCost ?? DEFAULT_MAX_RENDER_COST;
     if (scaled > limit) return reject("too-costly", `estimated drawing cost ${Math.round(scaled)} at ${width}×${height} px is over the limit of ${limit}`);
 
     // 4. Fläche öffnen (vor dem Laden: eine Plattform ohne Canvas soll nichts laden).

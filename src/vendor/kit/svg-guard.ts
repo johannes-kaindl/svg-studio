@@ -1,7 +1,8 @@
-// vendored from code-kit@0.115.0, src/ts/web/svg-guard.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from code-kit@0.121.0, src/ts/web/svg-guard.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { CSS_RISKY, CSS_RISKY_PLAIN, DEFAULT_MAX_ATTRIBUTES, isLocalRef, normalizeUrlRef, trimUrlLikeBrowser } from "./safe-markdown";
 import { cssFragmentIds, decodeFragmentId, parseCssDeclarations, parseCssRules, type CssRule } from "./css-rules";
 import { errorMessage } from "./error-message";
+import { RASTER_COST_REFERENCE_WIDTH_PX, parseViewBoxSize, strokeEdgeRows, svgPathMeasure } from "./svg-size";
 
 /** Checks SVG text written by a model (or any untrusted source) BEFORE it is shown or stored. The guard REJECTS: it
  *  returns every problem it finds and never repairs, strips or rewrites the input. A silently cleaned SVG shows
@@ -117,7 +118,14 @@ export interface SvgGuardOptions {
  *  `true` when the text began with a byte order mark (U+FEFF), which the guard cut off before parsing (Windows tools and some
  *  exports write one); a writer that wants to keep the file as it was puts it back. A second mark, or anything else before the
  *  root element, is still refused. */
-export type SvgGuardResult = { ok: true; svg: SVGSVGElement; cost: number; bom?: true } | { ok: false; problems: SvgProblem[] };
+/** `cost` is the estimate at `SVG_RENDER_COST.referenceWidthPx` as `<img>`. For a caller that draws the picture into a canvas at another size (`rasterizeSvg`,
+ *  `rasterRenderCost` in `pure/svg-size`) two more numbers come with it (Welle 44, Linie d, R1): `lineCost`, the part of `cost` that the vertices of the drawn
+ *  shapes make (`vertex`), which does not grow with the size of the picture; and `edgeRows`, the outline length of the drawn shapes in pixels at the reference
+ *  width, an upper bound of the pixel rows their edges cross. Both count every drawn instance (a `use`, a marker, a pattern).
+ *  `edgeRows` is NOT part of `cost`: as `<img>` a filled zig-zag `<polygon>` over the full height of the picture took 29 / 64 / 138 ms for 2 000 / 5 000 /
+ *  10 000 vertices (0.021 µs per row, linear), so within `maxBytes` (1 MB, about 90 000 such vertices) it stays near 1.1 s; drawn into a canvas it is nine
+ *  times slower (576 ms for 5 000 at 600 px, 4 s at 2400), which `rasterRenderCost` charges. Measured 2026-12-09, chrome-headless-shell 153. */
+export type SvgGuardResult = { ok: true; svg: SVGSVGElement; cost: number; lineCost?: number; edgeRows?: number; bom?: true } | { ok: false; problems: SvgProblem[] };
 
 /** The weights of the render-cost model. Unit: about one microsecond of drawing time in Chromium at a picture width of
  *  `referenceWidthPx`, rounded UP from the measurement so the estimate errs on the side of rejecting.
@@ -239,7 +247,7 @@ export const SVG_RENDER_COST = {
   /** A CSS filter function other than blur() and drop-shadow() (grayscale(), hue-rotate(), …). */
   cssFilterFunction: 1000,
   /** The picture width the weights were measured at; a viewBox of any other width scales lengths in user units. */
-  referenceWidthPx: 600,
+  referenceWidthPx: RASTER_COST_REFERENCE_WIDTH_PX,
   /** Width assumed when the root has neither a usable `viewBox` nor a `width` (the CSS default of an `<img>`). */
   defaultWidth: 300,
   /** At most this many `<style>` rules that set filter, mask, clip-path or marker (each one is a query over the tree). */
@@ -251,7 +259,9 @@ const XML_NS = "http://www.w3.org/XML/1998/namespace";
 const DEFAULT_MAX_BYTES = 1_000_000;
 const DEFAULT_MAX_ELEMENTS = 5_000;
 const DEFAULT_MAX_DEPTH = 200;
-const DEFAULT_MAX_RENDER_COST = 1_000_000;
+/** The default of `maxRenderCost`: about one second of Chromium drawing time at `SVG_RENDER_COST.referenceWidthPx`. Exported so that a caller who scales the
+ *  estimate to another size (`rasterizeSvg`) compares against the same limit instead of a copy. */
+export const DEFAULT_MAX_RENDER_COST = 1_000_000;
 
 /** Case-sensitive local names (SVG names are camelCase). `a`, `image`, `foreignObject`, `script` and the animation
  *  elements are left out on purpose; anything outside the SVG namespace is rejected on top of this list. */
@@ -690,14 +700,9 @@ function transformBound(value: string): number {
   return bound;
 }
 
-/** Strictly four numbers, width and height above zero, as a browser reads a `viewBox`; anything else is no viewBox. */
-function parseViewBox(text: string | null): { w: number; h: number } | null {
-  if (text === null) return null;
-  const parts = text.trim().split(/[\s,]+/);
-  if (parts.length !== 4) return null;
-  const [, , w, h] = parts.map(Number);
-  return w !== undefined && h !== undefined && Number.isFinite(w) && Number.isFinite(h) && w > 0 && h > 0 ? { w, h } : null;
-}
+/** Strictly four finite numbers, width and height above zero, as a browser reads a `viewBox`; anything else is no viewBox (`pure/svg-size`, the same reader
+ *  `rasterizeSvg` uses for the target size). */
+const parseViewBox = (text: string | null): { w: number; h: number } | null => parseViewBoxSize(text);
 
 /** Pixels per user unit of the root at the reference width: from the `viewBox` (`slice` fills the box, so the smaller side
  *  counts), else from a numeric `width`, else the `<img>` default. */
@@ -780,33 +785,6 @@ function pathVertices(d: string): number {
   return numbers(d).length + letters;
 }
 
-/** Length of the outline of a path, in user units, as an upper bound: curves by their control polygon, arcs by a full ellipse and the chord. */
-function pathLength(d: string): number {
-  let total = 0;
-  let cx = 0, cy = 0, sx = 0, sy = 0;
-  const hop = (x: number, y: number): void => { total += Math.hypot(x - cx, y - cy); cx = x; cy = y; };
-  for (const seg of d.split(/(?=[MmLlHhVvCcSsQqTtAaZz])/)) { // not at the e of 1e5
-    const cmd = seg.charAt(0);
-    if (!/[A-Za-z]/.test(cmd)) continue;
-    const a = numbers(seg.slice(1));
-    const rel = cmd === cmd.toLowerCase();
-    const X = (v: number): number => (rel ? cx + v : v);
-    const Y = (v: number): number => (rel ? cy + v : v);
-    switch (cmd.toLowerCase()) {
-      case "m": for (let i = 0; i + 1 < a.length; i += 2) { if (i === 0) { cx = X(a[0] ?? 0); cy = Y(a[1] ?? 0); sx = cx; sy = cy; } else hop(X(a[i] ?? 0), Y(a[i + 1] ?? 0)); } break;
-      case "l": case "t": for (let i = 0; i + 1 < a.length; i += 2) hop(X(a[i] ?? 0), Y(a[i + 1] ?? 0)); break;
-      case "h": for (const v of a) hop(rel ? cx + v : v, cy); break;
-      case "v": for (const v of a) hop(cx, rel ? cy + v : v); break;
-      case "c": for (let i = 0; i + 5 < a.length; i += 6) { const bx = cx, by = cy; const ex = X(a[i + 4] ?? 0), ey = Y(a[i + 5] ?? 0); total += Math.hypot(X(a[i] ?? 0) - bx, Y(a[i + 1] ?? 0) - by) + Math.hypot(X(a[i + 2] ?? 0) - X(a[i] ?? 0), Y(a[i + 3] ?? 0) - Y(a[i + 1] ?? 0)) + Math.hypot(ex - X(a[i + 2] ?? 0), ey - Y(a[i + 3] ?? 0)); cx = ex; cy = ey; } break;
-      case "s": case "q": for (let i = 0; i + 3 < a.length; i += 4) { const ex = X(a[i + 2] ?? 0), ey = Y(a[i + 3] ?? 0); total += Math.hypot(X(a[i] ?? 0) - cx, Y(a[i + 1] ?? 0) - cy) + Math.hypot(ex - X(a[i] ?? 0), ey - Y(a[i + 1] ?? 0)); cx = ex; cy = ey; } break;
-      case "a": for (let i = 0; i + 6 < a.length; i += 7) { const ex = X(a[i + 5] ?? 0), ey = Y(a[i + 6] ?? 0); total += Math.hypot(ex - cx, ey - cy) + 2 * Math.PI * Math.max(Math.abs(a[i] ?? 0), Math.abs(a[i + 1] ?? 0)); cx = ex; cy = ey; } break;
-      case "z": hop(sx, sy); break;
-      default: break;
-    }
-  }
-  return total;
-}
-
 const LENGTH_UNIT_PX: Record<string, number> = { px: 1, "": 1, in: 96, cm: 96 / 2.54, mm: 96 / 25.4, q: 96 / 101.6, pt: 4 / 3, pc: 16, em: 16, rem: 16, ex: 8, ch: 8 };
 /** A length attribute in user units: a number, with a unit or a percentage of `basis`. What it cannot read (`calc()`, an unknown unit) counts as `basis`, the worst case. */
 function userLength(raw: string | null, basis: number): number {
@@ -822,8 +800,85 @@ function userLength(raw: string | null, basis: number): number {
   return f === undefined ? basis : n * f;
 }
 
+/** What a shape's stroke adds to `edgeRows` (Welle 44 Fable review d1, finding 2: a polyline of 20 000 tiny segments at `stroke-width="100"` with round joins,
+ *  outline 1 448 rows, took 3.6 s in a canvas at 600 px; 50 000 empty subpaths with round caps, outline 0, 2.9 s). Read per shape from its own `stroke`,
+ *  `stroke-width` and `stroke-miterlimit` and those of its ancestors (attribute or `style=`, the style declaration first); the cascade of a style sheet is
+ *  not evaluated, so when any `<style>` sets one of them every shape counts as stroked with the largest width a sheet names, and so does a shape that is
+ *  drawn through a reference (`use`, marker, pattern), which inherits from where it is used. A width that is not a plain length (`var()`, `calc()`) counts
+ *  as the diagonal of the picture. */
+interface StrokeDoc { sheet: boolean; sheetWidth: number; sheetMiter: number; anyStroke: boolean; maxWidth: number; maxMiter: number; nonScaling: boolean; diag: number }
+
+const STROKE_DECL = /(?:^|[;{\s])(stroke|stroke-width|stroke-miterlimit|vector-effect)\s*:\s*([^;}{]*)/gi;
+
+function strokeDecls(el: Element): Map<string, string> {
+  const out = new Map<string, string>();
+  for (const name of ["stroke", "stroke-width", "stroke-miterlimit", "vector-effect"]) { const v = el.getAttribute(name); if (v !== null) out.set(name, v); }
+  // `style=` wins over the presentation attribute
+  for (const m of (el.getAttribute("style") ?? "").matchAll(STROKE_DECL)) out.set((m[1] ?? "").toLowerCase(), (m[2] ?? "").replace(/!\s*important/i, "").trim());
+  return out;
+}
+
+function strokeDocOf(all: Element[], diag: number): StrokeDoc {
+  const doc: StrokeDoc = { sheet: false, sheetWidth: 1, sheetMiter: 4, anyStroke: false, maxWidth: 1, maxMiter: 4, nonScaling: false, diag };
+  const width = (v: string): number => userLength(v, diag);
+  for (const el of all) {
+    if (el.namespaceURI === SVG_NS && el.localName === "style") {
+      for (const m of (el.textContent ?? "").matchAll(STROKE_DECL)) {
+        const name = (m[1] ?? "").toLowerCase(), v = (m[2] ?? "").replace(/!\s*important/i, "").trim();
+        doc.sheet = true;
+        if (name === "stroke-width") doc.sheetWidth = Math.max(doc.sheetWidth, width(v));
+        if (name === "stroke-miterlimit") doc.sheetMiter = Math.max(doc.sheetMiter, numbers(v)[0] ?? diag);
+        if (name === "vector-effect" && /non-scaling-stroke/i.test(v)) doc.nonScaling = true;
+      }
+      continue;
+    }
+    for (const [name, v] of strokeDecls(el)) {
+      if (name === "stroke" && v.toLowerCase() !== "none") doc.anyStroke = true;
+      if (name === "stroke-width") doc.maxWidth = Math.max(doc.maxWidth, width(v));
+      if (name === "stroke-miterlimit") doc.maxMiter = Math.max(doc.maxMiter, numbers(v)[0] ?? diag);
+      if (name === "vector-effect" && /non-scaling-stroke/i.test(v)) doc.nonScaling = true;
+    }
+  }
+  doc.maxWidth = Math.max(doc.maxWidth, doc.sheetWidth);
+  doc.maxMiter = Math.max(doc.maxMiter, doc.sheetMiter);
+  return doc;
+}
+
+/** The stroke of one shape: `null` when it has none, else its width and miter limit in user units, as upper bounds. */
+function strokeOf(el: Element, doc: StrokeDoc, viaReference: boolean): { width: number; miter: number } | null {
+  let stroke: string | undefined, width: string | undefined, miter: string | undefined;
+  for (let at: Element | null = el; at !== null && (stroke === undefined || width === undefined || miter === undefined); at = at.parentElement) {
+    const d = strokeDecls(at);
+    const take = (name: string): string | undefined => { const v = d.get(name); return v === undefined || /^\s*(?:inherit|unset|revert(?:-layer)?)\s*$/i.test(v) ? undefined : v; };
+    stroke ??= take("stroke"); width ??= take("stroke-width"); miter ??= take("stroke-miterlimit");
+  }
+  const stroked = (stroke !== undefined && stroke.trim().toLowerCase() !== "none") || doc.sheet || (viaReference && doc.anyStroke);
+  if (!stroked) return null;
+  let w = width === undefined ? 1 : userLength(width, doc.diag);
+  let m = miter === undefined ? 4 : (numbers(miter)[0] ?? doc.diag);
+  if (doc.sheet) { w = Math.max(w, doc.sheetWidth); m = Math.max(m, doc.sheetMiter); }
+  if (viaReference) { w = Math.max(w, doc.maxWidth); m = Math.max(m, doc.maxMiter); }
+  return { width: w, miter: m };
+}
+
+/** Joins and caps a stroke can draw on a shape, as an upper bound: one per vertex (a path's segment ends, `M` and `Z`, from `svgPathMeasure`). */
+function strokeJoins(el: Element): number {
+  switch (el.localName) {
+    case "path": return svgPathMeasure(el.getAttribute("d") ?? "").vertices;
+    case "line": case "polyline": case "polygon": return vertexCount(el);
+    case "rect": return 4;
+    default: return 0;
+  }
+}
+
 /** Length of the outline of a shape in user units (an upper bound; `pathLength` counts if it is larger, Chromium dashes by it); 0 for what is not a shape. */
 function shapeLength(el: Element, ctx: Context): number {
+  return Math.max(shapeOutline(el, ctx), numbers(el.getAttribute("pathLength"))[0] ?? 0);
+}
+
+/** The geometric length of the outline of a shape in user units, an upper bound (curves by their control polygon, arcs by a full ellipse); 0 for what is not a
+ *  shape. Also the upper bound of the pixel rows its edges cross (`edgeRows` of `SvgGuardResult`), once multiplied by the pixels per user unit. */
+function shapeOutline(el: Element, ctx: Context): number {
   const w = (name: string): number => userLength(el.getAttribute(name), ctx.boxW);
   const h = (name: string): number => userLength(el.getAttribute(name), ctx.boxH);
   const diag = Math.sqrt((ctx.boxW * ctx.boxW + ctx.boxH * ctx.boxH) / 2);
@@ -836,13 +891,13 @@ function shapeLength(el: Element, ctx: Context): number {
       if (el.localName === "polygon" && p.length >= 4) length += Math.hypot((p[0] ?? 0) - (p.at(-2) ?? 0), (p[1] ?? 0) - (p.at(-1) ?? 0));
       break;
     }
-    case "path": length = pathLength(el.getAttribute("d") ?? ""); break;
+    case "path": length = svgPathMeasure(el.getAttribute("d") ?? "", diag).length; break;
     case "rect": length = 2 * (w("width") + h("height")); break;
     case "circle": length = 2 * Math.PI * userLength(el.getAttribute("r"), diag); break;
     case "ellipse": length = 2 * Math.PI * Math.max(w("rx"), h("ry")); break;
     default: return 0;
   }
-  return Math.max(length, numbers(el.getAttribute("pathLength"))[0] ?? 0);
+  return length;
 }
 
 /** Period of a `stroke-dasharray` in user units: the sum of the list (an odd list is repeated); 0 when there is no dash. What it cannot read
@@ -1137,7 +1192,9 @@ function occurrences(counts: ReadonlyMap<string, number>): string[] {
 }
 
 /** Estimated drawing cost of the whole document, or `"cycle"`; pushes the problems the collection finds on the way. */
-function renderCost(root: Element, all: Element[], byId: ReadonlyMap<string, Element>, problems: SvgProblem[]): number | "cycle" {
+interface CostParts { cost: number; lineCost: number; edgeRows: number }
+
+function renderCost(root: Element, all: Element[], byId: ReadonlyMap<string, Element>, problems: SvgProblem[]): CostParts | number | "cycle" {
   const doc = root.ownerDocument;
   const vb = parseViewBox(root.getAttribute("viewBox"));
   const widthAttr = Number(/^\s*([+-]?(?:\d*\.\d+|\d+\.?)(?:e[+-]?\d+)?)\s*(?:px)?\s*$/i.exec(root.getAttribute("width") ?? "")?.[1] ?? C.defaultWidth);
@@ -1429,7 +1486,31 @@ function renderCost(root: Element, all: Element[], byId: ReadonlyMap<string, Ele
 
   if (findCycle(root, edges)) return "cycle";
   addExtra(root, styleCost);
-  return accumulate(root, (el, drawn) => ownCost(el, ctx, drawn) + (drawn ? (extra.get(el) ?? 0) : 0), (el) => edges.get(el) ?? [], C.feImageLevels, true);
+  const total = accumulate(root, (el, drawn) => ownCost(el, ctx, drawn) + (drawn ? (extra.get(el) ?? 0) : 0), (el) => edges.get(el) ?? [], C.feImageLevels, true);
+  if (total === "cycle") return total;
+  // The two parts a caller scales on its own (see `SvgGuardResult`), over the same graph and multiplicities, without the weights of the references.
+  const bare = (el: Element): CostEdge[] => (edges.get(el) ?? []).map((e) => ({ ...e, add: 0 }));
+  const shape = (el: Element): boolean => el.namespaceURI === SVG_NS && SHAPES.has(el.localName) && el.localName !== "text";
+  const lineCost = accumulate(root, (el, drawn) => (drawn && shape(el) ? C.vertex * (ctx.vertices.get(el) ?? 0) : 0), bare, C.feImageLevels, true);
+  const strokeDoc = strokeDocOf(all, Math.hypot(ctx.boxW, ctx.boxH));
+  const minDash = Array.from(merged.values()).reduce((min, m) => ((m.dash ?? 0) > 0 && (min === 0 || (m.dash ?? 0) < min) ? (m.dash ?? 0) : min), 0);
+  const edgeRows = accumulate(root, (el, drawn) => {
+    if (!drawn || !shape(el)) return 0;
+    const via = referenced.has(el);
+    const px = via ? Math.max(scaleOf.get(el) ?? ctx.scale, docPx) : scaleOf.get(el) ?? ctx.scale;
+    const outline = shapeOutline(el, ctx);
+    const stroke = strokeOf(el, strokeDoc, via);
+    if (stroke === null) return outline * px;
+    // `vector-effect: non-scaling-stroke` draws the width in screen pixels: in user units it is then width ÷ px, larger when px < 1
+    const width = strokeDoc.nonScaling ? Math.max(stroke.width, stroke.width / px) : stroke.width;
+    // a dash: every piece has two caps (Fable review d1-nach, finding 2: a line of width 100 dashed "0.001 0.004" drew 4.7 s at 600 px, counted 0 caps);
+    // the pieces are the dashed length ÷ the period (`pathLength` counts, Chromium dashes by it), for content behind a reference the shortest period anywhere
+    const period = via ? minDash : (merged.get(el)?.dash ?? 0);
+    const pieces = period > 0 ? shapeLength(el, ctx) / period : 0;
+    return (outline + strokeEdgeRows(outline, strokeJoins(el) + 2 * pieces, width, stroke.miter, strokeDoc.diag)) * px;
+  }, bare, C.feImageLevels, true);
+  if (lineCost === "cycle" || edgeRows === "cycle") return "cycle";
+  return { cost: total, lineCost, edgeRows };
 }
 
 /** One pass over every node of the document: processing instructions anywhere, comments and CDATA sections inside
@@ -1561,21 +1642,24 @@ export function checkSvg(input: string, options: SvgGuardOptions = {}): SvgGuard
   else if (expanded > maxElements) problems.push({ code: "too-many-elements", detail: `${expanded} rendered instances (every <use> expanded) exceed the limit of ${maxElements}` });
 
   let cost = 0;
+  let parts: { lineCost: number; edgeRows: number } | null = null;
   // a <use> expansion past the element limit is refused already: the cost walk would only repeat the answer on a document built to be big
   if (expanded !== "cycle" && !(expanded > maxElements)) {
-    let c: number | "cycle";
-    try { c = renderCost(root, all, byId, problems); } catch (e) {
+    let r: CostParts | number | "cycle";
+    try { r = renderCost(root, all, byId, problems); } catch (e) {
       // one verdict, never an exception: whatever the estimate trips over is a document the guard does not let through
       problems.push({ code: "too-costly", kind: "limit", detail: `the render cost could not be estimated: ${errorMessage(e)}` });
-      c = 0;
+      r = 0;
     }
-    if (c === "cycle") problems.push({ code: "unsafe-markup", detail: "a reference (mask, clip-path, filter, marker or feImage) refers back to an element that contains it" });
+    if (r === "cycle") problems.push({ code: "unsafe-markup", detail: "a reference (mask, clip-path, filter, marker or feImage) refers back to an element that contains it" });
     else {
+      const c = typeof r === "number" ? r : r.cost;
+      if (typeof r !== "number") parts = { lineCost: r.lineCost, edgeRows: r.edgeRows };
       cost = c;
       // `!(c <= max)`: a NaN from absurd input is rejected, not waved through
       if (!(c <= maxRenderCost)) problems.push({ code: "too-costly", kind: "cost", cost: c, limit: maxRenderCost, detail: Number.isFinite(c) ? `estimated render cost ${String(Math.round(c))} exceeds the limit of ${String(maxRenderCost)} (about ${String(Math.round(c / 1000))} ms of Chromium drawing time at ${String(C.referenceWidthPx)} px width, limit ${String(Math.round(maxRenderCost / 1000))} ms)` : `estimated render cost unbounded exceeds the limit of ${String(maxRenderCost)}` });
     }
   }
 
-  return problems.length === 0 ? { ok: true, svg: root as unknown as SVGSVGElement, cost, ...(bom ? { bom: true as const } : {}) } : { ok: false, problems };
+  return problems.length === 0 ? { ok: true, svg: root as unknown as SVGSVGElement, cost, ...(parts ?? {}), ...(bom ? { bom: true as const } : {}) } : { ok: false, problems };
 }

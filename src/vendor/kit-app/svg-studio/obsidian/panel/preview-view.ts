@@ -1,8 +1,8 @@
-// vendored from obsidian-kit@0.136.0, src/apps/svg-studio/obsidian/panel/preview-view.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.146.0, src/apps/svg-studio/obsidian/panel/preview-view.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Die Vorschau des Panels als Ganzes: Regler im Kopf, Vorschau im Shadow Root, Maßzeile darunter (Spec § 7.2 bis § 7.4). Die Teile sind formatgebunden und
 // gehören deshalb nicht in den Rahmen (Kit `prompt-panel`); `slots.ts` ruft diese Funktion aus dem Slot `renderPreview`.
+import { scanElements, undeclaredPrefixes } from "../../core/elements";
 import { backgroundColor, type BackgroundState } from "../../core/background";
-import { scanElements } from "../../core/elements";
 import { measureCanvas } from "../../core/measure";
 import { distinctGuardProblems } from "../../core/protocol";
 import { COST_LIMIT } from "../../core/render-guard";
@@ -30,6 +30,7 @@ export interface PreviewView {
   select: (id: string | null) => void;
   /** Ausdehnung des Elements in seinem eigenen Koordinatenraum (die Drehmitte der Zahlenfelder). */
   localBoxOf: (id: string) => Box | null;
+  originShifted: (id: string) => boolean;
 }
 
 /** Wie viele Probleme der Bereiniger in der Anzeige genannt werden; alle stehen im Block-Fehler der Notiz. */
@@ -97,6 +98,7 @@ export function renderPreviewView(host: HTMLElement, text: string, d: PreviewVie
       dispose: () => { inner?.dispose(); },
       select: (id) => { selection.id = id; inner?.select(id); },
       localBoxOf: (id) => inner?.localBoxOf(id) ?? null,
+      originShifted: (id) => inner?.originShifted(id) ?? false,
     };
   }
   if (!shown.ok) {
@@ -104,9 +106,13 @@ export function renderPreviewView(host: HTMLElement, text: string, d: PreviewVie
     host.empty();
     const err = host.createDiv({ cls: "svg-studio-error" });
     err.createEl("p", { cls: "svg-studio-error-head", text: t("block.rejected") });
+    if (shown.problems.some((x) => x.code === "parse-error")) {
+      const missing = undeclaredPrefixes(text, scanElements(text).elements);
+      if (missing.length > 0) err.createEl("p", { cls: "svg-studio-error-reason", text: t("preview.prefix", missing.join(", ")) });
+    }
     const list = err.createEl("ul");
     for (const p of distinctGuardProblems(shown.problems).slice(0, SHOWN_PROBLEMS)) list.createEl("li", { text: guardProblemText(p) });
-    return { dispose: () => undefined, select: () => undefined, localBoxOf: () => null };
+    return { dispose: () => undefined, select: () => undefined, localBoxOf: () => null, originShifted: () => false };
   }
   preview.select(selection.id);
   paintMeasure();
@@ -119,5 +125,6 @@ export function renderPreviewView(host: HTMLElement, text: string, d: PreviewVie
     dispose: () => { observer?.disconnect(); preview.destroy(); },
     select: (id) => { selection.id = id; preview.select(id); paintMeasure(); d.onSelectionChange?.(); },
     localBoxOf: (id) => preview.localBoxOf(id),
+    originShifted: (id) => preview.originShifted(id),
   };
 }

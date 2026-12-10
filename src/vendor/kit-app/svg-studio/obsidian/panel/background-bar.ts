@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.136.0, src/apps/svg-studio/obsidian/panel/background-bar.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.146.0, src/apps/svg-studio/obsidian/panel/background-bar.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Regler für den Hintergrund der Vorschau (Spec § 7.3): Schalter an/aus, Segment hell/dunkel/eigene (Kit `segmented-control`), Hex-Feld (nur bei „eigene“ bedienbar).
 // Die Regler betreffen nur die Vorschau, nie das SVG. Die Leiste hält den Zustand nicht selbst: jede Änderung geht als neuer `BackgroundState` an `onChange`
 // (das Plugin speichert sie), die Leiste zeichnet danach nur ihre Bedienbarkeit nach.
