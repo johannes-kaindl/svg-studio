@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Erzeugt styles.css aus den vendorten CSS-Konstanten: die Regeln der Kit-Bausteine, danach die eigenen der App (SVG_STUDIO_CSS). Das Kit injiziert kein CSS.
 // Aufruf: `npm run styles` (nach jedem Neu-Vendoring); `tests/wiring.test.ts` vergleicht styles.css damit. Die Konstanten sind reine Literale (Kit-Wächter), deshalb genügt der Text zwischen den Backticks.
-import { readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -26,12 +26,14 @@ const SOURCES = [
   ["src/vendor/kit-obsidian/snapshot-browser.ts", "SNAPSHOT_BROWSER_CSS"],
   ["src/vendor/kit-obsidian/change-review.ts", "CHANGE_REVIEW_CSS"],
   ["src/vendor/kit-obsidian/setting-body-host.ts", "SETTING_BODY_HOST_CSS"],
+  // PDF-Export (unsichtbares webview). Bis zum Vendoring von print-to-pdf fehlt die Datei; dann entfällt der Block.
+  ["src/vendor/kit-obsidian/print-to-pdf.ts", "PRINT_TO_PDF_CSS", "optional"],
   // Die eigenen Regeln der App zuletzt: sie dürfen die Kit-Regeln überschreiben.
   ["src/vendor/kit-app/svg-studio/styles.ts", "SVG_STUDIO_CSS"],
 ];
 
 export function buildStyles() {
-  const blocks = SOURCES.map(([file, name]) => {
+  const blocks = SOURCES.filter(([file, , optional]) => !optional || existsSync(join(ROOT, file))).map(([file, name]) => {
     const m = new RegExp(`export const ${name}(?::\\s*string)? = \`([^\`]*)\``).exec(readFileSync(join(ROOT, file), "utf8"));
     if (!m) throw new Error(`${name} fehlt in ${file}`);
     return `/* ── ${name} (${file}) ── */\n${m[1].trim()}`;

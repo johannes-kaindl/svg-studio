@@ -73,6 +73,7 @@ const SMOKE_PRAEFIX = "_smoke-";
 /** Soll-Liste aller Prüfpunkte — der Nenner der Bilanz (CORE-TEST-19). */
 const PUNKTE = [
   "plugin-geladen",
+  "panel-popout-runde-bleibt",
   "block-rendert-als-bild",
   "block-nur-viewbox-sichtbar",
   "einbettung-nur-viewbox-sichtbar",
@@ -1249,6 +1250,33 @@ async function punktErzeugen(): Promise<void> {
   });
 }
 
+/** Nr. 5 des Plan-2-Gesamtreviews: das Panel mit offener Runde in ein Popout ziehen. Die Sitzung liegt beim Halter; die neu aufgebaute Ansicht muss die Runde und die Vorschau zeigen. */
+async function punktPopout(): Promise<void> {
+  await lauf("panel-popout-runde-bleibt", async () => {
+    await raeume();
+    await oeffneNeuesPanel();
+    stub.antworten([ANTWORT_ERZEUGEN]);
+    await frage(PROMPT_ERZEUGEN);
+    const lies = `const l = app.workspace.getLeavesOfType(${q(VIEW_TYPE)})[0];
+      if (!l) return null;
+      const el = l.view.containerEl;
+      const stage = el.querySelector(".svg-studio-stage");
+      const svg = stage && stage.shadowRoot ? stage.shadowRoot.querySelector("svg") : null;
+      const accept = el.querySelector(".okit-prompt-panel-accept");
+      return { popout: el.ownerDocument !== document, runden: l.view.state ? l.view.state().rounds.rounds.length : -1, ids: svg ? svg.querySelectorAll("[id]").length : 0,
+        hoehe: stage ? Math.round(stage.getBoundingClientRect().height) : 0, uebernehmenFrei: accept ? !accept.disabled : null,
+        dialoge: document.querySelectorAll(".modal").length + (el.ownerDocument === document ? 0 : el.ownerDocument.querySelectorAll(".modal").length) };`;
+    type Lage = { popout: boolean; runden: number; ids: number; hoehe: number; uebernehmenFrei: boolean | null; dialoge: number } | null;
+    const vorher = await cdp.evaluate<Lage>(lies);
+    await cdp.evaluate(`app.workspace.moveLeafToPopout(app.workspace.getLeavesOfType(${q(VIEW_TYPE)})[0]); return true;`);
+    await sleep(3000);
+    const nachher = await cdp.evaluate<Lage>(lies);
+    record("panel-popout-runde-bleibt",
+      nachher !== null && nachher.popout && nachher.runden === 1 && nachher.ids > 0 && nachher.hoehe > 0 && nachher.dialoge === 0,
+      `vorher ${q(vorher)} · im Popout ${q(nachher)}`);
+  });
+}
+
 async function punktRueckfrage(): Promise<void> {
   await lauf("rueckfrage-nach-ungueltiger-antwort", async () => {
     await raeume();
@@ -2404,6 +2432,7 @@ async function main(): Promise<void> {
     await punktBestand();
     await punktNichtzeichen();
     await punktSchliessen();
+    await punktPopout();
     await punktRandfaelle();
     await punktPruefliste();
     await punktFelder();
