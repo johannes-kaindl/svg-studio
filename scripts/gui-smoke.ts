@@ -81,6 +81,7 @@ const PUNKTE = [
   "knopf-oeffnet-panel",
   "einstellungen-ohne-display",
   "export-png-und-jpg",
+  "export-pdf",
   "erzeugen-ersatzendpunkt",
   "rueckfrage-nach-ungueltiger-antwort",
   "schattenwurzel-isoliert",
@@ -248,6 +249,8 @@ interface Snap {
   running: boolean;
   hint: string | null;
   measure: string | null;
+  /** Die Messzeile des Auftrags-Fensters ist eingeblendet (nur bei gemessenem Modell; der Stub ist ungemessen). */
+  measureShown: boolean;
   caption: string | null;
   previewHidden: boolean;
   svgIds: string[] | null;
@@ -288,6 +291,7 @@ const SNAP_JS = `
     running: stop ? !stop.classList.contains("is-hidden") : false,
     hint: txt(".okit-prompt-panel-accept-hint"),
     measure: txt(".okit-prompt-panel-quality"),
+    measureShown: Array.from(root.querySelectorAll(".okit-prompt-panel-quality")).some((e) => e.getBoundingClientRect().height > 0),
     caption: txt(".okit-prompt-panel-preview-caption"),
     previewHidden: prev ? prev.classList.contains("is-hidden") : true,
     svgIds: svg ? Array.from(svg.querySelectorAll("[id]")).map((e) => e.getAttribute("id")) : null,
@@ -1178,6 +1182,32 @@ async function punktExport(): Promise<void> {
       && nachBlock.some((p) => p.includes("blockexport"));
     record("export-png-und-jpg", ok, `Dateien ${q(nachBlock)} · PNG ${q(mp)} · JPG ${q(mj)}`);
   });
+
+  // PDF am Desktop (Chromiums Druck): eine Seite in den Maßen des SVG (200 × 100 px = 150 × 75 pt), als Vektor (kein eingebettetes JPEG).
+  await lauf("export-pdf", async () => {
+    await raeume();
+    const datei = `${SMOKE_PRAEFIX}seite.svg`;
+    const ziel = `${SMOKE_PRAEFIX}seite.pdf`;
+    await schreibe(datei, `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 100"><rect id="kasten" width="200" height="100" fill="#ff0000"/></svg>`);
+    await openExisting(cdp, datei, "source");
+    await sleep(500);
+    // Meldungen verschwinden nach wenigen Sekunden: mitschreiben, damit ein Fehlschlag seinen Grund nennt.
+    await cdp.evaluate(`window.__meldungen = []; window.__meldungWaechter = new MutationObserver((ms) => { for (const m of ms) for (const n of m.addedNodes) if (n instanceof HTMLElement && (n.matches(".notice, .notice-container") || n.querySelector(".notice"))) window.__meldungen.push((n.textContent || "").trim()); }); window.__meldungWaechter.observe(document.body, { childList: true, subtree: true }); return true;`);
+    if (!(await cdp.evaluate<boolean>(`return app.commands.executeCommandById(${q(`${PLUGIN_ID}:export-pdf`)});`))) throw new Vorbedingung("Befehl export-pdf nicht ausführbar (aktive Datei?)");
+    const da = await pollUntil(cdp, `return app.vault.getAbstractFileByPath(${q(ziel)}) ? true : null;`, 75000, 300);
+    if (!da) {
+      const lage = await cdp.evaluate<{ meldungen: string[]; webviews: number; dateien: string[] }>(`return { meldungen: window.__meldungen, webviews: document.querySelectorAll("webview").length, dateien: app.vault.getFiles().map((f) => f.path).filter((p) => p.startsWith(${q(SMOKE_PRAEFIX)})) };`);
+      record("export-pdf", false, `keine Datei ${ziel} nach 75 s: ${q(lage)} · Konsole ${q(konsole.slice(-6))}`);
+      return;
+    }
+    const pdf = await cdp.evaluate<{ kopf: string; bytes: number; seiten: number; box: number[]; jpeg: boolean }>(`
+      const b = new Uint8Array(await app.vault.adapter.readBinary(${q(ziel)})); const t = new TextDecoder("latin1").decode(b);
+      const box = /\\/MediaBox\\s*\\[([^\\]]+)\\]/.exec(t);
+      return { kopf: t.slice(0, 5), bytes: b.length, seiten: (t.match(/\\/Type\\s*\\/Page(?![a-zA-Z])/g) || []).length, box: box ? box[1].trim().split(/\\s+/).map(Number) : [], jpeg: t.includes("DCTDecode") };`);
+    const passt = (ist: number | undefined, soll: number): boolean => ist !== undefined && Math.abs(ist - soll) <= 1;
+    await cdp.evaluate(`window.__meldungWaechter.disconnect(); return true;`);
+    record("export-pdf", pdf.kopf === "%PDF-" && pdf.seiten === 1 && passt(pdf.box[2], 150) && passt(pdf.box[3], 75) && !pdf.jpeg, `${ziel}: ${q(pdf)} (erwartet eine Seite 150 × 75 pt ohne JPEG)`);
+  });
 }
 
 async function punktSchnappschuss(): Promise<void> {
@@ -1239,14 +1269,16 @@ async function punktErzeugen(): Promise<void> {
   await lauf("erzeugen-ersatzendpunkt", async () => {
     await raeume();
     await oeffneNeuesPanel();
+    // Das leere Fenster im Bild (ohne Messzeile bei ungemessenem Modell, ohne Beispiel-Kasten).
+    await nimmBilder("neu").catch((e) => console.log(`    ! Bilder: ${fehlerText(e)}`));
     stub.antworten([ANTWORT_ERZEUGEN]);
     const s = await frage(PROMPT_ERZEUGEN);
     const chats = chatAnfragen();
     const modell = (chats[0]?.json as { model?: string } | null)?.model;
     const ids = s.svgIds ?? [];
     record("erzeugen-ersatzendpunkt",
-      s.rounds === 1 && !s.previewHidden && ids.includes("tuer") && ids.includes("raum") && chats.length === 1 && modell === "stub-modell" && (s.measure ?? "") !== "",
-      `Runde ${q(s.labels)} (${q(s.metas)}) · Vorschau zeigt ${ids.length} Elemente mit id (tuer: ${ids.includes("tuer")}) · Maßzeile ${q(s.measure)} · Status ${q(s.status)} · Stub: ${chats.length} Chat-Anfrage, Modell ${q(modell)} (gegen den Stub, nicht gegen ein Modell)`);
+      s.rounds === 1 && !s.previewHidden && ids.includes("tuer") && ids.includes("raum") && chats.length === 1 && modell === "stub-modell" && !s.measureShown && (s.measure ?? "") === "",
+      `Runde ${q(s.labels)} (${q(s.metas)}) · Vorschau zeigt ${ids.length} Elemente mit id (tuer: ${ids.includes("tuer")}) · Messzeile bei ungemessenem Modell eingeblendet: ${s.measureShown}, Text ${q(s.measure)} · Status ${q(s.status)} · Stub: ${chats.length} Chat-Anfrage, Modell ${q(modell)} (gegen den Stub, nicht gegen ein Modell)`);
   });
 }
 
@@ -2119,11 +2151,11 @@ async function punktFelder(): Promise<void> {
     await raeume();
     await stelleFixturenHer();
     await oeffneProbeImPanel();
-    const s = await warteSnap((x) => !x.previewHidden && x.svgIds !== null && (x.measure ?? "") !== "", 8000);
+    const s = await warteSnap((x) => !x.previewHidden && x.svgIds !== null, 8000);
     if (s === null) throw new Vorbedingung(`Keine Vorschau am Bestand (Zustand ${q(await snap())})`);
     record("bestand-ohne-runde-vorschau",
       s.rounds === 0 && (s.caption ?? "") === "Current state" && (s.svgIds ?? []).includes("tuer") && (s.fieldsHint ?? "") !== "" && s.acceptDisabled === true,
-      `ohne Lauf: Beschriftung ${q(s.caption)} · ${s.svgIds?.length} Elemente mit id · Maßzeile ${q(s.measure)} · Felder-Hinweis ${q(s.fieldsHint)} · Übernehmen gesperrt: ${s.acceptDisabled}`);
+      `ohne Lauf: Beschriftung ${q(s.caption)} · ${s.svgIds?.length} Elemente mit id · Messzeile eingeblendet: ${s.measureShown} · Felder-Hinweis ${q(s.fieldsHint)} · Übernehmen gesperrt: ${s.acceptDisabled}`);
     // Und die Felder kommen nach einem Klick (Element mit Feldern: die Tür).
     const f = await klickImBild("tuer");
     console.log(`    Felder der Tür: ${q(f.fields.map((x) => `${x.name}=${x.value}`))}`);
@@ -2331,8 +2363,8 @@ async function punktMobil(): Promise<void> {
           docUeber: document.documentElement.scrollWidth > window.innerWidth + 1, panelUeber: p ? p.scrollWidth > p.clientWidth + 1 : true,
           ausserhalb: aus, stage: sr ? { w: Math.round(sr.width), h: Math.round(sr.height) } : null, messzeile: (document.querySelector(".okit-prompt-panel-quality") || {}).textContent || "" };
       `);
-      record("mobil-emulation", m.mobil && m.breite === BREITE && !m.docUeber && !m.panelUeber && m.ausserhalb.length === 0 && m.stage !== null && m.stage.w > 0 && m.stage.h > 0 && m.messzeile !== "" && s.rounds === 1,
-        `Emulation ${m.breite} × ${m.hoehe} (is-mobile ${m.mobil}) · Seitenüberlauf Dokument ${m.docUeber}, Panel ${m.panelUeber} · Knöpfe außerhalb: ${q(m.ausserhalb)} · Vorschau ${q(m.stage)} · Maßzeile ${q(m.messzeile)}`);
+      record("mobil-emulation", m.mobil && m.breite === BREITE && !m.docUeber && !m.panelUeber && m.ausserhalb.length === 0 && m.stage !== null && m.stage.w > 0 && m.stage.h > 0 && m.messzeile === "" && s.rounds === 1,
+        `Emulation ${m.breite} × ${m.hoehe} (is-mobile ${m.mobil}) · Seitenüberlauf Dokument ${m.docUeber}, Panel ${m.panelUeber} · Knöpfe außerhalb: ${q(m.ausserhalb)} · Vorschau ${q(m.stage)} · Messzeile (ungemessenes Modell, leer erwartet) ${q(m.messzeile)}`);
     });
     await lauf("mobil-pruefliste-trefflaeche-44px", async () => {
       const g = (globalThis as { __review?: Record<string, { w: number; h: number } | null> }).__review;
