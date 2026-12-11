@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.146.0, src/apps/svg-studio/strings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.149.0, src/apps/svg-studio/strings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Oberflächentexte, englisch und deutsch (UI-STANDARD § i18n). Die Engine kommt aus code-kit `i18n`; die Sprache setzt `mountSvgStudio` einmal im `onload`.
 // Befehlsnamen: Verb plus Gegenstand, ohne Plugin-Namen (Obsidian stellt „SVG Studio:“ voran, UI-STANDARD).
 import { HELP_SETTING_TEXTS_DE, HELP_SETTING_TEXTS_EN } from "../../kit-obsidian/help-setting";
@@ -71,9 +71,6 @@ const EN: Record<string, string> = {
   "panel.accept": "Apply",
   "panel.noEndpointDetail": "Reason: {0}",
   "panel.settingsFallback": "Open Settings → Community plugins → SVG Studio.",
-  "panel.empty": "Nothing created yet. Describe an image in words. Try one of these:",
-  "panel.example.icon": "A moon icon, 48 × 48, flat, one colour.",
-  "panel.example.plan": "A floor plan of a room, 4.2 × 3.6 m, door 90 cm wide in the south wall, one window in the east wall.",
   "panel.roundNew": "new",
   "panel.roundWhole": "whole image",
   "panel.roundRepair": "repair",
@@ -330,9 +327,6 @@ const DE: Record<string, string> = {
   "panel.accept": "Übernehmen",
   "panel.noEndpointDetail": "Grund: {0}",
   "panel.settingsFallback": "Öffne Einstellungen → Community-Plugins → SVG Studio.",
-  "panel.empty": "Noch nichts erzeugt. Beschreibe ein Bild in Worten. Zum Beispiel:",
-  "panel.example.icon": "Ein Mond-Icon, 48 × 48, flach, einfarbig.",
-  "panel.example.plan": "Ein Grundriss eines Zimmers, 4,2 × 3,6 m, Tür 90 cm breit in der Südwand, ein Fenster in der Ostwand.",
   "panel.roundNew": "neu",
   "panel.roundWhole": "ganzes Bild",
   "panel.roundRepair": "Reparatur",
@@ -571,15 +565,13 @@ export function qualityTexts(): QualityTexts {
   });
 }
 
-/** Die Texte des Rahmens, die fachlich SVG Studio gehören: Name des Ziels, Platzhalter, Beispiele. Alles andere kommt aus den Kit-Texten (`resolvePromptPanelStrings`, EN/DE nach `lang`). */
+/** Die Texte des Rahmens, die fachlich SVG Studio gehören: Name des Ziels, Platzhalter. Alles andere kommt aus den Kit-Texten (`resolvePromptPanelStrings`, EN/DE nach `lang`). */
 export function panelStrings(): Partial<PromptPanelStrings> {
   return {
     targetNew: t("panel.targetNew"),
     targetEdit: (label) => t("panel.targetEdit", label),
     placeholderCreate: t("panel.placeholder.create"),
     placeholderRefine: t("panel.placeholder.refine"),
-    emptyText: t("panel.empty"),
-    examples: [t("panel.example.icon"), t("panel.example.plan")],
   };
 }
 

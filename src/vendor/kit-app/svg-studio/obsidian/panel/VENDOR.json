@@ -1,7 +1,7 @@
 {
   "source": "obsidian-kit",
-  "version": "0.146.0",
-  "sha": "788eee3",
+  "version": "0.149.0",
+  "sha": "8848174",
   "vendored": "background-bar.ts, bbox.ts, bestand.ts, comment-dialog.ts, fields-view.ts, preview.ts, preview-view.ts, review.ts, run.ts, slots.ts, view.ts",
   "license": "AGPL-3.0-or-later"
 }

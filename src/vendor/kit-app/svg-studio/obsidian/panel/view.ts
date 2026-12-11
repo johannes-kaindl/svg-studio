@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.146.0, src/apps/svg-studio/obsidian/panel/view.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.149.0, src/apps/svg-studio/obsidian/panel/view.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Das Panel als Seitenleisten-Ansicht (Spec § 7.2). Die Ansicht trägt nur, was Obsidian verlangt (Typ, Titel, Symbol, Auf- und Abbau); den Inhalt zeichnet der Rahmen
 // des Kits (`buildPromptPanel`) mit den SVG-Slots aus `slots.ts`. Lauf, Sitzung und der halb getippte Auftrag liegen im Halter (`main.ts`, `createPromptPanelHost`) und
 // überstehen das Schließen der Ansicht; jeder Zielwechsel geht an `host.offer`, auch bei geschlossener Ansicht.
@@ -8,6 +8,7 @@ import { getLang, panelStrings, t } from "../../strings";
 import type { PanelHost } from "../../../../kit/panel-host";
 import type { AcceptEnv } from "../../../../kit-obsidian/panel-accept";
 import { buildPromptPanel, type PromptPanel, type PromptPanelDeps } from "../../../../kit-obsidian/prompt-panel";
+import { blockPlace, rereadTarget, type BlockPlace } from "../read-target";
 import { VIEW_TYPE_SVG_STUDIO } from "../render-block";
 import { commentDialog } from "./comment-dialog";
 import { svgSlots, type SvgSlotDeps } from "./slots";
@@ -34,6 +35,8 @@ export interface SvgPanelDeps {
 
 export class SvgStudioView extends ItemView {
   private panel: PromptPanel | null = null;
+  /** Wo das Block-Ziel zuletzt stand, als die Notiz noch zu ihm passte — gebraucht nach einem Zurückholen (`rereadTarget`). */
+  private place: BlockPlace | null = null;
 
   constructor(leaf: WorkspaceLeaf, private readonly deps: SvgPanelDeps) {
     super(leaf);
@@ -65,9 +68,14 @@ export class SvgStudioView extends ItemView {
     this.contentEl.empty();
     this.contentEl.addClass("svg-studio-panel");
     const d = this.deps;
+    const readTargetText: SvgPanelDeps["readTargetText"] = async (target) => {
+      const place = await blockPlace(d.app, target);
+      if (place !== null) this.place = place;
+      return d.readTargetText(target);
+    };
     const slots = svgSlots({
       llm: d.llm,
-      readTargetText: d.readTargetText,
+      readTargetText,
       thinkingOn: d.thinkingOn,
       background: d.background,
       acceptWays: d.acceptWays,
@@ -80,7 +88,8 @@ export class SvgStudioView extends ItemView {
       lang: getLang(),
       llm: d.llm,
       thinking: d.thinking,
-      readTargetText: d.readTargetText,
+      readTargetText,
+      retarget: (session) => rereadTarget(d.app, session.target, this.place),
       openSettings: d.openSettings,
       pluginId: d.pluginId,
       accept: d.accept,

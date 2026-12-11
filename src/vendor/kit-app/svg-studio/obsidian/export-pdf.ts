@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.146.0, src/apps/svg-studio/obsidian/export-pdf.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.149.0, src/apps/svg-studio/obsidian/export-pdf.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Ein SVG (Datei oder Block) als PDF neben seine Notiz legen. Die Seite hat genau die Maße des SVG (CSS-Längen, 96 px je Zoll), also 1:1.
 // Am Desktop bleibt es Vektor: Chromiums Druck (Kit `print-to-pdf`), gemessen 2026-12-10 in Obsidian 1.15.1: Linien bekannter Länge weichen höchstens 0,04 % ab, die Seite höchstens 0,2 mm (Raster von 0,24 pt).
 // Auf Mobilgeräten gibt es kein `<webview>`: dort wird gerastert (Kit `rasterize-svg`, JPEG mit 300 dpi) und das Bild in eine Seite derselben Größe gelegt (Kit `pure/pdf/writer`).
@@ -32,7 +32,8 @@ export interface ExportPdfDeps extends ExportImageDeps {
   desktop?: () => boolean;
 }
 
-const printWithKit = (html: string): Promise<Uint8Array> => printHtmlToPdf(activeDocument, html, { pageSize: "A4", printBackground: true });
+// `minBytes: 1`: eine reine Vektorzeichnung ergibt rund 1 KB und läge unter der Schwelle für leere Seiten.
+const printWithKit = (html: string): Promise<Uint8Array> => printHtmlToPdf(activeDocument, html, { pageSize: "A4", printBackground: true, minBytes: 1 });
 
 /** Das Druckdokument: eine Seite in der Größe des Bildes, ohne Rand. `overflow:hidden` nur am `html` (geht an den Viewport): am `body` schnitte er für den Fühler von `print-to-pdf`
  *  ein SVG über 1588 px Breite ab (Mitte außerhalb des body-Rahmens im 794 px breiten Druckfenster, `media: 0`, Ablehnung als leer); gemessen 2026-12-10 in chrome-headless-shell, eine Seite in beiden Fassungen. */

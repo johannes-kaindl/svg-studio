@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.146.0, src/apps/svg-studio/core/canon.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.149.0, src/apps/svg-studio/core/canon.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Kanonische Form eines SVG-Dokuments oder Elements. Pure.
 // Grenzen (bekannt): `white-space:pre` im Stil und Doppelleerzeichen in einem Schriftnamen sieht die Form nicht (Leerraum wird zusammengefasst); ein DOCTYPE bleibt unsichtbar (`svg-guard` lehnt ihn ab, bevor ein Diff gebildet wird).
 // Zwei Texte, die dasselbe Bild beschreiben, aber anders gesetzt sind (Einrückung, Attributreihenfolge, Kommentare, neu umbrochene

@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.146.0, src/obsidian/prompt-panel.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.149.0, src/obsidian/prompt-panel.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Rahmen der Auftrags-Fenster (K9, Welle 36): zeichnet die acht Stationen eines Fensters, das einen Auftrag an ein Modell gibt, das Ergebnis zeigt und es auf Knopfdruck schreibt.
 // Herkunft: svg-studio@0.1.4 `src/obsidian/panel/shell.ts` (`buildPanelShell`, 628 Zeilen), verschoben und auf den Halter umgebaut; die Tests stammen aus `tests/obsidian/panel-shell.test.ts`
 // (17 Tests, von happy-dom auf das Fake-DOM des Kits umgeschrieben). Spec: Cockpit `_SDD/2026-11-15-auftrags-fenster-rahmen-design`, Plan `…-plan-etappe-1-3`.
@@ -13,6 +13,12 @@
 //
 // 1 Ziel und „Neu“ · 2 Modellzeile (Kit `buildModelBar`, gesperrt im Lauf und beim Schreiben) · 3 Platz für die eigenen Bedienteile, Auftragsfeld, Senden/Abbrechen (bei einer Warteschlange dazu
 // „Alle abbrechen“ und der Slot `renderQueue`) · 4 Antwortbereich mit Statuszeile (`aria-live="polite"`) und darunter der Kopier-Knopf der Antwort · 5 Editor-Slot (`renderEditor`), Vorschau und Änderungen · 6 Runden · 7 Übernehmen (ein Knopf je Schreibweg, der erste ist der Hauptknopf), Verwerfen · 8 Schließen (`requestClose`).
+//
+// ## Was der Rahmen nicht zeigt (Vertrag geändert 2026-12-11, Welle 46)
+//
+// Anlass (Johannes, Seitenleiste „Neues Modell“ von 3d-codeblocks): die Warnzeile „Für dieses Modell nicht gemessen; das kleine Modell … schaffte 4 von 10 …“ nahm fünf Zeilen ein und trug nichts bei, der
+// Kasten „Noch nichts erzeugt“ mit Beispiel-Knöpfen wiederholte den Platzhalter des Eingabefelds. Deshalb: die Messzeile (Slot `quality`) steht nur bei `measured: true`; einen Beispiel-Kasten gibt es nicht
+// mehr (Texte `emptyText` und `examples` entfallen), das Beispiel steht in `placeholderCreate`. Der Hinweis nach einem Fehlschlag (`failureHint` im Status) und der Leerzustand ohne Endpunkt bleiben.
 //
 // ## Was der Rahmen garantiert, nicht das Plugin
 //
@@ -73,7 +79,7 @@
 //   Urteil je Slot (Teil 0e; die frühere Annahme „kein Blattwechsel“ stimmte nicht: ohne Runde ersetzt `offer` die Sitzung bei jedem Angebot und meldet `session`): **Bedienteile** (`renderControls`), **Prüfliste** (`renderChanges`) und **Felder**
 //   (`renderFields`) tragen Knöpfe und Eingabefelder des Plugins und gelten für denselben Schlüssel samt `busy` (sie werden beim Zeichnen gesperrt), die Felder zusätzlich mit dem Text, den sie bekamen; erzwungen zeichnen sie am Ende eines
 //   Laufs und Schreibens (`run`, `apply`, `releaseAfterBusy`). Die **Rundenliste** hängt nur an `session.rounds` und zeichnet bei einer anderen Referenz darauf. Die **Vorschau** zeichnet weiter bei jedem Angebot: sie ist der Weg, auf dem eine
-//   auf der Platte geänderte Datei sichtbar wird (der Schlüssel kennt die Platte nicht), und sie trägt keine Bedienung des Rahmens. Die **Beispiele** sind feste Knöpfe (nur Sichtbarkeit), **Neu**, **Verwerfen**, **Senden** und **Abbrechen** feste Knöpfe.
+//   auf der Platte geänderte Datei sichtbar wird (der Schlüssel kennt die Platte nicht), und sie trägt keine Bedienung des Rahmens. **Neu**, **Verwerfen**, **Senden** und **Abbrechen** feste Knöpfe.
 // - **`refreshControls()` zeichnet die Bedienteile auf Zuruf neu (Welle 38, Teil D, Bestellung lingotuner).** Mit offenen Runden meldet der Halter einen Zielwechsel nur als `target`, und `target` zeichnet Station 3 nicht:
 //   lingotuners Quellen-Chips und das Textfeld blieben auf dem alten Stand (Smoke ML1 bis ML7). Bewusst die Methode und kein Neuzeichnen bei jedem `target`: nur das Plugin weiß, wann sein Slot veraltet ist, und ein Neuzeichnen
 //   bei jedem Angebot nähme allen Trägern den Fokus aus einem aktiven Feld (lingotuner Smoke B10). Im Lauf und beim Schreiben zeichnet sie nicht (Ergebnis `"busy"`): das Ende des Laufs zeichnet den Slot ohnehin neu
@@ -227,6 +233,7 @@ export interface PromptPanelSlots<R, S extends PanelSession<R>> {
   roundMeta(round: R): string;
   /** Der Text nach dieser Runde (Vorschau). */
   roundText(round: R): string;
+  /** Die Messzeile unter der Modellzeile. **Nur bei `measured: true` sichtbar** (Zahlen dieses Modells); bei `false` (nicht gemessen, mit oder ohne Verweis auf ein anderes Modell) bleibt sie verborgen und `text` ungenutzt. */
   quality(model: string, task: "create" | "refine"): { measured: boolean; text: string };
   /** Die Schreibwege; der erste ist der Hauptknopf. Ein Weg ohne Schreiben in den Vault darf ein eigenes `apply` haben (`PromptPanelOwnWay`). */
   acceptWays(session: S): PromptPanelAnyWay<S>[];
@@ -483,15 +490,9 @@ export function buildPromptPanel<R, S extends PanelSession<R>>(root: HTMLElement
 
   // ---- Station 3: Auftrag -------------------------------------------------------------------
   const controlsHost = panelEl.createDiv({ cls: "okit-prompt-panel-controls" });
-  const examplesEl = panelEl.createDiv({ cls: "okit-prompt-panel-empty is-hidden" });
-  examplesEl.createDiv({ text: st.emptyText });
   const input = panelEl.createEl("textarea", { cls: "okit-prompt-panel-input", attr: { rows: "4", "aria-label": st.promptLabel } });
   input.value = host.live().draft;
   input.addEventListener("input", () => { host.setDraft(input.value); });
-  for (const text of st.examples) {
-    const b = examplesEl.createEl("button", { cls: "okit-prompt-panel-example", text, attr: { type: "button" } });
-    b.addEventListener("click", () => { input.value = text; host.setDraft(text); input.focus(); });
-  }
   input.addEventListener("keydown", (e: KeyboardEvent) => {
     if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
       e.preventDefault();
@@ -650,8 +651,8 @@ export function buildPromptPanel<R, S extends PanelSession<R>>(root: HTMLElement
       }
       shownAnswer = l.answer;
     }
-    // Nach dem Lauf heißt der Block nicht mehr „Denkt nach …“ (wie im Chat-Fenster, `reasoningDone`).
-    if (l.status.phase === "ok" && l.reasoning !== "") area.setReasoningSummary(st.reasoningDone);
+    // Nach dem Lauf heißt der Block nicht mehr „Denkt nach …“ (wie im Chat-Fenster, `reasoningDone`), auch nach Abbruch und Fehler. „ok“ meldet der Halter noch im Lauf, die anderen Ausgänge erst mit dem Ende (Ereignis „run“).
+    if (l.reasoning !== "" && (l.status.phase === "ok" || !host.running())) area.setReasoningSummary(st.reasoningDone);
     area.followTail();
   }
 
@@ -662,13 +663,6 @@ export function buildPromptPanel<R, S extends PanelSession<R>>(root: HTMLElement
     area.rootEl.toggleClass("is-idle", l.status.phase === "idle" && l.answer === "" && l.reasoning === "");
     noEndpointEl.toggleClass("is-hidden", l.noEndpoint === null);
     if (l.noEndpoint !== null) noEndpointDetail.setText(l.noEndpoint);
-    // Zwei getrennte Elemente; trifft beides zu, gewinnt „kein Endpunkt“.
-    renderExamples();
-  }
-
-  function renderExamples(): void {
-    const l = host.live();
-    examplesEl.toggleClass("is-hidden", st.examples.length === 0 || l.noEndpoint !== null || host.running() || roundCount() > 0 || session().target.kind !== "new");
   }
 
   // ---- Übernehmen, Verwerfen, Neu -----------------------------------------------------------
@@ -809,7 +803,9 @@ export function buildPromptPanel<R, S extends PanelSession<R>>(root: HTMLElement
     hintEl.setText(t.kind === "other" ? st.unsupported(t.label) : "");
     const task = taskKind(session());
     const q = slots.quality(model(), task);
-    paintStatus(quality, q.measured ? "idle" : "warning", q.text);
+    // Ungemessen heißt: keine Zeile (auch nicht der Verweis auf ein kleines Referenzmodell). Der Text wird nicht gesetzt, damit er auch im `aria-label` nicht steht.
+    paintStatus(quality, "idle", q.measured ? q.text : "");
+    quality.statusEl.toggleClass("is-hidden", !q.measured);
     const own = slots.sendLabel?.(session(), task);
     sendBtn.setText(own !== undefined && own !== "" ? own : task === "create" ? st.create : st.refine);
     input.setAttribute("placeholder", slots.instructionOptional === true ? st.instructionOptional : task === "create" ? st.placeholderCreate : st.placeholderRefine);
@@ -924,7 +920,6 @@ export function buildPromptPanel<R, S extends PanelSession<R>>(root: HTMLElement
     lockEditor(busy);
     // Die Zahlenfelder ebenso: Enter in einem Feld darf während eines Laufs oder Übernehmens keine zweite Änderung auslösen.
     if (busy) lock(fieldsHost, "input");
-    renderExamples();
     previewWrap.toggleClass("is-hidden", n === 0 && baseShown === null);
     fitEnd();
   }
@@ -1231,6 +1226,7 @@ export function buildPromptPanel<R, S extends PanelSession<R>>(root: HTMLElement
         if (roundCount() === 0) renderPreview();
         return;
       case "run":
+        syncStream();
         renderControlsSlot();
         releaseAfterBusy();
         renderQueue();
@@ -1453,7 +1449,6 @@ export const PROMPT_PANEL_CSS = `
   gap: var(--size-4-2);
 }
 
-.okit-prompt-panel-empty,
 .okit-prompt-panel-empty-endpoint {
   display: flex;
   flex-direction: column;
@@ -1468,12 +1463,6 @@ export const PROMPT_PANEL_CSS = `
 
 .okit-prompt-panel-empty-detail {
   color: var(--text-faint);
-}
-
-.okit-prompt-panel-example {
-  height: auto;
-  white-space: normal;
-  text-align: start;
 }
 
 /* Der Antwortbereich schrumpft nicht unter sechs Zeilen: in einer Spalte mit viel Inhalt (Vorschau, Änderungen, zwei Runden) fiele er sonst auf den Streifen der Statuszeile zusammen, und deren Inhalt

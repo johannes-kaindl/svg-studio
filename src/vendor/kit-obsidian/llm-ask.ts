@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.146.0, src/obsidian/llm-ask.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.149.0, src/obsidian/llm-ask.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import type { ChatErrorKind } from "./chat-client";
 import type { AskReply, TextMessage } from "../kit/answer-retry";
 import type { SourceKind } from "../kit/endpoint-source";

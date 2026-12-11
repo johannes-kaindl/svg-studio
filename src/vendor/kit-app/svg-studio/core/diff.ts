@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.146.0, src/apps/svg-studio/core/diff.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.149.0, src/apps/svg-studio/core/diff.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Element-Diff: zwei SVG-Texte (Ausgang und Antwort des Modells) → Einträge mit je einer eigenen Änderungsliste. Pure.
 // Spec § 6.2 und § 6.3: das Modell schreibt beim Verfeinern das VOLLSTÄNDIGE SVG, der Code bildet daraus die Liste, die der Nutzer
 // Eintrag für Eintrag annimmt oder ablehnt. Der Diff ist nur etwas wert, wenn er VOLLSTÄNDIG ist: am Ende werden alle Einträge auf den

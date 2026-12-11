@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.146.0, src/apps/svg-studio/obsidian/panel/fields-view.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.149.0, src/apps/svg-studio/obsidian/panel/fields-view.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Die Zahlenfelder des gewählten Elements unter der Vorschau (Spec § 7.5, Plan 2 D2). Die Felder und ihre Regeln stehen in `core/fields.ts`; hier steht nur das Zeichnen und das
 // Bestätigen: Enter oder Verlassen des Felds (`change`, `blur`) gibt EINE Änderungsliste an `commit`, das daraus eine Handrunde macht. Ein ungültiger Wert zeigt das Problem am Feld und
 // verändert die Sitzung nicht. Während eines Laufs oder Übernehmens (`busy`) sind die Felder gesperrt und bestätigen nichts: ein Enter dort schriebe sonst ein zweites Mal.

@@ -4,6 +4,18 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Added
+
+- The help setting has a new button **Request a feature**.
+
+### Changed
+
+- The panel no longer shows a measurement note for unmeasured models or the example box.
+
+### Fixed
+
+- After restoring an earlier version, the prompt panel can apply again without being reopened, and applying never writes into a different block.
+
 ## [0.8.0] — 2026-12-10
 
 ### Added
