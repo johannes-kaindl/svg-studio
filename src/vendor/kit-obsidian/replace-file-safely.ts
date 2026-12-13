@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.149.0, src/obsidian/replace-file-safely.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.152.0, src/obsidian/replace-file-safely.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Eine Datei ersetzen, ohne sie zerstören zu können (Welle 36, h2b, Bestellung 13; gehoben aus `device-files.ts`, Welle 36, kp1b, Teil D).
 //
 // Messung (REGISTRY „Eine Datei ersetzen, ohne sie zerstören zu können“, gemessen an Obsidian 1.13.7): `adapter.writeBinary` kürzt das Ziel auf 0 Bytes, bevor es die ersten Bytes liefert, und `adapter.rename`
@@ -16,7 +16,7 @@
 // - **Wirft nie.** Jeder Fehler (auch des Adapters) kommt als `{ ok: false, message }`; nach einem Fehler vor Schritt 3 ist die Zieldatei unberührt, scheitert Schritt 3, kommt die alte Fassung zurück.
 // - **Der Ordner wird angelegt** (`ensureDir`, auch mehrstufig), bevor etwas geschrieben wird.
 // - **Leere Bytes werden geschrieben, wie sie sind.** Ob eine leere Datei sinnvoll ist, entscheidet der Aufrufer (`createDeviceFiles` lehnt sie ab).
-import type { DataAdapter } from "obsidian";
+import { normalizePath, type DataAdapter } from "obsidian";
 import { errorMessage } from "../kit/error-message";
 import { vaultDirname } from "../kit/vault-path";
 import { ensureDir } from "../kit/ensure-dir";
@@ -25,7 +25,12 @@ import { bytesEqual } from "../kit/bytes-equal";
 /** Die Adapter-Aufrufe, die der Weg braucht. Ein Test gibt eine Fake-Platte hinein. */
 export type ReplaceFileAdapter = Pick<DataAdapter, "exists" | "mkdir" | "readBinary" | "writeBinary" | "remove" | "rename">;
 
-export type ReplaceFileResult = { ok: true } | { ok: false; message: string };
+export type ReplaceFileResult = { ok: true } | { ok: false; message: string; code?: "exists" };
+
+export interface ReplaceFileOptions {
+  /** `"replace"` (Vorgabe) ersetzt eine vorhandene Datei; `"reject"` legt nur eine NEUE an und meldet `code: "exists"`, wenn Ziel oder `.prev` schon da sind. */
+  ifExists?: "replace" | "reject";
+}
 
 function toArrayBuffer(bytes: Uint8Array): ArrayBuffer {
   const out = new ArrayBuffer(bytes.byteLength);
@@ -43,10 +48,13 @@ export const REPLACE_TMP_SUFFIX = ".tmp";
 export const REPLACE_PREV_SUFFIX = ".prev";
 
 /** Schreibt `bytes` nach `path` und ersetzt dabei eine vorhandene Datei, ohne dass ein Abbruch eine halbe oder fehlende Datei ohne Ersatz hinterlässt (siehe Kopf). */
-export async function replaceFileSafely(adapter: ReplaceFileAdapter, path: string, bytes: Uint8Array): Promise<ReplaceFileResult> {
+export async function replaceFileSafely(adapter: ReplaceFileAdapter, path: string, bytes: Uint8Array, options: ReplaceFileOptions = {}): Promise<ReplaceFileResult> {
+  const onlyNew = options.ifExists === "reject";
+  const exists: ReplaceFileResult = { ok: false, code: "exists", message: `${path} already exists` };
   const tmp = `${path}${REPLACE_TMP_SUFFIX}`;
   const prev = `${path}${REPLACE_PREV_SUFFIX}`;
   try {
+    if (onlyNew && ((await adapter.exists(path)) || (await adapter.exists(prev)))) return exists;
     const dir = vaultDirname(path);
     if (dir !== "") await ensureDir(adapter, dir);
     // 1. vollständig in .tmp schreiben und zurücklesen
@@ -57,7 +65,8 @@ export async function replaceFileSafely(adapter: ReplaceFileAdapter, path: strin
       return { ok: false, message: "Die geschriebene Datei stimmt beim Zurücklesen nicht mit den Bytes überein." };
     }
     // 2. die bisherige Fassung beiseitelegen (eine vollständige Datei wechselt den Namen)
-    const hadTarget = await adapter.exists(path);
+    // Mit `"reject"` wird nie etwas beiseitegelegt: entstand das Ziel inzwischen, weigert sich `rename` in Schritt 3.
+    const hadTarget = !onlyNew && (await adapter.exists(path));
     if (hadTarget) {
       if (await adapter.exists(prev)) await adapter.remove(prev);
       await adapter.rename(path, prev);
@@ -67,6 +76,10 @@ export async function replaceFileSafely(adapter: ReplaceFileAdapter, path: strin
       await adapter.rename(tmp, path);
     } catch (e) {
       if (hadTarget) await quietly(() => adapter.rename(prev, path));
+      if (onlyNew && (await adapter.exists(path))) {
+        await quietly(() => adapter.remove(tmp));
+        return exists;
+      }
       return { ok: false, message: errorMessage(e) };
     }
     // 4. .prev aufräumen (bleibt es liegen, ist es harmlos: die Zieldatei geht vor)
@@ -75,4 +88,51 @@ export async function replaceFileSafely(adapter: ReplaceFileAdapter, path: strin
   } catch (e) {
     return { ok: false, message: errorMessage(e) };
   }
+}
+
+// Textvariante für Zustandsdateien (Welle 47, B9). `adapter.write` kürzt das Ziel vor dem Schreiben auf 0 Bytes; wer damit seinen Zustand schreibt, verliert ihn bei einem Abbruch.
+// - **Nur für eigene Zustandsdateien, nicht für Notizen:** der Weg tauscht die Datei per `rename`, eine offene Notiz und der Vault-Index sähen eine entfernte und eine neue Datei.
+// - **Wer mit `replaceTextSafely` schreibt, liest mit `readTextOrPrev` und löscht mit `removeWithPrev`.** Ein Leser, der nur das Ziel kennt (`exists` + `read`), hält einen Abbruch zwischen Schritt 2 und 3 für
+//   „keine Datei“ und überschreibt den alten Stand beim nächsten Speichern; ein `remove`, das nur das Ziel entfernt, lässt eine liegengebliebene `.prev` wieder auferstehen.
+// - **Anders als `replaceFileSafely` reiht die Textvariante** Schreiben, Lesen und Löschen je Adapter und Pfad hintereinander: Zustände werden aus Datei-Ereignissen ohne `await` geschrieben, zwei Aufrufe
+//   begegneten sich sonst auf `.tmp` und scheiterten beide. Die Reihe gilt je vendorter Kopie (Zustandsdateien gehören einem Plugin); ein fremdes `adapter.append`/`write` auf denselben Pfad sieht sie nicht.
+
+const queues = new WeakMap<object, Map<string, Promise<unknown>>>();
+
+function inTurn<T>(adapter: object, path: string, job: () => Promise<T>): Promise<T> {
+  let tails = queues.get(adapter);
+  if (tails === undefined) queues.set(adapter, (tails = new Map<string, Promise<unknown>>()));
+  const key = path.toLowerCase(); // der Aufrufer reicht den normalisierten Pfad (NFC, ein Schrägstrich): sonst teilten sich zwei Schreibweisen einer Datei `.tmp` und `.prev`
+  const run = (tails.get(key) ?? Promise.resolve()).then(job);
+  const tail = run.then(() => undefined, () => undefined);
+  tails.set(key, tail);
+  void tail.then(() => { if (tails.get(key) === tail) tails.delete(key); });
+  return run;
+}
+
+/** `text` als UTF-8 nach `path`, mit dem Weg von {@link replaceFileSafely} (`.tmp`, Zurücklesen, `.prev`). Wirft nie. */
+export function replaceTextSafely(adapter: ReplaceFileAdapter, path: string, text: string, options: ReplaceFileOptions = {}): Promise<ReplaceFileResult> {
+  const target = normalizePath(path);
+  return inTurn(adapter, target, () => replaceFileSafely(adapter, target, new TextEncoder().encode(text), options));
+}
+
+/** Der Text der Zieldatei, fehlt sie der von `.prev`, sonst `null`. Ein Lesefehler wird geworfen (er ist nicht dasselbe wie „keine Datei“). `.tmp` zählt nie. */
+export function readTextOrPrev(adapter: Pick<ReplaceFileAdapter, "exists" | "readBinary">, path: string): Promise<string | null> {
+  const target = normalizePath(path);
+  return inTurn(adapter, target, async () => {
+    for (const candidate of [target, `${target}${REPLACE_PREV_SUFFIX}`]) {
+      if (await adapter.exists(candidate)) return new TextDecoder().decode(await adapter.readBinary(candidate));
+    }
+    return null;
+  });
+}
+
+/** Entfernt `.tmp`, `.prev` und dann die Zieldatei (in dieser Reihenfolge: ein Abbruch lässt die aktuelle Fassung stehen, nie nur die alte). Fehlendes ist kein Fehler; ein Fehler des Adapters wird geworfen. */
+export function removeWithPrev(adapter: Pick<ReplaceFileAdapter, "exists" | "remove">, path: string): Promise<void> {
+  const target = normalizePath(path);
+  return inTurn(adapter, target, async () => {
+    for (const candidate of [`${target}${REPLACE_TMP_SUFFIX}`, `${target}${REPLACE_PREV_SUFFIX}`, target]) {
+      if (await adapter.exists(candidate)) await adapter.remove(candidate);
+    }
+  });
 }

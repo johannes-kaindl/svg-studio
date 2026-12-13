@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.149.0, src/apps/svg-studio/obsidian/panel/run.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.152.0, src/apps/svg-studio/obsidian/panel/run.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Der Lauf des Panels (Spec § 8 „In der Runde“): Erzeugen und Verfeinern mit Rückfrage bei ungültiger Antwort, dann eine Runde im Rundenmodell.
 // Formatgebunden (SVG); der Halter (Kit `panel-host`, in `main.ts` mit `run` verdrahtet) ruft ihn. Sampling (Modus `transform`, Temperatur 0,2, Denken aus, `max_tokens` 16384) setzt
 // die Verbindung in `main.ts`; hier steht nur, was zum Protokoll gehört.
@@ -123,6 +123,8 @@ function asking(call: RunCall<SvgSession>, d: SvgRunDeps) {
   };
   const ask = askFor(d.llm, {
     signal: call.signal,
+    // Die Antwort schreibt ein Dokument zurück: geschützte Bindestriche und schmale Leerzeichen bleiben stehen.
+    normalizeChars: false,
     onToken: (text) => { io.onToken(text); },
     onReasoning: (text) => { io.onReasoning(text); },
     onContentReset: () => { io.onContentReset(); },

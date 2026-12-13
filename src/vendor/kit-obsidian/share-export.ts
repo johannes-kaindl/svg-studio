@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.149.0, src/obsidian/share-export.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.152.0, src/obsidian/share-export.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { Notice, type App } from "obsidian";
 import { confirmAction } from "./confirm";
 import { baseName, isPathSegment } from "../kit/rel-path";
@@ -63,6 +63,12 @@ export const SHARE_EXPORT_STRINGS_DE: ShareExportStrings = {
     keep: "Behalten",
   },
 };
+
+/** Die Kit-Texte zur Sprache; `overrides` für einzelne Texte des Plugins (epub-exporter setzt `done`, letterhead `failed`).
+ *  @example shareExport(app, bytes, { dir, fileName, mime, strings: shareExportStrings(getLang(), { done: t("ready") }) }); */
+export function shareExportStrings(lang: "en" | "de", overrides: Partial<ShareExportStrings> = {}): ShareExportStrings {
+  return { ...(lang === "de" ? SHARE_EXPORT_STRINGS_DE : SHARE_EXPORT_STRINGS_EN), ...overrides };
+}
 
 export interface ShareExportOptions {
   /** Versteckter Ordner direkt im Vault, z. B. `.epub-export`. */
