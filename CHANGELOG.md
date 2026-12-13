@@ -4,6 +4,10 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Changed
+
+- An empty answer area no longer keeps its minimum height after a run.
+
 ### Fixed
 
 - Documents rewritten from a model answer keep their non-breaking hyphens and narrow no-break spaces instead of having them silently replaced.
