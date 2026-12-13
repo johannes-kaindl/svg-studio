@@ -4,6 +4,8 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [0.9.1] — 2026-12-13
+
 ### Changed
 
 - An empty answer area no longer keeps its minimum height after a run.
