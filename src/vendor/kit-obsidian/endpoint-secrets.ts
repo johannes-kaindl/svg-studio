@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.152.0, src/obsidian/endpoint-secrets.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.155.0, src/obsidian/endpoint-secrets.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /** Schlüsselbund für die LOKALE Endpunkt-Liste eines Plugins ohne Endpoint-Manager.
  *
  *  Die Liste persistiert `secretId` statt `apiKey`; der Schlüssel lebt im Obsidian-Schlüsselbund
@@ -8,7 +8,10 @@
  *  Namensraum: jeder Schlüssel einer Zeile heißt `<pluginId>-ep-<uuid>`. Eine `secretId`, die in
  *  `data.json` steht (und über Vault-Sync von außen kommen kann), wird nur gelesen oder
  *  geschrieben, wenn sie in diesem Namensraum liegt — sonst könnte eine präparierte Zeile das
- *  Geheimnis eines anderen Plugins als Bearer an eine fremde URL schicken. */
+ *  Geheimnis eines anderen Plugins als Bearer an eine fremde URL schicken.
+ *
+ *  Der Namensraum gilt je Plugin, nicht je Liste. Wer zwei Listen führt, gibt beim Migrieren die jeweils andere als `other` mit,
+ *  damit eine kopierte oder präparierte Zeile den Schlüssel der Nachbarliste nicht überschreibt. */
 import type { App } from "obsidian";
 import { secretIdFor, type SecretStore } from "../kit/secrets";
 import { errorMessage } from "../kit/error-message";
@@ -117,13 +120,19 @@ export function localEndpointSecrets<T extends EndpointConfig = EndpointConfig>(
 /** Zwei Zeilen, die auf denselben Schlüsselbund-Eintrag zielen (doppelte `id`, kopierte `secretId`), überschrieben sich beim
  *  Migrieren: der zweite Schlüssel ersetzte den ersten, dessen Klartext schon weg war. Eine Zeile mit Klartext, deren Ziel belegt
  *  ist, bekommt deshalb eine neue `id`. Belegt ist zuerst jeder Eintrag einer Zeile OHNE Klartext (ihr Schlüssel liegt nur dort),
- *  dann in Listenreihenfolge der jeder früheren Zeile mit Klartext. */
-function separateSharedSecrets<T extends EndpointConfig>(pluginId: string, list: T[]): T[] {
+ *  dann in Listenreihenfolge der jeder früheren Zeile mit Klartext. Eine `secretId` außerhalb des Namensraums verliert eine Zeile
+ *  mit Klartext: code-kit übernähme jede mit passendem Präfix, der Store wiese sie ab, und der Klartext bliebe für immer stehen. */
+function separateSharedSecrets<T extends EndpointConfig>(pluginId: string, list: T[], other: readonly EndpointConfig[]): T[] {
   const prefix = endpointSecretPrefix(pluginId);
-  const claimed = new Set(list.filter((e) => !e.apiKey?.trim()).map((e) => e.secretId));
-  return list.map((e) => {
-    if (!e.apiKey?.trim()) return e;
-    const target = e.secretId && inScope(pluginId, e.secretId) ? e.secretId : e.id ? secretIdFor(prefix, e.id) : undefined;
+  const claimed = new Set([...list, ...other].filter((e) => !e.apiKey?.trim()).map((e) => e.secretId));
+  return list.map((row) => {
+    if (!row.apiKey?.trim()) return row;
+    let e = row;
+    if (e.secretId && !inScope(pluginId, e.secretId)) {
+      const { secretId: _unusable, ...rest } = e;
+      e = rest as T;
+    }
+    const target = e.secretId || (e.id ? secretIdFor(prefix, e.id) : undefined);
     if (target === undefined) return e;
     if (!claimed.has(target)) { claimed.add(target); return e; }
     const { secretId: _drop, ...rest } = e;
@@ -132,13 +141,14 @@ function separateSharedSecrets<T extends EndpointConfig>(pluginId: string, list:
 }
 
 /** Verschiebt Klartext-Schlüssel der lokalen Liste in den Schlüsselbund. Ohne Schlüsselbund
- *  bleibt alles, wie es ist — es wird nie ein Schlüssel verworfen, der nicht gespeichert wurde. */
+ *  bleibt alles, wie es ist — es wird nie ein Schlüssel verworfen, der nicht gespeichert wurde.
+ *  `other`: die übrigen Listen desselben Plugins; deren Schlüsselbund-Einträge gelten als belegt. */
 export function migrateLocalEndpoints<T extends EndpointConfig>(
-  app: App, pluginId: string, list: T[],
+  app: App, pluginId: string, list: T[], opts: { other?: readonly EndpointConfig[] } = {},
 ): { list: T[]; changed: boolean } {
   if (!secretStorageAvailable(app)) return { list, changed: false };
   const store = scopedSecretStore(obsidianSecretStore(app), pluginId);
-  const rows = separateSharedSecrets(pluginId, dropForeignIds(list));
+  const rows = separateSharedSecrets(pluginId, dropForeignIds(list), opts.other ?? []);
   return migrateEndpointSecrets(rows, store, endpointSecretPrefix(pluginId), newId) as { list: T[]; changed: boolean };
 }
 

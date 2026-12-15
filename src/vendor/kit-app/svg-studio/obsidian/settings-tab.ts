@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.152.0, src/apps/svg-studio/obsidian/settings-tab.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.155.0, src/apps/svg-studio/obsidian/settings-tab.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Einstellungen, deklarativ: `getSettingDefinitions()` ist die einzige Definition, der Host zeichnet daraus (Floor 1.15.1, kein `display()`). Die Seite kommt aus der Kit-Übersicht (`settings-overview`): Hilfe-Zeile zuerst
 // (UI-STANDARD § 8), dann die festen Bereiche Ablage (Übernehmen als), Darstellung (Statusleiste, automatisch anzeigen) und Verbindung (Sprachmodell der Kit-Verbindung: Endpunkte, Modell, Anfrage-Einstellungen; ein
 // `render`-Notausgang der deklarativen Liste). Drei Zeilen und ein Hatch liegen unter der Schwelle: eine Seite mit Abschnitten, keine Unterseiten.
@@ -38,7 +38,7 @@ export class SvgStudioSettingTab extends PluginSettingTab {
             key: "acceptAs",
             options: { file: t("settings.acceptAs.file"), block: t("settings.acceptAs.block") },
           },
-        }],
+        }] satisfies SettingDefinitionItem<keyof SvgStudioSettings>[],
       },
       {
         kind: "appearance",
@@ -54,12 +54,12 @@ export class SvgStudioSettingTab extends PluginSettingTab {
             },
           }),
           { name: t("settings.autoShow"), desc: t("settings.autoShow.desc"), control: { type: "toggle", key: "autoShow" } },
-        ],
+        ] satisfies SettingDefinitionItem<keyof SvgStudioSettings>[],
       },
       {
         kind: "connection",
         // Die Texte des Abschnitts kommen aus dem Kit (EN/DE nach `lang`), kein eigenes Bündel.
-        items: [{ name: t("settings.model"), desc: "", render: (setting: Setting) => { this.host.llm.renderSettings(settingBodyHost(setting), { lang: getLang() }); } }],
+        items: [{ name: t("settings.model"), desc: "", render: (setting: Setting) => { this.host.llm.renderSettings(settingBodyHost(setting), { lang: getLang() }); } }] satisfies SettingDefinitionItem<keyof SvgStudioSettings>[],
       },
     ];
   }

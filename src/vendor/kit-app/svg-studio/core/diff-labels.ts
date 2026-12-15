@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.152.0, src/apps/svg-studio/core/diff-labels.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.155.0, src/apps/svg-studio/core/diff-labels.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Beschriftung der Einträge des Element-Diffs für die Prüfliste (Spec § 6.2, Plan 2 D1). Pure und sprachfrei: die Wörter kommen als `LabelTexts` von außen
 // (`src/i18n/strings.ts`, `labelTexts()`), der Kern setzt nur zusammen. Der Titel ist auch die Beschriftung, unter der eine Ablehnung oder ein Kommentar ans Modell geht.
 //
@@ -13,7 +13,7 @@
 import { canonDocument } from "./canon";
 import type { DiffEntry } from "./diff";
 import { isUnnamedKey } from "./elements";
-import { diffWords, wordDiffSegments } from "../../../kit/word-diff";
+import { diffWordSegments } from "../../../kit/word-diff";
 import { capText } from "../../../kit/text-clip";
 
 export interface LabelTexts {
@@ -64,7 +64,7 @@ const fixedKind = (key: string): "style" | "title" | "desc" | null => (key.start
 const elideShapes = (canon: string): string => canon.replace(/( )(d|points)="(?:[^"\\]|\\.)*"/g, '$1$2="…"');
 
 function wordSegments(from: string, to: string): Seg[] {
-  return wordDiffSegments(from, to, diffWords(from, to).changes);
+  return diffWordSegments(from, to).segments;
 }
 
 /** Die kanonische Form eines Markups aus einer `add`-Änderung (ohne Pfaddaten); leer, wenn es nicht zu lesen ist. */

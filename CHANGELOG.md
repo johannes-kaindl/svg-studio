@@ -4,6 +4,14 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Security
+
+- When the list of crash markers was full, the marker for the SVG being drawn was dropped immediately, which switched off the protection against SVGs that crash or freeze Obsidian. The new marker is now always kept.
+
+### Changed
+
+- A new SVG whose name would be one that Windows reserves (such as `con` or `nul`) now gets an underscore (`con_.svg`) instead of the suffix `-svg`.
+
 ## [0.9.1] — 2026-12-13
 
 ### Changed

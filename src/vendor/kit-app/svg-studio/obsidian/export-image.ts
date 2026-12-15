@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.152.0, src/apps/svg-studio/obsidian/export-image.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.155.0, src/apps/svg-studio/obsidian/export-image.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Ein SVG (Datei oder Block) als PNG oder JPG neben seine Notiz legen. Rastern und Schreiben sind Kit-Bausteine (`rasterize-svg`: Bereiniger zuerst, der geprüfte Baum,
 // Kosten- und Flächengrenze; `export-output`: freier Name, nichts wird überschrieben); hier stehen nur die Größe, die Texte und der Weg vom Ziel zum Namen.
 import type { App } from "obsidian";
@@ -11,7 +11,8 @@ import { vaultDirname } from "../../../kit/vault-path";
 import { rasterizeSvg, svgIntrinsicSize, type SvgRasterError } from "../../../kit-obsidian/rasterize-svg";
 import { writeExportOutput, type ExportOutputOptions, type ExportOutputResult } from "../../../kit-obsidian/export-output";
 import { RASTER_MIME } from "../../../kit-obsidian/raster-canvas";
-import { readTargetText } from "./read-target";
+import { readTargetText } from "../../../kit-obsidian/panel-accept";
+import { BLOCK_LANG } from "./entry";
 
 export type ImageFormat = "png" | "jpeg";
 /** Die Ziele, aus denen ein Bild werden kann. */
@@ -36,7 +37,7 @@ export type ImagePlan =
 
 /** Text des Ziels JETZT lesen, vom Bereiniger prüfen, Größe und Namen bestimmen. Schreibt nichts. */
 export async function planSvgImage(app: App, target: ImageSource, format: ImageFormat): Promise<ImagePlan> {
-  const text = await readTargetText(app, target);
+  const text = await readTargetText(app, target, BLOCK_LANG);
   if (text === null) return { ok: false, reason: "gone" };
   const checked = checkSvg(text);
   if (!checked.ok) return { ok: false, reason: "rejected", problems: distinctGuardProblems(checked.problems) };

@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.152.0, src/apps/svg-studio/core/render-guard.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.155.0, src/apps/svg-studio/core/render-guard.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Absturzmarken (Task „Laufzeit-Schutz im Plugin“, Befund Plan 2 C3): ein statischer Zähler im Bereiniger wird nie vollständig, und der Notiz-Weg (`<img>` mit Data-URL)
 // blockiert den Hauptthread wie das Panel. Vor dem Rendern eines SVG steht eine Marke mit dem Fingerabdruck seines Textes. Sie fällt NICHT, wenn ein Ereignis feuert
 // (`load` und zwei Frames liegen bei Raster-Kosten vor dem Hänger, gemessen), sondern wenn der Hauptthread nach dem Setzen belegt reaktionsfähig war: ein Wächter mit
@@ -56,14 +56,21 @@ export const CALM_MS = 2000;
 /** Länger wird nicht gewartet: danach fällt die Marke auch ohne Ruhe (Obsidian war nur beschäftigt). */
 export const MAX_WATCH_MS = 15000;
 
-/** Hält die Liste auf `MAX_MARKS`: erst fallen eigene laufende Marken heraus (die älteste zuerst), dann die ältesten überhaupt. */
-function rotate(marks: Mark[], session: string): Mark[] {
-  const out = [...marks];
-  while (out.length > MAX_MARKS) {
-    const i = out.findIndex((m) => m.session === session && m.slow !== true);
-    out.splice(i >= 0 ? i : 0, 1);
+/** Hält die Liste auf `limit`: erst fallen eigene laufende Marken heraus (die älteste zuerst), dann die ältesten überhaupt. */
+function rotate(marks: readonly Mark[], session: string, limit: number = MAX_MARKS): Mark[] {
+  let excess = marks.length - limit;
+  const out: Mark[] = [];
+  for (const m of marks) {
+    if (excess > 0 && m.session === session && m.slow !== true) excess--;
+    else out.push(m);
   }
-  return out;
+  return excess > 0 ? out.slice(excess) : out;
+}
+
+/** Stellt die Marke ans Ende und hält die Liste auf `MAX_MARKS`. Die neue Marke zählt nie zu den Kandidaten: sonst fiele sie bei einer Liste voller `slow`-Marken oder Marken
+ *  früherer Sitzungen als einzige eigene laufende Marke sofort wieder heraus, und der Schutz wäre aus. */
+function append(marks: readonly Mark[], mark: Mark): Mark[] {
+  return [...rotate(marks.filter((m) => m.fp !== mark.fp), mark.session, MAX_MARKS - 1), mark];
 }
 
 /** Liest die gespeicherte Liste; jeder ungültige Eintrag fällt einzeln weg, alles Unlesbare ergibt eine leere Liste. */
@@ -82,12 +89,12 @@ export function parseMarks(raw: unknown): Mark[] {
 export function addMark(marks: readonly Mark[], fp: string, at: number, session: string): Mark[] {
   // Eine abgelaufene slow-Marke wird nicht erneuert: sonst sperrte sie nach jedem freien Zeichnen wieder.
   const slow = marks.some((m) => m.fp === fp && m.slow === true && at - m.at <= MARK_MAX_AGE_MS);
-  return rotate([...marks.filter((m) => m.fp !== fp), { fp, at, session, ...(slow ? { slow: true as const } : {}) }], session);
+  return append(marks, { fp, at, session, ...(slow ? { slow: true as const } : {}) });
 }
 
 /** Macht die Marke zur `slow`-Marke (sie bleibt stehen, bis der Nutzer „Trotzdem anzeigen“ wählt). Ohne Marke steht danach eine. */
 export function markSlow(marks: readonly Mark[], fp: string, at: number, session: string): Mark[] {
-  return rotate([...marks.filter((m) => m.fp !== fp), { fp, at, session, slow: true as const }], session);
+  return append(marks, { fp, at, session, slow: true as const });
 }
 
 /** Entfernt die Marke dieses Fingerabdrucks. Mit `onlyOwn` (die eigene Sitzung) nur eine eigene Marke ohne `slow`: die einer früheren Sitzung und die `slow`-Marke bleiben. */

@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.152.0, src/apps/svg-studio/obsidian/app.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.155.0, src/apps/svg-studio/obsidian/app.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /** Der Ablauf von SVG Studio: Einstellungen, Verbindung, Panel, Befehle, Codeblock, Einbettungsknopf und CLI (früher die Plugin-Klasse in `main.ts`). */
 import { MarkdownRenderChild, MarkdownView, Notice, type App, type Plugin, type TFile } from "obsidian";
 import { DEFAULT_SETTINGS, loadSettings, type SvgStudioSettings } from "../core/settings";
@@ -6,14 +6,14 @@ import { getLang, t } from "../strings";
 import type { SvgSession } from "../core/session";
 import { buildAcceptEnv, svgAcceptWays } from "./accept";
 import { cliState, svgCliActions, type SvgCliDeps } from "./cli";
-import { installEmbedButtons } from "./embed-button";
+import { installEmbedButtons } from "../../../kit-obsidian/embed-buttons";
 import { exportSvgImage, type ImageFormat } from "./export-image";
 import { exportSvgPdf } from "./export-pdf";
 import { BLOCK_LANG, fileTarget, registerFileMenu, targetFromContext } from "./entry";
 import { runSvgPrompt } from "./panel/run";
 import { freshSession } from "./panel/slots";
 import { SvgStudioView } from "./panel/view";
-import { readTargetText } from "./read-target";
+import { readTargetText } from "../../../kit-obsidian/panel-accept";
 import { renderSvgBlock, VIEW_TYPE_SVG_STUDIO } from "./render-block";
 import { openMarkStore, type MarkStore } from "./mark-store";
 import { createRenderGuard, type RenderGuard } from "./render-guard";
@@ -28,7 +28,6 @@ import { createLlmConnection, type LlmConnection } from "../../../kit-obsidian/l
 import { createPromptPanelHost, type PromptPanelHost } from "../../../kit-obsidian/prompt-panel-host";
 import { obsidianWritePorts } from "../../../kit-obsidian/write-ports";
 import { openPluginSettings } from "../../../kit-obsidian/plugin-settings";
-import { resolveLinkTarget } from "../../../kit-obsidian/resolve-link";
 import { mainMarkdownView } from "../../../kit-obsidian/main-markdown-view";
 import { openSidebarView } from "../../../kit-obsidian/sidebar-view";
 import { registerCliActions } from "../../../kit-obsidian/cli-actions";
@@ -102,7 +101,7 @@ export class SvgStudioApp {
       statusBar: () => this.settings.showStatusBar,
       lang: getLang(),
       fresh: freshSession,
-      run: (call) => runSvgPrompt(call, { llm: this.llm, readTargetText: (target) => readTargetText(this.app, target), contextLimit: () => this.modelContextLimit() }),
+      run: (call) => runSvgPrompt(call, { llm: this.llm, readTargetText: (target) => readTargetText(this.app, target, BLOCK_LANG), contextLimit: () => this.modelContextLimit() }),
       model: () => this.modelName(),
     });
     // Der Manager kommt, geht oder wechselt den Endpunkt: frisch auflösen, die Modellzeile eines offenen Panels lädt ihre Liste neu.
@@ -136,7 +135,7 @@ export class SvgStudioApp {
       background: { get: () => this.settings.background, set: (s) => { this.settings.background = s; void this.saveSettings(); } },
       renderGuard: this.renderGuard,
       contextLimit: () => this.modelContextLimit(),
-      readTargetText: (target) => readTargetText(this.app, target),
+      readTargetText: (target) => readTargetText(this.app, target, BLOCK_LANG),
       // Übernehmen: Kit `panel-accept` und `block-writer` über den Rahmen, davor ein Schnappschuss (den setzt der Rahmen) und `checkSvg` auf dem fertigen Text (Spec § 3 Punkt 4, § 7.6).
       acceptWays: (session) => svgAcceptWays(session, { guard: checkSvg, acceptAs: this.settings.acceptAs, hasNote: () => this.lastEditor() !== null }),
       // Kit `openPluginSettings` (interne API, Formprüfung, wirft nie); klappt es nicht, sagt eine Notice, wo die Einstellungen stehen.
@@ -192,15 +191,11 @@ export class SvgStudioApp {
     });
 
     installEmbedButtons(this.plugin, {
-      resolve: (el) => {
-        const src = el.getAttribute("src");
-        if (src === null || !/\.svg(?:[#|?].*)?$/i.test(src)) return null;
-        // Kit `resolveLinkTarget`: Alias, Anker, Prozent-Kodierung und `./` wie überall; ein `?` im Dateinamen ist gültig, die Form ohne `?…` ist nur Rückfall.
-        const r = resolveLinkTarget(this.app, src, this.sourcePathOf(el), { extensions: ["svg"] });
-        return r.ok ? r.file : null;
-      },
-      onEdit: (file: TFile) => { void this.openPanel(fileTarget(file)); },
-      label: t("embed.edit"),
+      className: "svg-studio-embed-button",
+      icon: "pencil",
+      label: () => t("embed.edit"),
+      extensions: ["svg"],
+      onClick: (file: TFile) => { void this.openPanel(fileTarget(file)); },
     });
     registerFileMenu(this.plugin, (file) => { void this.openPanel(fileTarget(file)); }, (file, format) => { void this.exportImage(fileTarget(file), format); });
 
@@ -249,16 +244,6 @@ export class SvgStudioApp {
     // Laufende Tickets enden mit Lückenprüfung (ein Neuladen des Plugins lässt keine Marke und keinen Zähler zurück), dann die Verbindung schließen.
     this.renderGuard.dispose();
     this.markStore.close();
-  }
-
-  /** Die Notiz, in der die Einbettung steht (für relative Links): das Blatt, dessen Ansicht sie enthält; sonst die aktive Datei. Nicht die aktive Datei allein: eine Einbettung im zweiten Bereich, in einer Hover-Vorschau oder in einem Popout gehört einer anderen Notiz. */
-  private sourcePathOf(el: HTMLElement): string {
-    let found = "";
-    this.app.workspace.iterateAllLeaves((leaf) => {
-      const view = leaf.view;
-      if (found === "" && view instanceof MarkdownView && view.file !== null && view.containerEl.contains(el)) found = view.file.path;
-    });
-    return found !== "" ? found : (this.app.workspace.getActiveFile()?.path ?? "");
   }
 
   private panels(): SvgStudioView[] {

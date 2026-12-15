@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.152.0, src/apps/svg-studio/obsidian/cli.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.155.0, src/apps/svg-studio/obsidian/cli.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Die Aktionen des Plugins am Obsidian-CLI (`svg-studio:<name>`), unter dem Vertrag des Kits (`cli-actions`).
 // Jede Aktion übersetzt Parameter in den Aufruf, den auch die Oberfläche macht, und dessen Ergebnis in eine Antwort; die Arbeit steht in
 // `panel/bestand.ts`, `export-image.ts`, `core/session.ts`, `core/format.ts` und `core/editor-metadata.ts`. Antworten sind Englisch und gehen nicht durch das i18n.
@@ -19,7 +19,8 @@ import type { CliAction, CliCall } from "../../../kit-obsidian/cli-actions";
 import { resolveExportPath } from "../../../kit-obsidian/export-output";
 import { planSvgImage, writeSvgImage, type ExportImageDeps, type ImageFormat, type ImagePlan } from "./export-image";
 import { bestandProblems } from "./panel/bestand";
-import { readTargetText } from "./read-target";
+import { readTargetText } from "../../../kit-obsidian/panel-accept";
+import { BLOCK_LANG } from "./entry";
 
 export interface SvgCliDeps {
   settings: () => SvgStudioSettings;
@@ -67,7 +68,7 @@ function svgFile(call: CliCall): TFile {
 }
 
 async function textOf(app: App, file: TFile): Promise<string> {
-  const text = await readTargetText(app, { kind: "file", path: file.path, label: file.name });
+  const text = await readTargetText(app, { kind: "file", path: file.path, label: file.name }, BLOCK_LANG);
   if (text === null) throw new CliActionError("failed", `${file.path} cannot be read`);
   return text;
 }
@@ -146,7 +147,7 @@ async function applyPreview(d: SvgCliDeps, call: CliCall): Promise<CliOutcome> {
   if (session.rounds.rounds.length === 0) {
     return { summary: "The session has no round: there is nothing to apply.", effect: "none", data: { ...base, applicable: false, reason: "nothing-to-apply" } };
   }
-  const current = await readTargetText(call.app, target);
+  const current = await readTargetText(call.app, target, BLOCK_LANG);
   if (current === null && target.kind !== "new") {
     return { summary: `${targetName(target)} is gone or has changed: nothing could be applied.`, effect: "none", data: { ...base, applicable: false, reason: "target-gone" } };
   }

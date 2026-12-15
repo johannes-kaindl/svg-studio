@@ -1,10 +1,10 @@
 {
   "sources": {
     "obsidian-kit": {
-      "ref": "0.152.0"
+      "ref": "0.155.0"
     },
     "code-kit": {
-      "ref": "0.124.0"
+      "ref": "0.126.0"
     }
   },
   "targets": [
@@ -81,7 +81,11 @@
         "embed-prefix",
         "llm-answer",
         "iso-date",
-        "decode-entities"
+        "decode-entities",
+        "validate-input",
+        "list-summary",
+        "frontmatter-field",
+        "string-list"
       ]
     },
     {
@@ -118,7 +122,8 @@
         "vault-write-guard",
         "link-retarget",
         "unknown-overrides",
-        "link-sources"
+        "link-sources",
+        "shared-settings"
       ],
       "rewrite": [
         [
@@ -223,7 +228,10 @@
         "insert-at-cursor",
         "settings-overview",
         "print-to-pdf",
-        "non-utf8-linkers"
+        "non-utf8-linkers",
+        "embed-buttons",
+        "open-documents",
+        "shared-settings"
       ],
       "rewrite": [
         [
@@ -318,7 +326,6 @@
         "accept",
         "app",
         "cli",
-        "embed-button",
         "entry",
         "export-image",
         "mark-store",

@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.152.0, src/apps/svg-studio/obsidian/accept.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.155.0, src/apps/svg-studio/obsidian/accept.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Übernehmen (Spec § 7.6): was SVG ist. Die Mechanik (Fingerabdruck des Blocks, Anhang anlegen und nie überschreiben, Cursor, Lesemodus, Schnappschuss vor dem
 // Überschreiben, `retarget` auf den angelegten Block oder die angelegte Datei) trägt der Rahmen der Auftrags-Fenster (Kit `prompt-panel` über `panel-accept`); er
 // setzt den Haken `beforeWrite` selbst, ein Plugin kann den Schnappschuss nicht auslassen. Hier steht nur die Beschreibung: Zaun-Sprache, Dateiname aus dem Prompt,
@@ -11,6 +11,7 @@ import { acceptText, type SvgSession } from "../core/session";
 import { acceptStrings, guardProblemText, problemText, t } from "../strings";
 import { wrapInFence } from "../../../kit/fences";
 import { slugify } from "../../../kit/slug";
+import { applyPolicy, DEFAULT_FILENAME_POLICY } from "../../../kit/filename-policy";
 import type { WritePorts } from "../../../kit/block-writer";
 import type { checkSvg } from "../../../kit/svg-guard";
 import type { AcceptEnv, AcceptSpec } from "../../../kit-obsidian/panel-accept";
@@ -29,11 +30,9 @@ export function firstPromptLineOf(s: SvgSession): string {
 }
 
 /** Der Dateiname eines neuen SVG aus der ersten Prompt-Zeile: höchstens 60 Zeichen Name (mit `.svg` bleibt er weit unter den 255 Byte der Dateisysteme), ohne Wörter
- *  `svg`. Ein von Windows reservierter Name (`con`, `nul`, `aux`, `prn`, `com1`–`com9`, `lpt1`–`lpt9`; dort auch mit Endung nicht anlegbar, und Vaults wandern zwischen
- *  Rechnern) bekommt `-svg` angehängt: das behält den Sinn des Prompts, wo ein Rückfall auf `svg` ihn verwürfe. */
+ *  `svg`. Von Windows reservierte Namen (`con`, `nul`, `com1` …) markiert die Dateinamen-Richtlinie des Kits (`filename-policy`): Vaults wandern zwischen Rechnern. */
 function fileNameFor(line: string): string {
-  const slug = slugify(line, { maxLength: 60 }) || "svg";
-  return `${/^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])$/.test(slug) ? `${slug}-svg` : slug}.svg`;
+  return applyPolicy(`${slugify(line, { maxLength: 60 }) || "svg"}.svg`, DEFAULT_FILENAME_POLICY, "file").name;
 }
 
 /** Was geschrieben wird, als Beschreibung für den Rahmen (ohne `beforeWrite`, den setzt der Rahmen). Die Übersetzung eines Problems geschieht hier: das Kit reicht nur Zeichenketten durch. */
