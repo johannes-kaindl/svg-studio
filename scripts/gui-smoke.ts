@@ -433,7 +433,7 @@ const vorschauAttr = (id: string, name: string): Promise<string | null> => cdp.e
 /** Das Panel auf `probe.svg` über den Knopf an der Einbettung (wie ein Nutzer). */
 async function oeffneProbeImPanel(): Promise<void> {
   if (!(await openExisting(cdp, "Einbettung.md", "preview"))) throw new Vorbedingung("Einbettung.md rendert nicht");
-  const knopf = `Array.from(document.querySelectorAll(".markdown-preview-view .internal-embed.image-embed [data-svg-studio-button]")).find((b) => b.getBoundingClientRect().width > 0)`;
+  const knopf = `Array.from(document.querySelectorAll(".markdown-preview-view .internal-embed.image-embed .svg-studio-embed-button")).find((b) => b.getBoundingClientRect().width > 0)`;
   await pollUntil(cdp, `return (${knopf}) ? true : null;`, 8000, 250);
   if (!(await klick(`(${knopf})`))) throw new Vorbedingung("Einbettungsknopf nicht klickbar");
   if ((await warteSnap((s) => (s.target ?? "").includes("probe.svg"), 8000)) === null) throw new Vorbedingung("Panel nicht auf probe.svg");
@@ -1069,7 +1069,7 @@ async function punktEinbettung(): Promise<void> {
           ${SICHTBAR}
           const es = Array.from(document.querySelectorAll(${q(`${scope} .internal-embed.image-embed`)})).filter(vis);
           if (es.length === 0) return null;
-          const bs = es[0].querySelectorAll("[data-svg-studio-button]");
+          const bs = es[0].querySelectorAll(".svg-studio-embed-button");
           const b = bs[0];
           const rr = b ? b.getBoundingClientRect() : null;
           return { n: es.length, knoepfe: bs.length, w: rr ? Math.round(rr.width) : 0, h: rr ? Math.round(rr.height) : 0, label: b ? b.getAttribute("aria-label") : null };
@@ -1093,7 +1093,7 @@ async function punktKnopfOeffnetPanel(): Promise<void> {
     await raeume();
     await stelleFixturenHer();
     if (!(await openExisting(cdp, "Einbettung.md", "preview"))) throw new Vorbedingung("Einbettung.md rendert nicht");
-    const knopfE = `Array.from(document.querySelectorAll(".markdown-preview-view .internal-embed.image-embed [data-svg-studio-button]")).find((b) => b.getBoundingClientRect().width > 0)`;
+    const knopfE = `Array.from(document.querySelectorAll(".markdown-preview-view .internal-embed.image-embed .svg-studio-embed-button")).find((b) => b.getBoundingClientRect().width > 0)`;
     await pollUntil(cdp, `return (${knopfE}) ? true : null;`, 8000, 250);
     if (!(await klick(`(${knopfE})`))) throw new Vorbedingung("Einbettungsknopf nicht klickbar");
     const e = await warteSnap((s) => (s.target ?? "").includes("probe.svg"), 8000);
@@ -1231,7 +1231,7 @@ async function punktSchnappschuss(): Promise<void> {
       `);
     }
     if (!(await openExisting(cdp, "Einbettung.md", "preview"))) throw new Vorbedingung("Einbettung.md rendert nicht");
-    const knopf = `Array.from(document.querySelectorAll(".markdown-preview-view .internal-embed.image-embed [data-svg-studio-button]")).find((b) => b.getBoundingClientRect().width > 0)`;
+    const knopf = `Array.from(document.querySelectorAll(".markdown-preview-view .internal-embed.image-embed .svg-studio-embed-button")).find((b) => b.getBoundingClientRect().width > 0)`;
     await pollUntil(cdp, `return (${knopf}) ? true : null;`, 8000, 250);
     if (!(await klick(`(${knopf})`))) throw new Vorbedingung("Einbettungsknopf nicht klickbar");
     if ((await warteSnap((s) => (s.target ?? "").includes("probe.svg"), 8000)) === null) throw new Vorbedingung("Panel nicht auf probe.svg");
@@ -2002,7 +2002,7 @@ async function punktRandfaelle(): Promise<void> {
     await oeffneNeuesPanel();
     stub.antworten([ANTWORT_ERZEUGEN]);
     await frage(PROMPT_ERZEUGEN);
-    const knopf = `Array.from(document.querySelectorAll(".markdown-preview-view .internal-embed.image-embed [data-svg-studio-button]")).find((b) => b.getBoundingClientRect().width > 0)`;
+    const knopf = `Array.from(document.querySelectorAll(".markdown-preview-view .internal-embed.image-embed .svg-studio-embed-button")).find((b) => b.getBoundingClientRect().width > 0)`;
     await pollUntil(cdp, `return (${knopf}) ? true : null;`, 8000, 250);
     await cdp.evaluate(VERZOEGERE(3000));
     let nach: Snap | null = null;
@@ -2332,7 +2332,7 @@ async function punktMobil(): Promise<void> {
       await raeume();
       await stelleFixturenHer();
       if (!(await openExisting(cdp, "Einbettung.md", "preview"))) throw new Vorbedingung("Einbettung.md rendert in der Mobil-Emulation nicht");
-      const knopf = `Array.from(document.querySelectorAll(".markdown-preview-view .internal-embed.image-embed [data-svg-studio-button]")).find((b) => b.getBoundingClientRect().width > 0)`;
+      const knopf = `Array.from(document.querySelectorAll(".markdown-preview-view .internal-embed.image-embed .svg-studio-embed-button")).find((b) => b.getBoundingClientRect().width > 0)`;
       await pollUntil(cdp, `return (${knopf}) ? true : null;`, 8000, 250);
       const groesse = await cdp.evaluate<{ w: number; h: number }>(`const r = (${knopf}).getBoundingClientRect(); return { w: Math.round(r.width), h: Math.round(r.height) };`);
       (globalThis as { __knopf?: { w: number; h: number } }).__knopf = groesse;
