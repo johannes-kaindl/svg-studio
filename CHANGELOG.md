@@ -4,6 +4,8 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [0.9.2] — 2026-12-15
+
 ### Security
 
 - When the list of crash markers was full, the marker for the SVG being drawn was dropped immediately, which switched off the protection against SVGs that crash or freeze Obsidian. The new marker is now always kept.
