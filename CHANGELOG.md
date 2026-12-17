@@ -6,7 +6,7 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Added
 
-- An SVG can be exported as a PDF (command line: `as=pdf`) and restored from the exported file ("Restore").
+- The command line export also writes PDF (`as=pdf`).
 - Embedded SVGs show an edit button at the bottom left, so Obsidian's own edit button in Live Preview no longer covers it.
 
 ### Security
