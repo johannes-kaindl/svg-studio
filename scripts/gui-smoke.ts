@@ -1060,7 +1060,7 @@ async function punktEinbettung(): Promise<void> {
   await lauf("einbettung-hat-knopf", async () => {
     await raeume();
     await stelleFixturenHer();
-    type Knopf = { n: number; knoepfe: number; w: number; h: number; label: string | null };
+    type Knopf = { n: number; knoepfe: number; w: number; h: number; label: string | null; treffer: boolean };
     const messe = async (scope: string): Promise<Knopf | null> => {
       const ende = Date.now() + 8000;
       let r: Knopf | null = null as Knopf | null;
@@ -1072,7 +1072,10 @@ async function punktEinbettung(): Promise<void> {
           const bs = es[0].querySelectorAll(".svg-studio-embed-button");
           const b = bs[0];
           const rr = b ? b.getBoundingClientRect() : null;
-          return { n: es.length, knoepfe: bs.length, w: rr ? Math.round(rr.width) : 0, h: rr ? Math.round(rr.height) : 0, label: b ? b.getAttribute("aria-label") : null };
+          // Erreichbar: an der Mitte des Knopfs liegt (nach der Hover-Einblendung) der Knopf selbst und nicht Obsidians Bearbeiten-Knopf oder Größen-Griff.
+          let treffer = false;
+          if (b && rr) { es[0].dispatchEvent(new MouseEvent("mouseover", { bubbles: true })); const top = b.ownerDocument.elementFromPoint(rr.x + rr.width / 2, rr.y + rr.height / 2); treffer = top === b || b.contains(top); }
+          return { n: es.length, knoepfe: bs.length, w: rr ? Math.round(rr.width) : 0, h: rr ? Math.round(rr.height) : 0, label: b ? b.getAttribute("aria-label") : null, treffer };
         `);
         if (r !== null && r.knoepfe >= 1) break;
         await sleep(250);
@@ -1083,7 +1086,7 @@ async function punktEinbettung(): Promise<void> {
     const lesen = await messe(".markdown-preview-view");
     if (!(await openExisting(cdp, "Einbettung.md", "source"))) throw new Vorbedingung("Einbettung.md (Live Preview) rendert nicht");
     const lp = await messe(".markdown-source-view");
-    const gut = (m: typeof lesen): boolean => m !== null && m.n === 1 && m.knoepfe === 1 && m.w > 0 && m.h > 0 && m.label !== null;
+    const gut = (m: typeof lesen): boolean => m !== null && m.n === 1 && m.knoepfe === 1 && m.w > 0 && m.h > 0 && m.label !== null && m.treffer;
     record("einbettung-hat-knopf", gut(lesen) && gut(lp), `nur die sichtbare Fassung · Lesemodus ${q(lesen)} · Live Preview ${q(lp)}`);
   });
 }
