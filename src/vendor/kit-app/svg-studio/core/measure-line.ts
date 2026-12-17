@@ -1,7 +1,8 @@
-// vendored from obsidian-kit@0.155.0, src/apps/svg-studio/core/measure-line.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.159.1, src/apps/svg-studio/core/measure-line.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Maßzeile des Panels (Spec § 7.4): „Fläche 460 × 425 cm · Zeichnung 420 × 385 cm“, bei gewähltem Element „wand-nord: 420 × 12 cm bei 20, 20“. Pure.
 // Die Zahlen kommen aus `Canvas` (`measureCanvas`, aus dem Text) und `Box` (`getBBox()` am gerenderten SVG, also vom Browser); keine Zahl stammt aus
 // der Modellantwort. Die Texte kommen als Parameter (`MeasureTexts`), die Funktion kennt keine Sprache.
+import { visibleLine } from "../../../kit/visible-line";
 import type { Canvas } from "./measure";
 
 /** Ausdehnung im Benutzerraum der Zeichnung. */
@@ -35,16 +36,10 @@ const measured = (b: Box): boolean => [b.x, b.y, b.width, b.height].every(sane) 
 /** Einheiten, die in der Zeile stehen dürfen. `data-unit` kommt aus dem SVG, also vom Modell: freier Text könnte die Zeile umkehren (Bidi), eine falsche Zeile einschieben oder sie
  *  beliebig lang machen. Alles andere heißt „Einheiten“. */
 const UNITS: ReadonlySet<string> = new Set(["mm", "cm", "m", "km", "in", "ft", "yd", "pt", "pc", "px"]);
-/** Steuer- (Cc), Format- (Cf: Bidi-Marken und -Isolate, Zero-Width, BOM) und Zeilentrenner-Zeichen (Zl, Zp). */
-const INVISIBLE = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu;
 const MAX_ID = 40;
 
-/** Die `id` für die Zeile: ohne Steuer- und Bidi-Zeichen, auf `MAX_ID` Zeichen gekürzt. */
-function shownId(id: string): string {
-  const clean = id.replace(INVISIBLE, "").replace(/\s+/g, " ").trim();
-  const chars = Array.from(clean);
-  return chars.length > MAX_ID ? `${chars.slice(0, MAX_ID - 1).join("")}…` : clean;
-}
+/** Die `id` für die Zeile: ohne Steuer- und Bidi-Zeichen (Steuerzeichen und Zeilentrenner werden zum Leerzeichen), auf `MAX_ID` Zeichen gekürzt. */
+const shownId = (id: string): string => visibleLine(id, MAX_ID, { ellipsis: true });
 
 /** Höchstens zwei Stellen, keine Nullen am Ende, kein „-0“. */
 function num(n: number, decimal: "." | ","): string {

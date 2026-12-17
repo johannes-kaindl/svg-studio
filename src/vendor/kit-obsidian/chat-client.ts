@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.155.0, src/obsidian/chat-client.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.159.1, src/obsidian/chat-client.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /** Ein Chat-Aufruf gegen `/v1/chat/completions` (OpenAI-kompatibel) — Streaming, Tool-Calls,
  *  Abbruch, Idle-Timeout, Fehlerbody, Fallback ohne Stream. Kein `obsidian`-Import: der Transport
  *  wird injiziert (`chat-transport.ts` liefert XHR und `requestUrl`), die Uhr ebenso. Damit ist
@@ -73,7 +73,7 @@ import { parseSSE, type SseUsage, type ToolCallDelta } from "../kit/sse";
 import { familyFromName, isTruncated } from "../kit/sampling-profiles";
 import { ThinkSplitter, type ThinkSplitResult } from "../kit/think-splitter";
 import { normalizeEndpoint } from "../kit/endpoint";
-import { authHeaders, type EndpointConfig } from "../kit/endpoint_config";
+import { authHeaders, EndpointInsecureError, type EndpointConfig } from "../kit/endpoint_config";
 import { errorMessageFromText } from "../kit/error_body";
 import { createRedactionSession, DEFAULT_REDACT_RULES, type RedactionSession, type RedactRules } from "../kit/redact";
 import { realClock, type ClockPort } from "./clock";
@@ -456,7 +456,14 @@ export function createChatClient(opts: ChatClientOptions & { totalTimeoutMs?: nu
       body.stream_options = { ...(isRecord(body.stream_options) ? body.stream_options : {}), include_usage: true };
     }
     const url = `${normalizeEndpoint(req.endpoint.url)}/v1/chat/completions`;
-    const headers = authHeaders(req.endpoint.apiKey);
+    // Der Schlüssel geht nur über https, an diese Maschine oder mit der Freigabe des Endpunkts (`allowInsecureHttp`); sonst keine Anfrage.
+    let headers: Record<string, string>;
+    try {
+      headers = authHeaders(req.endpoint.apiKey, { url: req.endpoint.url, allowInsecureHttp: req.endpoint.allowInsecureHttp });
+    } catch (e) {
+      if (!(e instanceof EndpointInsecureError)) throw e;
+      return fail("network", "the key of this endpoint is not sent unencrypted; allow it for this endpoint in the LLM Endpoint Manager");
+    }
 
     const ctrl = new AbortController();
     const onCallerAbort = (): void => ctrl.abort();

@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.155.0, src/apps/svg-studio/obsidian/cli.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.159.1, src/apps/svg-studio/obsidian/cli.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Die Aktionen des Plugins am Obsidian-CLI (`svg-studio:<name>`), unter dem Vertrag des Kits (`cli-actions`).
 // Jede Aktion übersetzt Parameter in den Aufruf, den auch die Oberfläche macht, und dessen Ergebnis in eine Antwort; die Arbeit steht in
 // `panel/bestand.ts`, `export-image.ts`, `core/session.ts`, `core/format.ts` und `core/editor-metadata.ts`. Antworten sind Englisch und gehen nicht durch das i18n.
@@ -17,7 +17,8 @@ import { checkSvg, type SvgProblem } from "../../../kit/svg-guard";
 import { CliActionError, cliNumberParam, cliStateText, type CliOutcome } from "../../../kit/cli-contract";
 import type { CliAction, CliCall } from "../../../kit-obsidian/cli-actions";
 import { resolveExportPath } from "../../../kit-obsidian/export-output";
-import { planSvgImage, writeSvgImage, type ExportImageDeps, type ImageFormat, type ImagePlan } from "./export-image";
+import { planSvgImage, writeSvgImage, type ImageFormat, type ImagePlan } from "./export-image";
+import { planSvgPdf, writeSvgPdf, type ExportPdfDeps, type PdfPlan } from "./export-pdf";
 import { bestandProblems } from "./panel/bestand";
 import { readTargetText } from "../../../kit-obsidian/panel-accept";
 import { BLOCK_LANG } from "./entry";
@@ -28,8 +29,8 @@ export interface SvgCliDeps {
   /** Das Modell, das die nächste Anfrage nennen würde; leer, solange das Plugin in dieser Sitzung keinen Endpunkt gefragt hat. */
   model: () => string;
   panelOpen: () => boolean;
-  /** Für Tests: Zeichnen und Schreiben des Bildes ohne Canvas. */
-  image?: Pick<ExportImageDeps, "rasterize" | "write">;
+  /** Für Tests: Zeichnen, Drucken und Schreiben des Bildes ohne Canvas und Druckansicht. */
+  image?: Pick<ExportPdfDeps, "rasterize" | "write" | "print" | "desktop">;
 }
 
 /** Was `svg-studio:status` zeigt: Schalter und Stand der Sitzung. Keine Endpunkt-Adresse, kein Schlüssel, kein Text aus Notizen, Aufträgen oder Antworten. */
@@ -182,22 +183,60 @@ async function applyPreview(d: SvgCliDeps, call: CliCall): Promise<CliOutcome> {
 
 const IMAGE_FORMATS: Readonly<Record<string, ImageFormat>> = { png: "png", jpg: "jpeg" };
 
-async function plannedImage(call: CliCall): Promise<{ file: TFile; plan: Extract<ImagePlan, { ok: true }> }> {
+/** Der Wert von `as`, geprüft, bevor eine Datei gesucht wird. */
+function exportFormat(call: CliCall): ImageFormat | "pdf" {
   const as = call.values.as ?? "";
+  if (as === "pdf") return "pdf";
   const format = Object.prototype.hasOwnProperty.call(IMAGE_FORMATS, as) ? IMAGE_FORMATS[as] : undefined;
-  if (format === undefined) throw new CliActionError("usage", `parameter "as" has to be png or jpg, got "${as.slice(0, 40)}"`);
+  if (format === undefined) throw new CliActionError("usage", `parameter "as" has to be png, jpg or pdf, got "${as.slice(0, 40)}"`);
+  return format;
+}
+
+const rejected = (file: TFile, problems: readonly SvgProblem[]): CliActionError =>
+  new CliActionError("refused", `the sanitizer rejects ${file.path} (${[...new Set(problems.map((p) => p.code))].join(", ")}); nothing is saved`, "svg-studio:check names the findings.");
+
+async function plannedImage(call: CliCall, format: ImageFormat): Promise<{ file: TFile; plan: Extract<ImagePlan, { ok: true }> }> {
   const file = svgFile(call);
   const plan = await planSvgImage(call.app, { kind: "file", path: file.path, label: file.name }, format);
   if (plan.ok) return { file, plan };
   if (plan.reason === "gone") throw new CliActionError("failed", `${file.path} cannot be read; nothing was written`);
-  const codes = [...new Set(plan.problems.map((p) => p.code))].join(", ");
-  throw new CliActionError("refused", `the sanitizer rejects ${file.path} (${codes}); no picture is saved`, "svg-studio:check names the findings.");
+  throw rejected(file, plan.problems);
 }
 
-async function previewImage(call: CliCall): Promise<CliOutcome> {
-  const { file, plan } = await plannedImage(call);
-  const { path } = await resolveExportPath(call.app, plan.output);
+async function plannedPdf(call: CliCall): Promise<{ file: TFile; plan: Extract<PdfPlan, { ok: true }> }> {
+  const file = svgFile(call);
+  const plan = await planSvgPdf(call.app, { kind: "file", path: file.path, label: file.name });
+  if (plan.ok) return { file, plan };
+  if (plan.reason === "gone") throw new CliActionError("failed", `${file.path} cannot be read; nothing was written`);
+  if (plan.reason === "rejected") throw rejected(file, plan.problems);
+  throw new CliActionError(
+    "refused",
+    plan.reason === "no-size"
+      ? `${file.path} has neither width and height nor a viewBox, so the page size is unknown; nothing is saved`
+      : `${file.path} is larger than a PDF page can be (about 5 m per side); nothing is saved`,
+  );
+}
+
+async function outputPath(call: CliCall, output: Parameters<typeof resolveExportPath>[1]): Promise<string> {
+  const { path } = await resolveExportPath(call.app, output);
   if (path === null) throw new CliActionError("failed", "no output path");
+  return path;
+}
+
+async function previewExport(call: CliCall): Promise<CliOutcome> {
+  const format = exportFormat(call);
+  if (format === "pdf") {
+    const { file, plan } = await plannedPdf(call);
+    const path = await outputPath(call, plan.output);
+    return {
+      summary: `Would save ${file.path} as ${path} (one page in the size of the drawing). Nothing is printed in a dry run.`,
+      effect: "created",
+      paths: [path],
+      data: { source: file.path, format: "pdf" },
+    };
+  }
+  const { file, plan } = await plannedImage(call, format);
+  const path = await outputPath(call, plan.output);
   return {
     summary: `Would save ${file.path} as ${path} (longer side ${plan.long} px). The picture is not drawn in a dry run.`,
     effect: "created",
@@ -206,8 +245,25 @@ async function previewImage(call: CliCall): Promise<CliOutcome> {
   };
 }
 
-async function exportImage(d: SvgCliDeps, call: CliCall): Promise<CliOutcome> {
-  const { file, plan } = await plannedImage(call);
+async function exportPdf(d: SvgCliDeps, call: CliCall): Promise<CliOutcome> {
+  const { file, plan } = await plannedPdf(call);
+  const result = await writeSvgPdf({ app: call.app, ...d.image }, plan);
+  if (!result.ok) throw new CliActionError("failed", `the PDF of ${file.path} could not be ${result.step === "write" ? "written" : "made"}: ${result.message}`);
+  // Das Ziel ist fest `besideNote`; „share“ kommt hier nicht vor.
+  if (result.written.destination === "share") throw new CliActionError("failed", "the PDF was shared instead of written");
+  const path = result.written.path;
+  return {
+    summary: `Saved ${file.path} as ${path} (page ${result.widthMm} × ${result.heightMm} mm, ${result.vector ? "vector" : "as an image"}).`,
+    effect: "created",
+    paths: [path],
+    data: { source: file.path, format: "pdf", width_mm: result.widthMm, height_mm: result.heightMm, vector: result.vector },
+  };
+}
+
+async function exportFile(d: SvgCliDeps, call: CliCall): Promise<CliOutcome> {
+  const format = exportFormat(call);
+  if (format === "pdf") return exportPdf(d, call);
+  const { file, plan } = await plannedImage(call, format);
   const result = await writeSvgImage({ app: call.app, ...d.image }, plan);
   if (!result.ok) {
     if (result.step === "write") throw new CliActionError("failed", `the picture could not be written: ${result.message}`);
@@ -304,13 +360,13 @@ export function svgCliActions(d: SvgCliDeps): CliAction[] {
     },
     {
       name: "export",
-      description: "Save one SVG file as a PNG or JPG picture beside it, under a free name; no existing file is overwritten.",
+      description: "Save one SVG file as a PNG or JPG picture or as a one-page PDF beside it, under a free name; no existing file is overwritten.",
       writes: true,
       dryRun: true,
       scope: ["path", "file"],
-      params: [{ name: "as", value: "png|jpg", description: "The picture format.", required: true }],
-      preview: previewImage,
-      run: (call) => exportImage(d, call),
+      params: [{ name: "as", value: "png|jpg|pdf", description: "The file format.", required: true }],
+      preview: previewExport,
+      run: (call) => exportFile(d, call),
     },
     {
       name: "assign-names",

@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.155.0, src/apps/svg-studio/obsidian/app.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.159.1, src/apps/svg-studio/obsidian/app.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /** Der Ablauf von SVG Studio: Einstellungen, Verbindung, Panel, Befehle, Codeblock, Einbettungsknopf und CLI (früher die Plugin-Klasse in `main.ts`). */
 import { MarkdownRenderChild, MarkdownView, Notice, type App, type Plugin, type TFile } from "obsidian";
 import { DEFAULT_SETTINGS, loadSettings, type SvgStudioSettings } from "../core/settings";
@@ -15,8 +15,8 @@ import { freshSession } from "./panel/slots";
 import { SvgStudioView } from "./panel/view";
 import { readTargetText } from "../../../kit-obsidian/panel-accept";
 import { renderSvgBlock, VIEW_TYPE_SVG_STUDIO } from "./render-block";
-import { openMarkStore, type MarkStore } from "./mark-store";
-import { createRenderGuard, type RenderGuard } from "./render-guard";
+import { createRenderGuard, type RenderGuard } from "../../../kit/render-guard";
+import { createMarkStore, openMarkStore, type MarkStore } from "../../../kit/render-mark-store";
 import { SvgStudioSettingTab } from "./settings-tab";
 import type { Target } from "../../../kit/panel-session";
 import { checkSvg } from "../../../kit/svg-guard";
@@ -53,7 +53,7 @@ export class SvgStudioApp {
       const key = `${url}\n${model}`;
       const hit = this.contextMemo.get(key);
       if (hit !== undefined && Date.now() - hit.at < 60_000) return hit.limit;
-      const limit = effectiveContext(await fetchEndpointContext(url, model, r.config?.apiKey));
+      const limit = effectiveContext(await fetchEndpointContext(url, model, r.config?.apiKey, { allowInsecureHttp: r.config?.allowInsecureHttp }));
       this.contextMemo.set(key, { at: Date.now(), limit });
       return limit;
     } catch {
@@ -70,7 +70,9 @@ export class SvgStudioApp {
     const { settings } = loadSettings(await this.plugin.loadData());
     this.settings = settings;
     // Die Absturzmarken vor dem ersten Block lesen (IndexedDB): ein Block, der beim Start wiederhergestellt wird, muss die Marke eines getöteten Prozesses schon sehen.
-    this.markStore = await openMarkStore(this.app);
+    // Datenbank je Vault: IndexedDB teilen sich alle Vaults, ohne `appId` bleiben die Marken im Hauptspeicher. Der Name hält gespeicherte Marken gültig.
+    const appId = (this.app as unknown as { appId?: string }).appId;
+    this.markStore = await (appId ? openMarkStore(`svg-studio-render-marks-${appId}`) : createMarkStore(null));
     this.renderGuard = createRenderGuard(this.markStore);
 
     // Sampling wie in der Messung (Plan 2, Entscheidung 2): Modus `transform` (Temperatur 0,2, Denken aus als Vorgabe), `max_tokens` 16384.

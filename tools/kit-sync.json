@@ -1,10 +1,10 @@
 {
   "sources": {
     "obsidian-kit": {
-      "ref": "0.155.0"
+      "ref": "0.159.1"
     },
     "code-kit": {
-      "ref": "0.126.0"
+      "ref": "0.129.1"
     }
   },
   "targets": [
@@ -85,7 +85,10 @@
         "validate-input",
         "list-summary",
         "frontmatter-field",
-        "string-list"
+        "string-list",
+        "render-marks",
+        "visible-line",
+        "loopback"
       ]
     },
     {
@@ -94,7 +97,9 @@
       "from": "src/ts/web",
       "modules": [
         "clipboard",
-        "svg-guard"
+        "svg-guard",
+        "render-guard",
+        "render-mark-store"
       ],
       "rewrite": [
         [
@@ -328,10 +333,8 @@
         "cli",
         "entry",
         "export-image",
-        "mark-store",
         "read-target",
         "render-block",
-        "render-guard",
         "settings-tab",
         "export-pdf"
       ],

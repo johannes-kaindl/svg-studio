@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.155.0, src/apps/svg-studio/obsidian/panel/preview-view.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.159.1, src/apps/svg-studio/obsidian/panel/preview-view.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Die Vorschau des Panels als Ganzes: Regler im Kopf, Vorschau im Shadow Root, Maßzeile darunter (Spec § 7.2 bis § 7.4). Die Teile sind formatgebunden und
 // gehören deshalb nicht in den Rahmen (Kit `prompt-panel`); `slots.ts` ruft diese Funktion aus dem Slot `renderPreview`.
 import { scanElements, undeclaredPrefixes } from "../../core/elements";
@@ -9,7 +9,7 @@ import { COST_LIMIT } from "../../core/render-guard";
 import { formatMeasureLine } from "../../core/measure-line";
 import { guardProblemText, measureTexts, t } from "../../strings";
 import { checkSvg } from "../../../../kit/svg-guard";
-import type { RenderGuard } from "../render-guard";
+import type { RenderGuard } from "../../../../kit/render-guard";
 import { buildBackgroundBar } from "./background-bar";
 import { buildPreview, type Box } from "./preview";
 

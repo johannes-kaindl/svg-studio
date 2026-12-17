@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.155.0, src/apps/svg-studio/core/changes.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.159.1, src/apps/svg-studio/core/changes.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Änderungsliste auf SVG-Text anwenden (Spec § 4.1). Pure.
 // - Jede Änderung wird zuerst als Spannen-Ersetzung `{ from, to, Ersatz }` gegen den AUSGANGSTEXT berechnet;
 //   alle Schlüssel (`id`, `parent`, `after`) beziehen sich auf diesen Text, nie auf Zwischenstände.
@@ -35,6 +35,7 @@
 // - Attributwerte dürfen keine Steuerzeichen außer Tab/LF/CR enthalten; diese drei werden als `&#9;`/`&#10;`/`&#13;`
 //   geschrieben (ein wörtlicher Zeilenumbruch würde vom XML-Parser zu einem Leerzeichen normalisiert).
 // - Der Schreibweg (Plan 2) prüft das Ergebnis vor dem Schreiben per DOMParser auf Wohlgeformtheit (nicht den ganzen svg-guard).
+import { detectEol } from "../../../kit/text-window";
 import { canonNode, canonTreeOf } from "./canon";
 import { attr, isUnnamedKey, scanElements, type SvgElement } from "./elements";
 
@@ -173,7 +174,7 @@ export function applyChanges(text: string, changes: readonly SvgChange[]): Apply
     return { ok: false, problems: syntax.map((i) => `Eingabetext nicht sauber lesbar: ${i.message} (Offset ${i.offset})`) };
   }
   const elements = scan.elements;
-  const eol = text.includes("\r\n") ? "\r\n" : "\n";
+  const eol = detectEol(text);
   const problems: string[] = [];
 
   const byKey = new Map<string, SvgElement[]>();

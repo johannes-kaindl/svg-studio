@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.155.0, src/apps/svg-studio/styles.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.159.1, src/apps/svg-studio/styles.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /** Die eigenen Regeln von SVG Studio (nur Theme-Variablen). Reines Literal: das Plugin erzeugt daraus und aus den `*_CSS`-Konstanten der Kit-Bausteine seine `styles.css`. */
 export const SVG_STUDIO_CSS = `/* ── SVG Studio ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── */
 /* Nur Theme-Variablen, keine festen Farben. */
@@ -46,6 +46,14 @@ export const SVG_STUDIO_CSS = `/* ── SVG Studio ─────────�
 
 .internal-embed.image-embed {
   position: relative;
+}
+
+/* Unten links: in der Live-Vorschau liegen Obsidians Bearbeiten-Knopf (oben rechts) und Größen-Griff (unten rechts) über der Einbettung; unten links ist frei. */
+.internal-embed > .svg-studio-embed-button {
+  top: auto;
+  right: auto;
+  bottom: var(--size-4-1);
+  inset-inline-start: var(--size-4-1);
 }
 
 /* Am Handy immer sichtbar und mindestens 44 × 44 groß (Tippfläche, Plan M2; wie die Kit-Knöpfe: 40 + 4 aus Theme-Größen); das Symbol bleibt klein und sitzt in der Mitte. */

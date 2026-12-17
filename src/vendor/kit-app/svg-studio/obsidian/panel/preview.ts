@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.155.0, src/apps/svg-studio/obsidian/panel/preview.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.159.1, src/apps/svg-studio/obsidian/panel/preview.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Die Vorschau im Panel (Spec § 5.3): das geprüfte SVG als DOM in einem OFFENEN Shadow Root, damit sein `<style>` nicht in Obsidian hineinwirkt und
 // Obsidians CSS nicht ins Bild. Anklickbar sind die Elemente mit `id` (Auswahl für die Zahlenfelder, § 7.5).
 //
@@ -7,7 +7,7 @@
 // gehen zurück. Die Auswahlmarke ist ein Attribut mit zufälligem Namen am Element der Vorschau plus ein `<style>` im Shadow Root, nie eine Änderung am Quelltext.
 import { CLICK_COST } from "../../core/render-guard";
 import type { SvgProblem, checkSvg } from "../../../../kit/svg-guard";
-import type { RenderGuard } from "../render-guard";
+import type { RenderGuard } from "../../../../kit/render-guard";
 import { drawingBox, localBox, userBox, type Box } from "./bbox";
 
 export type { Box };

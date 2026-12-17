@@ -1,24 +1,26 @@
-// vendored from obsidian-kit@0.155.0, src/apps/svg-studio/obsidian/render-guard.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
-// Absturzmarke vor dem Rendern eines SVG (Kern: `src/core/render-guard.ts`, dauerhafter Speicher: `mark-store.ts`).
-//
-// Ablauf eines Bildes: `begin` schreibt die Marke (der Speicher stößt das dauerhafte Schreiben an, bevor der Aufrufer `src` setzt); nach `load` ruft er `settle`, und ein
-// Timer-Wächter misst die Verspätung seiner Ticks. Verspätung über `SLOW_GAP_MS` oder Dauerlast (Anteil verspäteter Zeit über `SLOW_LOAD_RATIO`) → die Marke wird `slow` und bleibt; `CALM_MS` Ruhe → sie fällt.
-// Warum ein Wächter statt eines Ereignisses: `load` und zwei Frames liegen bei Raster-Kosten (Masken, Striche, Filter) VOR dem Hänger, gemessen im Opus-Review 2026-11-05.
-//
-// Was der Wächter nicht kann (so steht es im CHANGELOG): Hänger unter etwa einer Sekunde; Dauerlast unter etwa 35 % verspäteter Zeit; einen Hänger, der erst nach
-// dem Wachfenster beginnt (CSS-Animation mit langer Verzögerung); ein Bild unterhalb des sichtbaren Bereichs, das erst beim Scrollen gezeichnet wird; gleichzeitig beobachtete
-// Bilder trennen: eine Lücke trifft alle (ein teurer Block macht die harmlosen daneben zu `slow`, ein Klick auf „Trotzdem anzeigen“ löst das).
-import { addMark, CALM_GAP_MS, CALM_MS, isBlocked, markSlow, MAX_WATCH_MS, removeMark, SLOW_GAP_MS, SLOW_LOAD_FROM_MS, SLOW_LOAD_RATIO, SLOW_MS, TICK_MS } from "../core/render-guard";
-import { sha256HexUtf8 } from "../../../kit/sha256";
-import type { MarkStore } from "./mark-store";
+// vendored from code-kit@0.129.1, src/ts/web/render-guard.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+/** Watchdog around a risky drawing: sets a crash mark before, watches the main thread afterwards. List: `pure/render-marks`, store: `web/render-mark-store`.
+ *
+ *  Flow per picture: `begin` writes the mark (the store starts the durable write before the caller sets `src`); after `load` the caller calls `settle`, and
+ *  a timer watchdog measures how late its ticks come. A delay above `SLOW_GAP_MS` or permanent load (share of late time above `SLOW_LOAD_RATIO`) makes the
+ *  mark `slow` and it stays; `CALM_MS` of calm lets it fall. Why a watchdog and not an event: `load` and two frames come BEFORE the hang for raster costs
+ *  (masks, strokes, filters), measured.
+ *
+ *  What it cannot do: hangs under about a second; permanent load under about 35 % late time; a hang that begins after the watch window; a picture below the
+ *  visible area that is painted on scroll; pictures watched at the same time are not told apart (one gap hits all of them).
+ *
+ *  Origin: svg-studio `obsidian/render-guard.ts` (obsidian-kit `src/apps/svg-studio`, Welle 48 E23), behaviour unchanged. */
+import { addMark, CALM_GAP_MS, CALM_MS, isBlocked, markSlow, MAX_WATCH_MS, removeMark, SLOW_GAP_MS, SLOW_LOAD_FROM_MS, SLOW_LOAD_RATIO, SLOW_MS, TICK_MS } from "./render-marks";
+import { sha256HexUtf8 } from "./sha256";
+import type { MarkStore } from "./render-mark-store";
 
-/** Eine laufende Anzeige: `settle` nach `load` (der Wächter beginnt), `abort`, wenn das Bild gar nicht erst gezeichnet wird (Ladefehler) oder der Block abgebaut wird. */
+/** A running drawing: `settle` after `load` (the watchdog starts), `abort` if the picture is never painted (load error) or the block is torn down. */
 export interface RenderTicket {
   settle(): void;
   abort(): void;
 }
 
-/** Was der Wächter vom Fenster braucht (ein echtes `Window` erfüllt es); ohne `setTimeout` fällt die Marke sofort. */
+/** What the watchdog needs of the window (a real `Window` fits); without `setTimeout` the mark falls at once. */
 export type GuardWindow = Pick<Window, "setTimeout" | "clearTimeout"> & {
   document?: { visibilityState?: string; addEventListener?: (type: string, cb: () => void) => void; removeEventListener?: (type: string, cb: () => void) => void };
   addEventListener?: (type: string, cb: () => void) => void;
@@ -26,27 +28,27 @@ export type GuardWindow = Pick<Window, "setTimeout" | "clearTimeout"> & {
 };
 
 export interface RenderGuard {
-  /** Steht für diesen SVG-Text eine Marke, die die Anzeige blockiert (frühere Sitzung oder `slow`)? */
+  /** Is there a mark for this text that blocks drawing (earlier session or `slow`)? */
   isMarked(text: string): boolean;
-  /** Marke setzen, BEVOR das Bild eingesetzt wird; der Speicher stößt das dauerhafte Schreiben sofort an, die Marke steht, auch wenn der Hauptthread danach hängt. */
+  /** Set the mark BEFORE the picture is inserted; the store starts the durable write at once, so the mark stands even if the main thread hangs afterwards. */
   begin(text: string, win: GuardWindow): RenderTicket;
-  /** Marke löschen („Trotzdem anzeigen“); ein Klick gilt auch als Freigabe für die Kostenschwelle. */
+  /** Delete the mark ("show anyway"); the click also counts as `release`. */
   clear(text: string): void;
-  /** Hat der Nutzer diesen Text in dieser Sitzung freigegeben (Klick auf „Anzeigen“ im Block, im Panel oder in einer Vergleichszelle)? Block, Vorschau und Vergleich teilen den Zustand. */
+  /** Has the user released this text in this session? All places that draw share the answer. */
   released(text: string): boolean;
-  /** Freigabe merken: der teure Text wird bis zum Neustart von Obsidian ohne weiteren Klick gezeichnet. */
+  /** Remember the release: the text is drawn without another click until the app restarts. */
   release(text: string): void;
-  /** Alle laufenden Tickets beenden (Plugin wird entladen); ein offener Hänger macht die Marke `slow`, sonst fällt sie. */
+  /** End all running tickets (the plugin unloads); an open hang makes the mark `slow`, otherwise it falls. */
   dispose(): void;
 }
 
-/** Fenster-Ereignisse, bei denen ein Ticket endet (Popout geschlossen, Obsidian beendet): mit Lückenprüfung, wie `abort`. */
+/** Window events that end a ticket (popout closed, app quitting): with the gap check, like `abort`. */
 const GONE_EVENTS = ["pagehide", "beforeunload", "unload"] as const;
 
-/** Dauerlast: genug beobachtete Zeit und ein hoher Anteil verspäteter Zeit (jede Verspätung ist schon auf `CALM_GAP_MS` gedeckelt). */
+/** Permanent load: enough observed time and a high share of late time (each delay is already capped at `CALM_GAP_MS`). */
 const loadHigh = (visibleMs: number, lateMs: number): boolean => visibleMs >= SLOW_LOAD_FROM_MS && lateMs / visibleMs >= SLOW_LOAD_RATIO;
 
-/** Monotone Uhr für die Lücken: `Date.now` springt (NTP, Standby, Handänderung) und machte jedes beobachtete Bild `slow`. */
+/** Monotonic clock for the gaps: `Date.now` jumps (NTP, standby, manual change) and would make every watched picture `slow`. */
 const monotonic = (): number => (typeof performance !== "undefined" ? performance.now() : Date.now());
 
 export function createRenderGuard(
@@ -55,11 +57,11 @@ export function createRenderGuard(
   session: string = Math.random().toString(36).slice(2),
   wall: () => number = () => Date.now(),
 ): RenderGuard {
-  /** Gerade beobachtete Bilder dieser Sitzung je Fingerabdruck: die Marke fällt erst, wenn das letzte fertig ist. */
+  /** Pictures watched right now per fingerprint: the mark falls only when the last one is done. */
   const inflight = new Map<string, number>();
-  /** Die Abbruchfunktionen der laufenden Tickets (für `dispose`). */
+  /** End functions of the running tickets (for `dispose`). */
   const running = new Set<() => void>();
-  /** Fingerabdrücke der Texte, die der Nutzer in dieser Sitzung freigegeben hat (nur im Speicher, nach einem Neustart fragt die Schwelle wieder). */
+  /** Fingerprints of the texts released in this session (memory only). */
   const freed = new Set<string>();
   return {
     released: (text) => freed.has(sha256HexUtf8(text)),
@@ -74,11 +76,11 @@ export function createRenderGuard(
       const started = clock();
       let phase: "loading" | "watching" | "done" = "loading";
       let timer: number | null = null;
-      /** Uhrzeit des letzten Ticks; die offene Lücke seither ist `clock() - last - TICK_MS`. */
+      /** Time of the last tick; the open gap since is `clock() - last - TICK_MS`. */
       let last = started;
-      /** Seit wann das Fenster wieder sichtbar ist (Ereignis `visibilitychange`): ein Hänger beim Wechsel von verdeckt nach sichtbar beginnt dort, nicht beim letzten Tick. */
+      /** Since when the window is visible again (`visibilitychange`): a hang on becoming visible begins there, not at the last tick. */
       let visibleSince = started;
-      /** Beobachtete sichtbare Zeit und Summe der (gedeckelten) Verspätungen für die Dauerlast. */
+      /** Observed visible time and sum of the (capped) delays for permanent load. */
       let visibleMs = 0;
       let lateMs = 0;
       const onVisibility = (): void => { if (win.document?.visibilityState !== "hidden") visibleSince = clock(); };
@@ -96,12 +98,12 @@ export function createRenderGuard(
         else inflight.delete(fp);
         const marks = store.read();
         if (slow) store.write(markSlow(marks, fp, wall(), session));
-        // Nur die eigene Marke ohne `slow` fällt, und erst mit dem letzten Bild desselben Textes: eine `slow`-Marke und die einer früheren Sitzung bleiben.
+        // Only the own mark without `slow` falls, and only with the last picture of the same text: a `slow` mark and one of an earlier session stay.
         else if (left === 0) store.write(removeMark(marks, fp, session));
       };
 
-      /** Ende ohne regulären Abschluss (Block abgebaut, Fenster zu): war seit dem letzten Tick ein Hänger offen, den der überfällige Timer noch nicht melden konnte, oder hat die
-       *  Dauerlast das Maß erreicht, ist das Bild `slow`. Dasselbe Maß wie der Tick. */
+      /** End without a regular close (block torn down, window closed): if a hang is open that the overdue timer could not report yet, or permanent load is
+       *  reached, the picture is `slow`. Same measure as the tick. */
       const end = (): void => {
         if (phase === "done") return;
         let open: boolean;
@@ -121,27 +123,27 @@ export function createRenderGuard(
       running.add(end);
 
       return {
-        // Eingaben laufen nach einem Hänger VOR dem überfälligen Timer: der Abbau (Notizwechsel, Tab zu) ist die typische Reaktion auf ein eingefrorenes Fenster.
+        // After a hang, input runs BEFORE the overdue timer: tearing down (other note, tab closed) is the usual reaction to a frozen window.
         abort: end,
         settle() {
           if (phase !== "loading") return;
-          // Kam `load` selbst spät, war der Hänger vor dem Laden (Stilkosten): sofort `slow`.
+          // A late `load` means the hang came before loading (style cost): `slow` at once.
           if (clock() - started > SLOW_MS) { finish(true); return; }
           if (typeof win.setTimeout !== "function") { finish(false); return; }
           phase = "watching";
           last = clock();
-          let calmFrom = 0; // Stand von `visibleMs`, ab dem der Hauptthread ruhig war
+          let calmFrom = 0; // value of `visibleMs` from which the main thread was calm
           const tick = (): void => {
             if (phase !== "watching") return;
             const now = clock();
-            // Der Hänger beginnt beim letzten Tick oder, wenn das Fenster inzwischen wieder sichtbar wurde, erst dort (ein verdecktes Fenster zeichnet nicht).
+            // The hang begins at the last tick or, if the window became visible since, only there (a hidden window does not paint).
             const from = Math.max(last, visibleSince);
             const dt = now - from;
             const extra = dt - TICK_MS;
             last = now;
             const hidden = win.document?.visibilityState === "hidden";
             if (hidden) {
-              calmFrom = visibleMs; // verdeckte Zeit zählt weder zur Ruhe noch zu `MAX_WATCH_MS`
+              calmFrom = visibleMs; // hidden time counts neither as calm nor towards `MAX_WATCH_MS`
             } else {
               visibleMs += dt;
               if (extra > 0) lateMs += Math.min(extra, CALM_GAP_MS);

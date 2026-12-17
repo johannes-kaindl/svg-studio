@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.155.0, src/obsidian/endpoint-secrets.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.159.1, src/obsidian/endpoint-secrets.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /** Schlüsselbund für die LOKALE Endpunkt-Liste eines Plugins ohne Endpoint-Manager.
  *
  *  Die Liste persistiert `secretId` statt `apiKey`; der Schlüssel lebt im Obsidian-Schlüsselbund
@@ -10,8 +10,9 @@
  *  geschrieben, wenn sie in diesem Namensraum liegt — sonst könnte eine präparierte Zeile das
  *  Geheimnis eines anderen Plugins als Bearer an eine fremde URL schicken.
  *
- *  Der Namensraum gilt je Plugin, nicht je Liste. Wer zwei Listen führt, gibt beim Migrieren die jeweils andere als `other` mit,
- *  damit eine kopierte oder präparierte Zeile den Schlüssel der Nachbarliste nicht überschreibt. */
+ *  Der Namensraum gilt je Plugin, nicht je Liste. Wer zwei Listen führt, gibt jedem Weg dieses Moduls, der den Schlüsselbund
+ *  schreibt oder löscht, die jeweils andere als `other` mit, damit eine kopierte oder präparierte Zeile den Schlüssel der
+ *  Nachbarliste weder überschreibt noch löscht. */
 import type { App } from "obsidian";
 import { secretIdFor, type SecretStore } from "../kit/secrets";
 import { errorMessage } from "../kit/error-message";
@@ -68,6 +69,9 @@ export interface LocalEndpointSecretsOptions<T extends EndpointConfig> {
   getList(): T[];
   /** Übernimmt die geänderte Liste in die Settings; gespeichert wird danach von der Liste. */
   setList(eps: T[]): void;
+  /** Die übrigen Endpunkt-Listen desselben Plugins. Einen Eintrag, den dort (oder in einer anderen Zeile dieser Liste) eine
+   *  `secretId` belegt, überschreibt `set` nicht (die Zeile bekommt eine neue `id`), und `clear`/`release` löschen ihn nicht. */
+  other?(): readonly EndpointConfig[];
 }
 
 /** Default-Hook für `buildEndpointList`: Schlüssel über `app.secretStorage`, Liste trägt nur
@@ -79,6 +83,9 @@ export function localEndpointSecrets<T extends EndpointConfig = EndpointConfig>(
   const available = secretStorageAvailable(o.app);
   const store = available ? scopedSecretStore(obsidianSecretStore(o.app), o.pluginId) : null;
   const prefix = endpointSecretPrefix(o.pluginId);
+  const inOtherList = (secretId: string): boolean => (o.other?.() ?? []).some((e) => e.secretId === secretId);
+  const inOtherRow = (list: readonly T[], index: number, secretId: string): boolean =>
+    list.some((e, i) => i !== index && e.secretId === secretId) || inOtherList(secretId);
 
   return {
     available,
@@ -93,10 +100,12 @@ export function localEndpointSecrets<T extends EndpointConfig = EndpointConfig>(
       const list = ensureEndpointIds(dropForeignIds(o.getList()), newId) as T[];
       const e = list[index];
       if (!e?.id) { resolve(); return; }
-      const secretId = e.secretId && inScope(o.pluginId, e.secretId) ? e.secretId : secretIdFor(prefix, e.id);
+      let id = e.id;
+      let secretId = e.secretId && inScope(o.pluginId, e.secretId) ? e.secretId : secretIdFor(prefix, id);
+      if (inOtherRow(list, index, secretId)) { id = newId(); secretId = secretIdFor(prefix, id); }
       store.set(secretId, value);
       const { apiKey: _drop, ...rest } = e;
-      list[index] = { ...rest, secretId } as T;
+      list[index] = { ...rest, id, secretId } as T;
       o.setList(list);
       resolve();
     }),
@@ -104,15 +113,19 @@ export function localEndpointSecrets<T extends EndpointConfig = EndpointConfig>(
       const list = [...o.getList()];
       const e = list[index];
       if (e) {
-        if (store && e.secretId) store.delete(e.secretId);
+        if (store && e.secretId && !inOtherRow(list, index, e.secretId)) store.delete(e.secretId);
         const { apiKey: _a, secretId: _s, ...rest } = e;
         list[index] = rest as T;
         o.setList(list);
       }
       resolve();
     }),
+    // Gerufen, solange die Zeile noch in der Liste steht: erst ein ZWEITER Treffer ist eine fremde Zeile.
     release(cfg) {
-      if (store && cfg.secretId) store.delete(cfg.secretId);
+      const id = cfg.secretId;
+      if (!store || !id) return;
+      if (o.getList().filter((e) => e.secretId === id).length > 1 || inOtherList(id)) return;
+      store.delete(id);
     },
   };
 }
@@ -158,7 +171,7 @@ export function migrateLocalEndpoints<T extends EndpointConfig>(
  *  und der nächste Start versucht es erneut. `createLlmConnection` ruft das selbst; ein Plugin ohne die Verbindung ruft es am
  *  Ende seines `onload`. */
 export function migrateStoredEndpoints<T extends EndpointConfig>(o: {
-  app: App; pluginId: string; list(): T[]; persist(list: T[]): void | Promise<void>;
+  app: App; pluginId: string; list(): T[]; persist(list: T[]): void | Promise<void>; other?(): readonly EndpointConfig[];
 }): void {
   const warn = (e: unknown): void => {
     console.warn(`${o.pluginId}: could not move endpoint API keys out of data.json, trying again later: ${errorMessage(e)}`);
@@ -166,7 +179,7 @@ export function migrateStoredEndpoints<T extends EndpointConfig>(o: {
   try {
     const list = o.list();
     if (!list.some((e) => e.apiKey?.trim())) return;
-    const m = migrateLocalEndpoints(o.app, o.pluginId, list);
+    const m = migrateLocalEndpoints(o.app, o.pluginId, list, { other: o.other?.() ?? [] });
     if (m.changed) void Promise.resolve(o.persist(m.list)).catch(warn);
   } catch (e) {
     warn(e);
@@ -180,7 +193,7 @@ export function migrateStoredEndpoints<T extends EndpointConfig>(o: {
  *
  *  Vor dem Prüfen der Einstellungen rufen und mit den zurückgegebenen `rows` weiterladen: wer danach den alten Stand speichert, schreibt den Klartext wieder hin. */
 export function migrateRawEndpointKeys(o: {
-  app: App; pluginId: string; rows: unknown[]; persist(rows: unknown[]): void | Promise<void>;
+  app: App; pluginId: string; rows: unknown[]; persist(rows: unknown[]): void | Promise<void>; other?: readonly EndpointConfig[];
 }): { rows: unknown[]; changed: boolean } {
   const warn = (e: unknown): void => {
     console.warn(`${o.pluginId}: could not move endpoint API keys out of data.json, trying again later: ${errorMessage(e)}`);
@@ -200,7 +213,7 @@ export function migrateRawEndpointKeys(o: {
       return { url: "", apiKey, ...(id ? { id } : {}), ...claim };
     });
     if (moving.size === 0) return unchanged;
-    const moved = migrateLocalEndpoints(o.app, o.pluginId, stubs).list;
+    const moved = migrateLocalEndpoints(o.app, o.pluginId, stubs, { other: o.other ?? [] }).list;
     let changed = false;
     rows = o.rows.map((row, i) => {
       const stub = moved[i];
@@ -232,9 +245,9 @@ export function hydrateLocalEndpoints<T extends EndpointConfig>(app: App, plugin
 /** Ein Aufruf vor dem Auflösen: migriert (wer den Settings-Tab nie öffnet, migriert trotzdem),
  *  meldet die bereinigte Liste über `persist` zum Speichern und liefert hydrierte Kopien. */
 export function prepareLocalEndpoints<T extends EndpointConfig>(o: {
-  app: App; pluginId: string; list: T[]; persist?(list: T[]): void | Promise<void>;
+  app: App; pluginId: string; list: T[]; persist?(list: T[]): void | Promise<void>; other?: readonly EndpointConfig[];
 }): T[] {
-  const m = migrateLocalEndpoints(o.app, o.pluginId, o.list);
+  const m = migrateLocalEndpoints(o.app, o.pluginId, o.list, { other: o.other ?? [] });
   if (m.changed && o.persist) void Promise.resolve(o.persist(m.list)).catch(() => { /* Klartext ist weg, Schlüssel ist im Schlüsselbund; nächster Lauf speichert erneut */ });
   return hydrateLocalEndpoints(o.app, o.pluginId, m.list);
 }

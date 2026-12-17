@@ -1,16 +1,17 @@
-// vendored from obsidian-kit@0.155.0, src/apps/svg-studio/obsidian/export-pdf.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.159.1, src/apps/svg-studio/obsidian/export-pdf.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Ein SVG (Datei oder Block) als PDF neben seine Notiz legen. Die Seite hat genau die Maße des SVG (CSS-Längen, 96 px je Zoll), also 1:1.
 // Am Desktop bleibt es Vektor: Chromiums Druck (Kit `print-to-pdf`), gemessen 2026-12-10 in Obsidian 1.15.1: Linien bekannter Länge weichen höchstens 0,04 % ab, die Seite höchstens 0,2 mm (Raster von 0,24 pt).
 // Auf Mobilgeräten gibt es kein `<webview>`: dort wird gerastert (Kit `rasterize-svg`, JPEG mit 300 dpi) und das Bild in eine Seite derselben Größe gelegt (Kit `pure/pdf/writer`).
 // Der Bereiniger läuft vor beiden Wegen. Gedruckt wird der geprüfte Baum als `<img>` mit Data-URL (darin führt Chromium keine Skripte aus und lädt nichts nach), nie als Markup.
+import type { App } from "obsidian";
 import { PdfWriter } from "../../../kit/pdf/writer";
 import { isDesktopPrintAvailable, printHtmlToPdf } from "../../../kit-obsidian/print-to-pdf";
 import { rasterizeSvg, svgIntrinsicSize } from "../../../kit-obsidian/rasterize-svg";
-import { writeExportOutput } from "../../../kit-obsidian/export-output";
+import { writeExportOutput, type ExportOutputOptions, type ExportOutputResult } from "../../../kit-obsidian/export-output";
 import { DEFAULT_MAX_PX } from "../../../kit-obsidian/raster-canvas";
 import { errorMessage } from "../../../kit/error-message";
 import { splitFileName } from "../../../kit/rel-path";
-import { checkSvg } from "../../../kit/svg-guard";
+import { checkSvg, type SvgProblem } from "../../../kit/svg-guard";
 import { vaultDirname } from "../../../kit/vault-path";
 import { distinctGuardProblems } from "../core/protocol";
 import { guardProblemText, t } from "../strings";
@@ -50,7 +51,7 @@ function printHtml(root: SVGSVGElement, width: number, height: number): string {
 }
 
 /** Ein PDF mit dem gerasterten Bild auf einer Seite von `width` × `height` CSS-Pixeln. Wird das Bild dem Bereiniger zu teuer oder der Fläche zu groß, halbiert sich die Auflösung bis zur Mindestgröße. */
-async function rasterPdf(d: ExportPdfDeps, text: string, width: number, height: number): Promise<{ ok: true; bytes: Uint8Array } | { ok: false; detail: string }> {
+async function rasterPdf(d: Pick<ExportPdfDeps, "rasterize">, text: string, width: number, height: number): Promise<{ ok: true; bytes: Uint8Array } | { ok: false; detail: string }> {
   const long = Math.max(width, height);
   const floor = MIN_LONG_SIDE / long;
   let scale = Math.min(Math.max(RASTER_DPI / 96, floor), Math.sqrt(DEFAULT_MAX_PX / (width * height)) * 0.999);
@@ -67,26 +68,29 @@ async function rasterPdf(d: ExportPdfDeps, text: string, width: number, height: 
   }
 }
 
-/** Wirft nie: jeder Ausgang ist eine Meldung. */
-export async function exportSvgPdf(d: ExportPdfDeps, target: ImageSource): Promise<void> {
-  try {
-    const text = await readTargetText(d.app, target, BLOCK_LANG);
-    if (text === null) return d.notify(t("export.gone"));
-    const checked = checkSvg(text);
-    if (!checked.ok) return d.notify(t("export.pdfRejected", distinctGuardProblems(checked.problems).map((p) => guardProblemText(p)).join("; ")));
-    const root = checked.svg;
-    const size = svgIntrinsicSize({ width: root.getAttribute("width"), height: root.getAttribute("height"), viewBox: root.getAttribute("viewBox") });
-    if (size === null) return d.notify(t("export.pdfNoSize"));
-    if (Math.max(size.width, size.height) > MAX_PAGE_PX) return d.notify(t("export.pdfTooBig"));
-    const vector = (d.desktop ?? isDesktopPrintAvailable)();
-    let bytes: Uint8Array;
-    if (vector) bytes = await (d.print ?? printWithKit)(printHtml(root, size.width, size.height));
-    else {
-      const made = await rasterPdf(d, text, size.width, size.height);
-      if (!made.ok) return d.notify(t("export.pdfFailed", made.detail));
-      bytes = made.bytes;
-    }
-    const written = await (d.write ?? writeExportOutput)(d.app, bytes, {
+/** Was ein PDF-Export vorhat, noch ohne zu drucken oder zu schreiben. Auch der Probelauf am CLI (`cli.ts`) steht darauf. */
+export type PdfPlan =
+  | { ok: true; text: string; root: SVGSVGElement; /** Maße des SVG in CSS-Pixeln. */ width: number; height: number; output: ExportOutputOptions }
+  | { ok: false; reason: "gone" | "no-size" | "too-big" }
+  | { ok: false; reason: "rejected"; problems: SvgProblem[] };
+
+/** Text des Ziels JETZT lesen, vom Bereiniger prüfen, Seitenmaß und Namen bestimmen. Schreibt nichts. */
+export async function planSvgPdf(app: App, target: ImageSource): Promise<PdfPlan> {
+  const text = await readTargetText(app, target, BLOCK_LANG);
+  if (text === null) return { ok: false, reason: "gone" };
+  const checked = checkSvg(text);
+  if (!checked.ok) return { ok: false, reason: "rejected", problems: distinctGuardProblems(checked.problems) };
+  const root = checked.svg;
+  const size = svgIntrinsicSize({ width: root.getAttribute("width"), height: root.getAttribute("height"), viewBox: root.getAttribute("viewBox") });
+  if (size === null) return { ok: false, reason: "no-size" };
+  if (Math.max(size.width, size.height) > MAX_PAGE_PX) return { ok: false, reason: "too-big" };
+  return {
+    ok: true,
+    text,
+    root,
+    width: size.width,
+    height: size.height,
+    output: {
       destination: "besideNote",
       baseName: splitFileName(target.path).stem,
       extension: ".pdf",
@@ -96,9 +100,46 @@ export async function exportSvgPdf(d: ExportPdfDeps, target: ImageSource): Promi
       attachmentPath: "",
       fallbackName: "svg",
       ifExists: "number",
-    });
-    if (!written.ok) return d.notify(t("export.pdfFailed", written.message));
-    if (written.destination !== "share") d.notify(t(vector ? "export.pdfVector" : "export.pdfRaster", written.path, Math.round(size.width * MM_PER_PX), Math.round(size.height * MM_PER_PX)));
+    },
+  };
+}
+
+export type PdfWritten =
+  | { ok: true; written: Extract<ExportOutputResult, { ok: true }>; vector: boolean; widthMm: number; heightMm: number }
+  | { ok: false; step: "draw" | "write"; message: string };
+
+/** Den Plan drucken (Desktop) oder rastern (mobil) und schreiben. Wirft nie. */
+export async function writeSvgPdf(d: Omit<ExportPdfDeps, "notify">, plan: Extract<PdfPlan, { ok: true }>): Promise<PdfWritten> {
+  try {
+    const vector = (d.desktop ?? isDesktopPrintAvailable)();
+    let bytes: Uint8Array;
+    if (vector) bytes = await (d.print ?? printWithKit)(printHtml(plan.root, plan.width, plan.height));
+    else {
+      const made = await rasterPdf(d, plan.text, plan.width, plan.height);
+      if (!made.ok) return { ok: false, step: "draw", message: made.detail };
+      bytes = made.bytes;
+    }
+    const written = await (d.write ?? writeExportOutput)(d.app, bytes, plan.output);
+    if (!written.ok) return { ok: false, step: "write", message: written.message };
+    return { ok: true, written, vector, widthMm: Math.round(plan.width * MM_PER_PX), heightMm: Math.round(plan.height * MM_PER_PX) };
+  } catch (e) {
+    return { ok: false, step: "draw", message: errorMessage(e) };
+  }
+}
+
+/** Wirft nie: jeder Ausgang ist eine Meldung. */
+export async function exportSvgPdf(d: ExportPdfDeps, target: ImageSource): Promise<void> {
+  try {
+    const plan = await planSvgPdf(d.app, target);
+    if (!plan.ok) {
+      if (plan.reason === "gone") return d.notify(t("export.gone"));
+      if (plan.reason === "rejected") return d.notify(t("export.pdfRejected", plan.problems.map((p) => guardProblemText(p)).join("; ")));
+      return d.notify(t(plan.reason === "no-size" ? "export.pdfNoSize" : "export.pdfTooBig"));
+    }
+    const result = await writeSvgPdf(d, plan);
+    if (!result.ok) return d.notify(t("export.pdfFailed", result.message));
+    const { written } = result;
+    if (written.destination !== "share") d.notify(t(result.vector ? "export.pdfVector" : "export.pdfRaster", written.path, result.widthMm, result.heightMm));
   } catch (e) {
     d.notify(t("export.pdfFailed", errorMessage(e)));
   }

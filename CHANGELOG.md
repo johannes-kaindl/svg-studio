@@ -4,6 +4,15 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Added
+
+- An SVG can be exported as a PDF (command line: `as=pdf`) and restored from the exported file ("Restore").
+- Embedded SVGs show an edit button at the bottom left, so Obsidian's own edit button in Live Preview no longer covers it.
+
+### Security
+
+- The endpoint key is only sent over https, to this device, or when the endpoint is allowed in the LLM Endpoint Manager.
+
 ## [0.9.2] — 2026-12-15
 
 ### Security
