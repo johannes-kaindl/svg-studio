@@ -4,6 +4,8 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [0.10.0] — 2026-12-17
+
 ### Added
 
 - The command line export also writes PDF (`as=pdf`).
