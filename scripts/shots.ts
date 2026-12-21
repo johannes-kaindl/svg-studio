@@ -37,10 +37,10 @@ import {
   schliesseDialog,
   setAppConfig,
   setPluginSetting,
-} from "../../tools/obsidian-cdp/cdp.js";
-import { startLlmStub, type LlmStub } from "../../tools/obsidian-cdp/llm-stub.js";
-import { boxOf, capture, setWindowSize, writeShot, type Rect } from "../../tools/obsidian-cdp/shot.js";
-import { buildVault, stagingVaultDir } from "../../tools/obsidian-cdp/vault.js";
+} from "../../../tools/obsidian-cdp/cdp.js";
+import { startLlmStub, type LlmStub } from "../../../tools/obsidian-cdp/llm-stub.js";
+import { boxOf, capture, setWindowSize, writeShot, type Rect } from "../../../tools/obsidian-cdp/shot.js";
+import { buildVault, stagingVaultDir } from "../../../tools/obsidian-cdp/vault.js";
 
 const REPO_NAME = "svg-studio";
 const PLUGIN_ID = "svg-studio";
