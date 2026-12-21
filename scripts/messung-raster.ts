@@ -9,10 +9,10 @@
  */
 import { writeFileSync } from "node:fs";
 
-import { parseArgs, runDriver } from "../../../tools/obsidian-cdp/bilanz.js";
-import { attachTo, bereiteInstanzVor, requireVisible } from "../../../tools/obsidian-cdp/cdp.js";
+import { parseArgs, runDriver } from "../../tools/obsidian-cdp/bilanz.js";
+import { attachTo, bereiteInstanzVor, requireVisible } from "../../tools/obsidian-cdp/cdp.js";
 // @ts-expect-error mjs ohne Typen (code-kit, Messfälle der Kostenschätzung)
-import * as cases from "../../../../libs/code-kit/scripts/lib/svg-cost-cases.mjs";
+import * as cases from "../../../libs/code-kit/scripts/lib/svg-cost-cases.mjs";
 
 interface Fall { name: string; svg: () => string; anzahl?: number }
 

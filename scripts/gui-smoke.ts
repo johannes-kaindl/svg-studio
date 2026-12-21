@@ -10,7 +10,7 @@
  *
  *   export REPO=svg-studio PORT=9660 UD=/tmp/obs-test-svg-studio BILDER=<ordner> \
  *     && python3 ~/.claude/hooks/obsidian-cdp-lock.py acquire --label svg-studio --intent "GUI-Smoke" --exclusive focus --port 9660 --ttl 900 \
- *     && ../../tools/obsidian-cdp/messlauf.sh
+ *     && ../tools/obsidian-cdp/messlauf.sh
  *
  * Von Hand: `npm run build && npm run smoke:gui -- --setup`, Zweitinstanz mit eigenem Profil starten (README der Brücke § Frisches Profil, `--lang=en-US`), dann
  * `npm run smoke:gui -- --port 9660 --bilder <ordner>`. Der Staging-Vault kommt aus `tests/fixtures/vault/` nach `$STAGING_VAULTS_DIR` (`buildVault`).
@@ -30,7 +30,7 @@ import { createHash } from "node:crypto";
 import { cwd } from "node:process";
 
 import { stampedName } from "../src/vendor/kit/rotation";
-import { Vorbedingung, createBilanz, parseArgs, runDriver } from "../../../tools/obsidian-cdp/bilanz.js";
+import { Vorbedingung, createBilanz, parseArgs, runDriver } from "../../tools/obsidian-cdp/bilanz.js";
 import {
   AbbruchAusnahme,
   Cdp,
@@ -50,14 +50,14 @@ import {
   requireVisible,
   schliesseDialog,
   setPluginSetting,
-} from "../../../tools/obsidian-cdp/cdp.js";
-import { BREITE, HOEHE, mobilAus, mobilEin } from "../../../tools/obsidian-cdp/chat-layout.js";
-import type { FakeEndpunkt } from "../../../tools/obsidian-cdp/fake-manager.js";
-import { startLlmStub, type LlmStub, type StubAnfrage } from "../../../tools/obsidian-cdp/llm-stub.js";
-import { gegenprobeErreichbarkeit, gegenprobeFokus, messeErreichbarkeit, messeFokusErhalt, mitHoehe, zeichnePflicht, type PflichtTeilurteil } from "../../../tools/obsidian-cdp/pflichtpunkte.js";
-import { boxOf, capture, setWindowSize } from "../../../tools/obsidian-cdp/shot.js";
-import { buildVault, stagingVaultDir } from "../../../tools/obsidian-cdp/vault.js";
-import { baueZweitinstanzHome, lebendeImProfil, profilMuster, zweitinstanzUmgebung } from "../../../tools/obsidian-cdp/zweitinstanz.js";
+} from "../../tools/obsidian-cdp/cdp.js";
+import { BREITE, HOEHE, mobilAus, mobilEin } from "../../tools/obsidian-cdp/chat-layout.js";
+import type { FakeEndpunkt } from "../../tools/obsidian-cdp/fake-manager.js";
+import { startLlmStub, type LlmStub, type StubAnfrage } from "../../tools/obsidian-cdp/llm-stub.js";
+import { gegenprobeErreichbarkeit, gegenprobeFokus, messeErreichbarkeit, messeFokusErhalt, mitHoehe, zeichnePflicht, type PflichtTeilurteil } from "../../tools/obsidian-cdp/pflichtpunkte.js";
+import { boxOf, capture, setWindowSize } from "../../tools/obsidian-cdp/shot.js";
+import { buildVault, stagingVaultDir } from "../../tools/obsidian-cdp/vault.js";
+import { baueZweitinstanzHome, lebendeImProfil, profilMuster, zweitinstanzUmgebung } from "../../tools/obsidian-cdp/zweitinstanz.js";
 
 const REPO_NAME = "svg-studio";
 const PLUGIN_ID = "svg-studio";
