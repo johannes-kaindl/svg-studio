@@ -36,7 +36,7 @@ A language model writes the SVG; SVG Studio keeps it exact. The SVG itself is th
 ## Requirements
 
 - **Obsidian 1.15.1+** (desktop and mobile).
-- **A language model**: an OpenAI-compatible endpoint (for example a local server) set up in the plugin [LLM Endpoint Manager](https://github.com/johannes-kaindl/llm-endpoint-manager) or in this plugin's own settings. Small models work, larger ones are more reliable; the panel shows measured results for models that were tested.
+- **A language model**: an OpenAI-compatible endpoint (for example a local server) set up in the plugin [LLM Endpoint Manager](https://github.com/johannes-kaindl/llm-endpoint-manager) or in this plugin's own settings. Small models work, larger ones are more reliable; the panel shows measured results for models that were tested. An endpoint key is sent only over `https`, to this computer, or, for a plain `http` address on another device (such as a server in your home network), after you switch on *Allow unencrypted in the home network* for that endpoint, either in LLM Endpoint Manager or in this plugin's own endpoint list.
 
 ## Install
 
@@ -86,7 +86,7 @@ The plugin adds commands to Obsidian's command line interface (it has to be swit
 | `svg-studio:status` | | Lists the commands, the switches of the plugin and the state of the open session |
 | `svg-studio:check` | one of `path=`, `file=`; `limit=` | Reads one SVG file: well-formed, accepted by the sanitizer, elements without a name, duplicate names, editor data |
 | `svg-studio:apply-preview` | `limit=` | Reads: what **Apply** would do now with the rounds of the open session, against the current text of its target |
-| `svg-studio:export` | one of `path=`, `file=`; `as=png` or `as=jpg` (required); `dry-run` | Writes a picture beside the SVG file, under a free name; nothing is overwritten |
+| `svg-studio:export` | one of `path=`, `file=`; `as=png`, `as=jpg` or `as=pdf` (required); `dry-run` | Writes a picture or a one-page PDF beside the SVG file, under a free name; nothing is overwritten |
 | `svg-studio:assign-names` | one of `path=`, `file=`; `limit=`; `dry-run` | Preview only: which elements would get a name |
 | `svg-studio:strip-editor-data` | one of `path=`, `file=`; `limit=`; `dry-run` | Preview only: how the editor data (Inkscape, RDF metadata) would be removed |
 

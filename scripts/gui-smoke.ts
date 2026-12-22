@@ -79,6 +79,7 @@ const PUNKTE = [
   "einbettung-nur-viewbox-sichtbar",
   "einbettung-hat-knopf",
   "knopf-oeffnet-panel",
+  "knopf-live-vorschau-oeffnet-panel",
   "einstellungen-ohne-display",
   "export-png-und-jpg",
   "export-pdf",
@@ -120,6 +121,9 @@ const PUNKTE = [
   "pruefliste-ablehnen",
   "pruefliste-annehmen",
   "pruefliste-kommentar",
+  "pruefliste-ablehnung-in-folgeanfrage",
+  "pruefliste-sprung",
+  "pruefliste-gesperrte-karten",
   "bestand-ohne-runde-vorschau",
   "zahlenfeld-genau-ein-attribut",
   "farbfeld-lehnt-unbekanntes-wort-ab",
@@ -1111,6 +1115,21 @@ async function punktKnopfOeffnetPanel(): Promise<void> {
   });
 }
 
+/** Derselbe Knopf in der Live-Vorschau, mit echtem Klick: dort liegt Obsidians eigener Bearbeiten-Knopf über der Einbettung (Welle 49). */
+async function punktKnopfLiveVorschau(): Promise<void> {
+  await lauf("knopf-live-vorschau-oeffnet-panel", async () => {
+    await raeume();
+    await stelleFixturenHer();
+    if (!(await openExisting(cdp, "Einbettung.md", "source"))) throw new Vorbedingung("Einbettung.md (Live Preview) rendert nicht");
+    const lp = `.markdown-source-view.is-live-preview .internal-embed.image-embed`;
+    const knopf = `Array.from(document.querySelectorAll("${lp} .svg-studio-embed-button")).find((b) => b.getBoundingClientRect().width > 0)`;
+    if ((await pollUntil(cdp, `return (${knopf}) ? true : null;`, 8000, 250)) === null) throw new Vorbedingung("kein Knopf an der Einbettung in der Live-Vorschau");
+    if (!(await klick(`(${knopf})`))) { record("knopf-live-vorschau-oeffnet-panel", false, "clickReal trifft den Knopf nicht"); return; }
+    const e = await warteSnap((s) => (s.target ?? "").includes("probe.svg"), 8000);
+    record("knopf-live-vorschau-oeffnet-panel", e !== null, `echter Klick in der Live-Vorschau → Ziel ${q(e?.target ?? (await snap())?.target)}`);
+  });
+}
+
 /** Floor 1.15.1: die Einstellungsseite hat keine eigene `display()`-Methode mehr, der Host zeichnet sie aus den Definitionen; eine Änderung am Feld kommt in den Einstellungen an. */
 async function punktEinstellungen(): Promise<void> {
   await lauf("einstellungen-ohne-display", async () => {
@@ -1899,12 +1918,13 @@ async function punktBestand(): Promise<void> {
     const runde = await warteSnap((s) => s.rounds === 1, 20000);
     const chats = chatAnfragen();
     const frageText = chats[0] ? nachrichten(chats[0]).at(-1)?.content ?? "" : "";
+    const vergleich = await cdp.evaluate<{ zellen: string[]; bilder: number }>(`const z = Array.from(document.querySelectorAll(".okit-prompt-panel-changes .svg-studio-compare-cell")); return { zellen: z.map((c) => (c.querySelector(".svg-studio-compare-label") || {}).textContent || ""), bilder: z.filter((c) => { const s = c.querySelector(".svg-studio-stage"); return s && s.shadowRoot && s.shadowRoot.querySelector("svg"); }).length };`);
     const r = await uebernimm();
     const text = (await liesDatei("kaputt.svg")) ?? "";
     const wohlgeformt = await cdp.evaluate<boolean>(`return !new DOMParser().parseFromString(${q(text)}, "image/svg+xml").querySelector("parsererror");`);
     record("c4f-reparieren",
-      runde !== null && r.ok && wohlgeformt && text.includes('id="punkt"') && frageText.includes("nicht wohlgeformt") && frageText.includes('id="kasten"'),
-      `Karte ${q(karte.notices.map((n) => n.text))} · Runde ${q(runde?.labels)} · Anfrage an den Stub nennt das Parserproblem: ${frageText.includes("nicht wohlgeformt")} und enthält den kaputten Text: ${frageText.includes('id="kasten"')} · Übernehmen ${r.ok ? "ok" : q(r.snap.status)} · Datei danach wohlgeformt: ${wohlgeformt}`);
+      runde !== null && vergleich.zellen.length === 2 && vergleich.bilder >= 1 && r.ok && wohlgeformt && text.includes('id="punkt"') && frageText.includes("nicht wohlgeformt") && frageText.includes('id="kasten"'),
+      `Karte ${q(karte.notices.map((n) => n.text))} · Runde ${q(runde?.labels)} · Vorher/Nachher ${q(vergleich)} · Anfrage an den Stub nennt das Parserproblem: ${frageText.includes("nicht wohlgeformt")} und enthält den kaputten Text: ${frageText.includes('id="kasten"')} · Übernehmen ${r.ok ? "ok" : q(r.snap.status)} · Datei danach wohlgeformt: ${wohlgeformt}`);
   });
 }
 
@@ -2113,6 +2133,53 @@ async function punktPruefliste(): Promise<void> {
     record("pruefliste-kommentar",
       feld.tag === "TEXTAREA" && karte !== null && (tuerCard?.cls ?? "").includes("is-accepted") && letzte.includes("Rückmeldung zur letzten Runde") && letzte.includes(KOMMENTAR),
       `Dialog ${q(feld.titel)} als ${feld.tag} (mehrzeilig) · Karte zeigt den Kommentar: ${karte !== null} (Zustand bleibt ${q(tuerCard?.cls)}) · Anfrage ${chatAnfragen().length} an den Stub endet auf ${q(letzte.slice(-260))}`);
+  });
+
+  // Ablehnung samt Kommentar in der Folgeanfrage.
+  await lauf("pruefliste-ablehnung-in-folgeanfrage", async () => {
+    await dreiKarten();
+    if (!(await klick(kartenKnopf(/tuer/, ".okit-review-reject")))) throw new Vorbedingung("Ablehnen-Knopf nicht klickbar");
+    if ((await warteSnap((x) => x.cards.some((c) => /tuer/.test(c.text) && c.cls.includes("is-rejected")), 5000)) === null) throw new Vorbedingung("Karte nicht abgelehnt");
+    if (!(await klick(kartenKnopf(/tuer/, ".okit-review-comment")))) throw new Vorbedingung("Kommentar-Taste nicht klickbar");
+    if ((await pollUntil(cdp, `return document.querySelector(".modal-container .okit-prompt-field") ? true : null;`, 5000, 150)) === null) throw new Vorbedingung("Kommentar-Dialog kam nicht");
+    await cdp.evaluate(`document.querySelector(".modal-container .okit-prompt-field").focus(); return true;`);
+    await cdp.send("Input.insertText", { text: KOMMENTAR });
+    if (!(await dialogKlick(/^OK$/))) throw new Vorbedingung("OK nicht klickbar");
+    if ((await warteSnap((x) => x.cards.some((c) => c.comment.includes(KOMMENTAR)), 5000)) === null) throw new Vorbedingung("Kommentar nicht an der Karte");
+    stub.loescheMitschnitt();
+    stub.antworten([ANTWORT_OSTWAND]);
+    await frage("Mach die Ostwand dicker.");
+    const letzte = nachrichten(chatAnfragen().at(-1)!).at(-1)?.content ?? "";
+    const zeile = letzte.split("\n").find((z) => z.includes("abgelehnt")) ?? "";
+    record("pruefliste-ablehnung-in-folgeanfrage",
+      letzte.includes("Rückmeldung zur letzten Runde") && zeile.includes("tuer") && zeile.includes(KOMMENTAR) && !letzte.includes('x="145"'),
+      `Zeile der Rückmeldung ${q(zeile)} · Ausgangstext der Anfrage ohne die abgelehnte Tür (x=145): ${!letzte.includes('x="145"')}`);
+  });
+
+  // Sprung: Klick auf den Kartenrumpf wählt das Element in der Vorschau (Felder erscheinen).
+  await lauf("pruefliste-sprung", async () => {
+    await dreiKarten();
+    const vorher = (await snap())?.fieldsHead ?? null;
+    if (!(await klick(kartenKnopf(/wand-sued/, ".okit-review-main")))) throw new Vorbedingung("Kartenrumpf nicht klickbar");
+    const s = await warteSnap((x) => (x.fieldsHead ?? "").includes("wand-sued"), 5000);
+    record("pruefliste-sprung", !(vorher ?? "").includes("wand-sued") && s !== null, `Feldkopf vorher ${q(vorher)} → nach dem Klick ${q((await snap())?.fieldsHead)}`);
+  });
+
+  // Gesperrt: eine Runde, auf der eine spätere aufbaut, lässt sich nicht mehr entscheiden.
+  await lauf("pruefliste-gesperrte-karten", async () => {
+    await dreiKarten();
+    stub.antworten([ANTWORT_OSTWAND]);
+    await frage("Mach die Ostwand dicker.");
+    type Sperre = { karten: number; hinweise: number; entscheidbar: number; alle: number; alleFrei: number };
+    const lies = `const c = document.querySelector(".okit-prompt-panel-changes"); const b = (s) => Array.from(c.querySelectorAll(s));
+      return { karten: b(".okit-review-card").length, hinweise: b(".okit-review-stale").length, entscheidbar: b(".okit-review-card .okit-review-accept, .okit-review-card .okit-review-reject").filter((x) => !x.disabled).length, alle: b(".okit-review-bulk button").length, alleFrei: b(".okit-review-bulk button").filter((x) => !x.disabled).length };`;
+    const frei = await cdp.evaluate<Sperre>(lies);
+    if (!(await klick(`document.querySelectorAll(".svg-studio-panel .okit-vlist-row")[0]`))) throw new Vorbedingung("Zeile der ersten Runde nicht klickbar");
+    await sleep(800);
+    const zu = await cdp.evaluate<Sperre>(lies);
+    record("pruefliste-gesperrte-karten",
+      zu.karten === 3 && zu.hinweise === 3 && zu.entscheidbar === 0 && zu.alleFrei === 0 && frei.entscheidbar > 0,
+      `letzte Runde ${q(frei)} → erste Runde ${q(zu)}`);
   });
 }
 
@@ -2446,6 +2513,7 @@ async function main(): Promise<void> {
     await punktPanelTeuerBraucht();
     await punktEinbettung();
     await punktKnopfOeffnetPanel();
+    await punktKnopfLiveVorschau();
     await punktEinstellungen();
     await punktExport();
     await punktSchnappschuss();

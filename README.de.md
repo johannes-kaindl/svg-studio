@@ -30,13 +30,13 @@ Ein Sprachmodell schreibt das SVG, SVG Studio hält es exakt. Das SVG selbst ist
 
 <img src="https://raw.githubusercontent.com/johannes-kaindl/svg-studio/main/docs/images/repair.png" width="820" alt="Ein Codeblock, den der Bereiniger ablehnt: Die Notiz nennt den Grund und bietet Reparieren und Bearbeiten an.">
 
-- **Als PNG, JPG oder PDF speichern** — über das Kontextmenü einer `.svg`-Datei oder die Befehle *SVG als PNG / JPG / PDF speichern* (offene Datei, Block am Cursor oder Einbettung). Das Ergebnis liegt neben der Notiz, eine vorhandene Datei wird nie überschrieben. Bei PNG und JPG ist die längere Seite mindestens 1024 px, größere Zeichnungen behalten ihre Maße, JPG bekommt weißen Hintergrund. Eine PDF-Seite hat genau die Maße der Zeichnung (96 px je Zoll): am Desktop als Vektor, am Mobilgerät als Bild mit 300 dpi (bei sehr großen Zeichnungen weniger). Ein SVG ohne Breite und Höhe oder `viewBox` hat keine Seitengröße und wird nicht als PDF gespeichert. Der Export über die Kommandozeile schreibt nur PNG und JPG.
+- **Als PNG, JPG oder PDF speichern** — über das Kontextmenü einer `.svg`-Datei oder die Befehle *SVG als PNG / JPG / PDF speichern* (offene Datei, Block am Cursor oder Einbettung). Das Ergebnis liegt neben der Notiz, eine vorhandene Datei wird nie überschrieben. Bei PNG und JPG ist die längere Seite mindestens 1024 px, größere Zeichnungen behalten ihre Maße, JPG bekommt weißen Hintergrund. Eine PDF-Seite hat genau die Maße der Zeichnung (96 px je Zoll): am Desktop als Vektor, am Mobilgerät als Bild mit 300 dpi (bei sehr großen Zeichnungen weniger). Ein SVG ohne Breite und Höhe oder `viewBox` hat keine Seitengröße und wird nicht als PDF gespeichert. Der Export über die Kommandozeile schreibt PNG, JPG und PDF.
 - **Übernehmen als Datei oder Block** — ein neues SVG wird zur Datei im Anhangordner (mit Link am Cursor) oder zum Codeblock in der Notiz.
 
 ## Voraussetzungen
 
 - **Obsidian 1.15.1+** (Desktop und Mobil).
-- **Ein Sprachmodell**: ein OpenAI-kompatibler Endpunkt (etwa ein lokaler Server), eingerichtet im Plugin [LLM Endpoint Manager](https://github.com/johannes-kaindl/llm-endpoint-manager) oder in den Einstellungen dieses Plugins. Kleine Modelle funktionieren, größere sind verlässlicher; das Panel zeigt gemessene Ergebnisse für Modelle, die getestet wurden.
+- **Ein Sprachmodell**: ein OpenAI-kompatibler Endpunkt (etwa ein lokaler Server), eingerichtet im Plugin [LLM Endpoint Manager](https://github.com/johannes-kaindl/llm-endpoint-manager) oder in den Einstellungen dieses Plugins. Kleine Modelle funktionieren, größere sind verlässlicher; das Panel zeigt gemessene Ergebnisse für Modelle, die getestet wurden. Ein Endpunkt-Schlüssel wird nur über `https`, an diesen Rechner oder, bei einer reinen `http`-Adresse auf einem anderen Gerät (etwa einem Server im Heimnetz), erst gesendet, wenn du für diesen Endpunkt *Unverschlüsselt im Heimnetz erlauben* einschaltest, im LLM Endpoint Manager oder in der eigenen Endpunktliste dieses Plugins.
 
 ## Installation
 
@@ -86,7 +86,7 @@ Das Plugin meldet Befehle am Obsidian-CLI an (in den allgemeinen Einstellungen v
 | `svg-studio:status` | | Befehle, Schalter und Stand der offenen Sitzung |
 | `svg-studio:check` | `path=` oder `file=`; `limit=` | Liest eine SVG-Datei: wohlgeformt, vom Bereiniger angenommen, Elemente ohne Namen, doppelte Namen, Editor-Angaben |
 | `svg-studio:apply-preview` | `limit=` | Liest: was **Übernehmen** jetzt mit den Runden der Sitzung täte |
-| `svg-studio:export` | `path=` oder `file=`; `as=png` oder `as=jpg` (Pflicht); `dry-run` | Schreibt ein Bild neben die SVG-Datei, unter einem freien Namen; nichts wird überschrieben |
+| `svg-studio:export` | `path=` oder `file=`; `as=png`, `as=jpg` oder `as=pdf` (Pflicht); `dry-run` | Schreibt ein Bild oder ein einseitiges PDF neben die SVG-Datei, unter einem freien Namen; nichts wird überschrieben |
 | `svg-studio:assign-names` | `path=` oder `file=`; `limit=`; `dry-run` | Nur Vorschau: welche Elemente einen Namen bekämen |
 | `svg-studio:strip-editor-data` | `path=` oder `file=`; `limit=`; `dry-run` | Nur Vorschau: wie die Editor-Angaben entfernt würden |
 
