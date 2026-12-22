@@ -1,4 +1,4 @@
-// vendored from code-kit@0.129.1, src/ts/pure/render-marks.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from code-kit@0.131.0, src/ts/pure/render-marks.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /** Crash marks for risky rendering: the list, as a plain value. The watchdog is `web/render-guard`, the durable store `web/render-mark-store`.
  *
  *  Before something that may freeze the app is drawn (an SVG, a diagram, a 3D model), a mark with the fingerprint of its text is set. It does NOT fall
@@ -27,8 +27,11 @@ export interface Mark {
 }
 
 /** So many marks are kept beside the running drawings of the own session; those of other sessions and `slow` ones drop out, oldest first. A running
- *  drawing is never dropped and does not count: the list is longer while drawings run (a restart keeps the newest `MAX_MARKS`). Expired marks go first. */
+ *  drawing does not count: the list is longer while drawings run (a restart keeps the newest `MAX_MARKS + MAX_RUNNING`). Expired marks go first. */
 export const MAX_MARKS = 50;
+/** So many running drawings of the own session are marked at once; beyond that the oldest of them loses its mark (warned once per call). Without a
+ *  bound every mark is written with all the others: 10,000 drawings begun and never settled took 19.6 s (gegenmessung W48). */
+export const MAX_RUNNING = 200;
 /** If `load` comes later than this many ms after the mark was set (style cost before loading), the picture is `slow` at once. */
 export const SLOW_MS = 1500;
 /** Beat of the watchdog. */
@@ -58,8 +61,11 @@ const expired = (m: Mark, now: number): boolean => now - m.at > MARK_MAX_AGE_MS;
 function append(marks: readonly Mark[], mark: Mark): Mark[] {
   const kept = marks.filter((m) => m.fp !== mark.fp && !expired(m, mark.at));
   const running = (m: Mark): boolean => m.session === mark.session && m.slow !== true;
-  let excess = kept.reduce((n, m) => (running(m) ? n : n + 1), 0) - (MAX_MARKS - 1);
-  const out = kept.filter((m) => running(m) || excess-- <= 0);
+  const count = kept.reduce((n, m) => (running(m) ? n + 1 : n), 0);
+  let excess = kept.length - count - (MAX_MARKS - 1);
+  let overRunning = count - (MAX_RUNNING - (running(mark) ? 1 : 0));
+  if (overRunning > 0) console.warn(`render-marks: more than ${String(MAX_RUNNING)} drawings running, the oldest loses its mark`);
+  const out = kept.filter((m) => (running(m) ? overRunning-- <= 0 : excess-- <= 0));
   out.push(mark);
   return out;
 }
@@ -74,7 +80,8 @@ export function parseMarks(raw: unknown, now: number = Date.now()): Mark[] {
       if (!expired(mark, now)) out.push(mark);
     }
   }
-  return out.slice(-MAX_MARKS);
+  // The running ones of the last session are stored too; cutting at `MAX_MARKS` would drop the slow marks in front of them.
+  return out.slice(-(MAX_MARKS + MAX_RUNNING));
 }
 
 /** Sets the mark (one with the same fingerprint is replaced and moves to the end; a `slow` mark stays `slow`). */

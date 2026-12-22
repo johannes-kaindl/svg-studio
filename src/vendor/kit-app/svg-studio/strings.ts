@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.159.1, src/apps/svg-studio/strings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.160.0, src/apps/svg-studio/strings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Oberflächentexte, englisch und deutsch (UI-STANDARD § i18n). Die Engine kommt aus code-kit `i18n`; die Sprache setzt `mountSvgStudio` einmal im `onload`.
 // Befehlsnamen: Verb plus Gegenstand, ohne Plugin-Namen (Obsidian stellt „SVG Studio:“ voran, UI-STANDARD).
 import { HELP_SETTING_TEXTS_DE, HELP_SETTING_TEXTS_EN } from "../../kit-obsidian/help-setting";
@@ -16,6 +16,7 @@ export type T = (key: string, ...args: (string | number)[]) => string;
 export { getLang, setLang, t, type Lang };
 
 const EN: Record<string, string> = {
+  "cmd.open": "Open SVG editor",
   "cmd.new": "New SVG",
   "cmd.edit": "Edit SVG",
   "menu.edit": "Edit SVG",
@@ -36,7 +37,7 @@ const EN: Record<string, string> = {
   "export.pdfNoSize": "No PDF: the SVG has neither width and height nor a viewBox, so the page size is unknown.",
   "export.pdfTooBig": "No PDF: the SVG is larger than a PDF page can be (about 5 m per side).",
   "export.pdfFailed": "Saving as PDF failed: {0}",
-  "panel.title": "SVG Studio",
+  "panel.title": "SVG editor",
   "panel.targetNew": "New SVG",
   "panel.targetEdit": "Edit: {0}",
   "block.edit": "Edit in SVG Studio",
@@ -272,6 +273,7 @@ const EN: Record<string, string> = {
 };
 
 const DE: Record<string, string> = {
+  "cmd.open": "SVG-Editor öffnen",
   "cmd.new": "Neues SVG",
   "cmd.edit": "SVG bearbeiten",
   "menu.edit": "SVG bearbeiten",
@@ -292,7 +294,7 @@ const DE: Record<string, string> = {
   "export.pdfNoSize": "Kein PDF: das SVG hat weder Breite und Höhe noch eine viewBox, die Seitengröße ist unbekannt.",
   "export.pdfTooBig": "Kein PDF: das SVG ist größer, als eine PDF-Seite sein kann (rund 5 m je Seite).",
   "export.pdfFailed": "Speichern als PDF fehlgeschlagen: {0}",
-  "panel.title": "SVG Studio",
+  "panel.title": "SVG-Editor",
   "panel.targetNew": "Neues SVG",
   "panel.targetEdit": "Ändern: {0}",
   "block.edit": "In SVG Studio bearbeiten",

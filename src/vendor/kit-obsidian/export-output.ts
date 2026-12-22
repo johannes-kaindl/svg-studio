@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.159.1, src/obsidian/export-output.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.160.0, src/obsidian/export-output.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Ziel der Ausgabe, Schreiber (Welle 36, h2b, Bestellung 13 der Design-Linie hypertext; gehoben aus epub-exporter@e6f3a42 `src/obsidian/output.ts` `writeEpub`).
 //
 // Nimmt Bytes, einen Basisnamen und eines der vier Ziele (`OutputDestination`, reiner Teil in `src/pure/output-target.ts`) und schreibt:
@@ -18,6 +18,7 @@
 // seine Meldungen (Fertig, Fehler) selbst, wie bisher.
 // Offene Blätter (gemessen 1.15.1, Pilot `export-ersetzen-offen`): der Weg tauscht per `rename`, das Blatt folgt der Datei nach `.prev` und wird beim Entfernen zu einem leeren Tab. `writeExportOutput` merkt sich deshalb
 // vor dem Ersetzen die Blätter auf dem Zielpfad und öffnet darin danach wieder dieselbe Ansicht. Nicht über `vault.modifyBinary`: das schriebe in die Zieldatei und gäbe die Abbruchsicherheit auf.
+// `.md` und `.canvas` lehnt der Schreiber in den Vault-Zielen mit `{ ok: false }` ab (Grund am Prüfpunkt); `share` geht in einen versteckten Ordner ohne Blatt und bleibt frei.
 // Wirft nie: ein Fehler des Adapters kommt als `{ ok: false, message }`; die Zieldatei ist dann unberührt oder die alte Fassung liegt vollständig vor (Weg und Abbruchpunkte: `replace-file-safely.ts`).
 import type { App, ViewState, Workspace, WorkspaceLeaf } from "obsidian";
 import { firstFreeNameAsync } from "../kit/filename-policy";
@@ -105,6 +106,8 @@ const VERSION_LIMIT = 10_000;
 
 export interface ResolvedExportPath { path: string | null; baseName: string; exists: boolean }
 
+const isDocumentPath = (path: string): boolean => /\.(md|canvas)$/i.test(path);
+
 /** Der Stamm eines Dateinamens ohne Endung, aus einem Pfad. */
 function stemOf(path: string, extension: string): string {
   const file = path.slice(path.lastIndexOf("/") + 1);
@@ -139,6 +142,7 @@ async function choose(o: ExportOutputOptions, taken: (p: string) => Promise<bool
  *  Aufruffehler (`version` ohne `nameFor`, eine Endung, die keine ist): der Aufrufer fragt vor dem Rendern und fängt das dort. */
 export async function resolveExportPath(app: App, o: ExportOutputOptions): Promise<ResolvedExportPath> {
   if (o.destination === "share") return { path: null, baseName: o.baseName, exists: false };
+  if (isDocumentPath(o.extension) || (o.destination === "attachmentFolder" && isDocumentPath(o.attachmentPath))) throw new Error("Eine Notiz oder ein Canvas ist kein Exportziel (`.md`, `.canvas`).");
   const adapter = app.vault.adapter;
   const taken = async (p: string): Promise<boolean> => pathReserved(app, p) !== null || (await adapter.exists(p));
   const { path, baseName } = await choose(o, taken);
@@ -156,6 +160,9 @@ export async function writeExportOutput(app: App, bytes: Uint8Array, o: ExportOu
       if (result.outcome === "failed") return { ok: false, message: errorMessage(result.error) };
       return { ok: true, destination: "share", share: result };
     }
+    // Notizen und Canvas werden nie ersetzt (Opus-Review W48): ein offenes Blatt hält die letzten Eingaben noch ungespeichert, der Tausch legte sie in `.prev` ab und verwarf sie. Wer eine Notiz schreibt, nimmt `vault.modify`.
+    const wanted = resolveOutputPath(o.destination, o);
+    if (isDocumentPath(o.extension) || (wanted !== null && isDocumentPath(wanted))) return { ok: false, message: "Eine Notiz oder ein Canvas ist kein Exportziel (`.md`, `.canvas`)." };
     const adapter = app.vault.adapter;
     const taken = async (p: string): Promise<boolean> => pathReserved(app, p) !== null || (await adapter.exists(p));
     let chosen: { path: string; baseName: string } | null = null;

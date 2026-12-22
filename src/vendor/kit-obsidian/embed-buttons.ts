@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.159.1, src/obsidian/embed-buttons.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.160.0, src/obsidian/embed-buttons.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /** Ein Knopf an passenden Einbettungen (`.internal-embed[src]`), in Lese- und Live-Vorschau, auch in Popouts. Obsidian zeigt die Einbettung selbst.
  *
  *  Ein Post-Processor sieht die Live-Vorschau nicht (dort sind Einbettungen Widgets des Editors), deshalb beobachtet je Dokument ein

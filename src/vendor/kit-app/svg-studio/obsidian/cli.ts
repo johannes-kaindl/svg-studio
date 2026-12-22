@@ -1,8 +1,9 @@
-// vendored from obsidian-kit@0.159.1, src/apps/svg-studio/obsidian/cli.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.160.0, src/apps/svg-studio/obsidian/cli.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Die Aktionen des Plugins am Obsidian-CLI (`svg-studio:<name>`), unter dem Vertrag des Kits (`cli-actions`).
 // Jede Aktion übersetzt Parameter in den Aufruf, den auch die Oberfläche macht, und dessen Ergebnis in eine Antwort; die Arbeit steht in
 // `panel/bestand.ts`, `export-image.ts`, `core/session.ts`, `core/format.ts` und `core/editor-metadata.ts`. Antworten sind Englisch und gehen nicht durch das i18n.
 // Anwenden bleibt in der Oberfläche: die Regelrunden („Namen vergeben“, „Editor-Angaben entfernen“) tragen `review`, geschrieben wird nur beim Export (neue Datei).
+import { cliTargetFile } from "../../../kit-obsidian/cli-actions";
 import type { App, TFile } from "obsidian";
 import { applyChanges, type SvgChange } from "../core/changes";
 import { stripEditorMetadata } from "../core/editor-metadata";
@@ -14,7 +15,7 @@ import type { SvgStudioSettings } from "../core/settings";
 import type { PanelHost } from "../../../kit/panel-host";
 import type { Target } from "../../../kit/panel-session";
 import { checkSvg, type SvgProblem } from "../../../kit/svg-guard";
-import { CliActionError, cliNumberParam, cliStateText, type CliOutcome } from "../../../kit/cli-contract";
+import { CliActionError, cliCount, cliNumberParam, cliStateText, type CliOutcome } from "../../../kit/cli-contract";
 import type { CliAction, CliCall } from "../../../kit-obsidian/cli-actions";
 import { resolveExportPath } from "../../../kit-obsidian/export-output";
 import { planSvgImage, writeSvgImage, type ImageFormat, type ImagePlan } from "./export-image";
@@ -57,16 +58,8 @@ export function cliState(d: SvgCliDeps): Record<string, unknown> {
 const LIMIT_PARAM = { name: "limit", value: "<n>", description: "At most this many entries per list (default 50)." };
 const limitOf = (call: CliCall): number => cliNumberParam(call.values, "limit", { fallback: 50, min: 1, max: 500, whole: true });
 
-const plural = (n: number, word: string): string => `${n} ${word}${n === 1 ? "" : "s"}`;
 
-function svgFile(call: CliCall): TFile {
-  if (call.target?.kind !== "file") throw new CliActionError("usage", "this action needs one SVG file", "Give path= or file=.");
-  const file = call.target.file;
-  if (file.extension.toLowerCase() !== "svg") {
-    throw new CliActionError("usage", `${file.path} is not an SVG file`, "Give a .svg file. svg-studio blocks in notes are not reachable from the command line.");
-  }
-  return file;
-}
+const svgFile = (call: CliCall): TFile => cliTargetFile(call, { noun: "an SVG file", extensions: ["svg"], hint: "Give a .svg file. svg-studio blocks in notes are not reachable from the command line." });
 
 async function textOf(app: App, file: TFile): Promise<string> {
   const text = await readTargetText(app, { kind: "file", path: file.path, label: file.name }, BLOCK_LANG);
@@ -103,10 +96,10 @@ async function checkAction(call: CliCall): Promise<CliOutcome> {
   const found = !readable
     ? [`not well-formed (near character ${b.parse?.offset ?? 0})`]
     : [
-      ...(guard.count > 0 ? [`rejected by the sanitizer (${plural(guard.count, "finding")})`] : []),
-      ...(b.unnamed > 0 ? [`${plural(b.unnamed, "element")} without a name`] : []),
+      ...(guard.count > 0 ? [`rejected by the sanitizer (${cliCount(guard.count, "finding")})`] : []),
+      ...(b.unnamed > 0 ? [`${cliCount(b.unnamed, "element")} without a name`] : []),
       ...(b.editorMetadata ? ["editor data"] : []),
-      ...(duplicates.length > 0 ? [plural(duplicates.length, "duplicate name")] : []),
+      ...(duplicates.length > 0 ? [cliCount(duplicates.length, "duplicate name")] : []),
     ];
   return {
     summary: clean ? `${file.path}: nothing to report.` : `${file.path}: ${found.join(", ")}.`,
@@ -164,7 +157,7 @@ async function applyPreview(d: SvgCliDeps, call: CliCall): Promise<CliOutcome> {
   const changes = current === null || step.text !== current;
   const outcome = !checked.accepted ? "the sanitizer rejects the result, so nothing would be written" : changes ? "the result differs from what is there" : "the result is what is there already";
   return {
-    summary: `${plural(session.rounds.active + 1, "round")} for ${targetName(target)}: ${outcome}.`,
+    summary: `${cliCount(session.rounds.active + 1, "round")} for ${targetName(target)}: ${outcome}.`,
     details: problemLines(checked.problems.list),
     effect: "none",
     data: {
@@ -293,7 +286,7 @@ async function namesPreview(call: CliCall): Promise<CliOutcome> {
   const checked = verdict(named.text, limit);
   const shown = named.assigned.slice(0, limit);
   return {
-    summary: `${file.path}: ${plural(count, "element")} would get a name${checked.accepted ? "" : "; the sanitizer would still reject the result"}.`,
+    summary: `${file.path}: ${cliCount(count, "element")} would get a name${checked.accepted ? "" : "; the sanitizer would still reject the result"}.`,
     details: [...shown, ...(count > shown.length ? [`… and ${count - shown.length} more`] : []), ...problemLines(checked.problems.list)],
     effect: "changed",
     paths: [file.path],
@@ -327,7 +320,7 @@ async function stripPreview(call: CliCall): Promise<CliOutcome> {
   const checked = verdict(out.text, limit);
   const shown = strip.changes.slice(0, limit).map(changeData);
   return {
-    summary: `${file.path}: ${plural(count, "change")} would remove the editor data${checked.accepted ? "" : "; the sanitizer would still reject the result"}.`,
+    summary: `${file.path}: ${cliCount(count, "change")} would remove the editor data${checked.accepted ? "" : "; the sanitizer would still reject the result"}.`,
     details: problemLines(checked.problems.list),
     effect: "changed",
     paths: [file.path],

@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.159.1, src/apps/svg-studio/index.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.160.0, src/apps/svg-studio/index.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /** SVG Studio als App im Kit (Welle 42): ein Bild in Worten beschreiben und ein exaktes, bearbeitbares SVG in die Notiz bekommen, in Runden verfeinern, jede Änderung einzeln annehmen oder ablehnen.
  *  Das Plugin im Repo trägt nur Manifest, `main.ts` (Klasse `extends Plugin`, ruft `mountSvgStudio`), `styles.css` (`SVG_STUDIO_CSS` aus `./styles` und die Kit-Bausteine) und Doku.
  *  Kein Export über das Haupt-Barrel; vendort wird `src/apps/svg-studio/` nach `src/vendor/kit-app/svg-studio/`. `SVG_STUDIO_CSS` wird hier nicht re-exportiert (es stünde sonst doppelt in `main.js` und `styles.css`). */
@@ -7,6 +7,7 @@ import { initPluginLanguage } from "../../kit-obsidian/plugin-language";
 import type { Target } from "../../kit/panel-session";
 import { SvgStudioApp } from "./obsidian/app";
 import { SVG_STUDIO_STRINGS } from "./strings";
+import { watchExternalSettings } from "../../kit-obsidian/external-settings";
 
 export { SVG_STUDIO_STRINGS, SVG_STUDIO_STRINGS_EN, SVG_STUDIO_STRINGS_DE } from "./strings";
 export { SvgStudioApp } from "./obsidian/app";
@@ -42,6 +43,9 @@ export async function mountSvgStudio(plugin: Plugin): Promise<SvgStudioApp> {
   });
   // Als erste Abmeldung angemeldet, läuft sie als letzte: Ansicht und Ereignisse sind dann schon abgebaut (früher `onunload`).
   plugin.register(() => { app.unload(); });
+  // Vor dem ersten loadData: Sync vom anderen Gerät neu einlesen (Kit `external-settings`).
+  const external = watchExternalSettings(plugin, () => app.settings, (data) => app.reloadSettings(data));
   await app.load();
+  external.ready();
   return app;
 }

@@ -1,9 +1,13 @@
-// vendored from obsidian-kit@0.159.1, src/apps/svg-studio/core/elements.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.160.0, src/apps/svg-studio/core/elements.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Elementliste mit Byte-Offsets. Pure.
 // Der Scanner ist KEIN Prüfer (das ist `svg-guard`): er meldet Struktur und Offsets in den
 // ORIGINALTEXT, damit spätere Änderungen nur die betroffenen Spannen umschreiben und alle
 // übrigen Bytes gleich bleiben. Ein einziger linearer Durchlauf, kein Regex über den Gesamttext;
 // Regex gibt es nur für kurze, begrenzte Zeichenfolgen (eine Entity, ein Zahlenwort).
+import { decodeEntities } from "../../../kit/decode-entities";
+
+export { decodeEntities };
+
 
 export interface AttrSpan {
   /** Name wie im Quelltext, mit Präfix. */
@@ -50,58 +54,16 @@ export interface ScanIssue {
 
 const isWs = (c: number): boolean => c === 0x20 || c === 0x0a || c === 0x0d || c === 0x09;
 
-const NUMERIC_ENTITY = /^#(?:x([0-9a-f]{1,6})|([0-9]{1,7}))$/i;
 const NAMED_ENTITIES = new Map<string, string>([["amp", "&"], ["lt", "<"], ["gt", ">"], ["quot", '"'], ["apos", "'"]]);
 const ENTITY_NAME = /^[A-Za-z_:][A-Za-z0-9_.:-]*$/;
 /** Längste benannte Entity, bei der noch nach dem `;` gesucht wird (für die Prüfung auf nicht deklarierte Namen). */
 const MAX_NAMED_ENTITY_LEN = 40;
-/** Längste Entity-Schreibweise, die wir auflösen (`&#x10FFFF;` = 8 Zeichen zwischen & und ;). */
-const MAX_ENTITY_LEN = 9;
 
 const LITERAL_BREAK = /\r\n|[\r\n\t]/g;
 
 /** XML-Attributwert-Normalisierung vor dem Auflösen der Entities: wörtliche Umbrüche und Tabs werden je ein Leerzeichen. */
 function normalizeLiteralBreaks(raw: string): string {
   return raw.replace(LITERAL_BREAK, " ");
-}
-
-/** Löst &amp; &lt; &gt; &quot; &apos; &#n; &#xn; auf; alles andere bleibt wörtlich stehen. */
-export function decodeEntities(raw: string): string {
-  let amp = raw.indexOf("&");
-  if (amp < 0) return raw;
-  let out = "";
-  let last = 0;
-  while (amp >= 0) {
-    // Das ";" nur in den nächsten Zeichen suchen: ein unbegrenztes indexOf wäre bei vielen "&" quadratisch.
-    let semi = -1;
-    const limit = Math.min(raw.length, amp + 2 + MAX_ENTITY_LEN);
-    for (let j = amp + 1; j < limit; j++) {
-      if (raw.charCodeAt(j) === 0x3b) {
-        semi = j;
-        break;
-      }
-    }
-    let decoded: string | null = null;
-    if (semi > 0) {
-      const name = raw.slice(amp + 1, semi);
-      decoded = NAMED_ENTITIES.get(name) ?? null;
-      if (decoded === null) {
-        const m = NUMERIC_ENTITY.exec(name);
-        if (m) {
-          const cp = m[1] !== undefined ? parseInt(m[1], 16) : parseInt(m[2]!, 10);
-          if (cp > 0 && cp <= 0x10ffff && !(cp >= 0xd800 && cp <= 0xdfff)) decoded = String.fromCodePoint(cp);
-        }
-      }
-    }
-    if (decoded !== null) {
-      out += raw.slice(last, amp) + decoded;
-      last = semi + 1;
-      amp = raw.indexOf("&", last);
-    } else {
-      amp = raw.indexOf("&", amp + 1);
-    }
-  }
-  return out + raw.slice(last);
 }
 
 /** Überspringt `<!DOCTYPE …>` samt innerer Untermenge `[ … ]` und Anführungszeichen; liefert den Offset nach `>` oder -1. */

@@ -1,4 +1,4 @@
-// vendored from code-kit@0.129.1, src/ts/web/render-mark-store.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from code-kit@0.131.0, src/ts/web/render-mark-store.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /** Durable store of the crash marks (`pure/render-marks`, watchdog `web/render-guard`): IndexedDB with `put` and `commit()`, plus a copy in memory.
  *
  *  Why not `localStorage`: Chromium writes it with a rate limit (only the first write of a session is on disk after 5 s, later ones take up to about 60 s,

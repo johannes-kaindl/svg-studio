@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.159.1, src/apps/svg-studio/obsidian/app.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.160.0, src/apps/svg-studio/obsidian/app.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /** Der Ablauf von SVG Studio: Einstellungen, Verbindung, Panel, Befehle, Codeblock, Einbettungsknopf und CLI (früher die Plugin-Klasse in `main.ts`). */
 import { MarkdownRenderChild, MarkdownView, Notice, type App, type Plugin, type TFile } from "obsidian";
 import { DEFAULT_SETTINGS, loadSettings, type SvgStudioSettings } from "../core/settings";
@@ -61,8 +61,19 @@ export class SvgStudioApp {
     }
   }
 
+  private settingTab: SvgStudioSettingTab | null = null;
+
   constructor(private readonly plugin: Plugin) {
     this.app = plugin.app;
+  }
+
+  /** data.json kam von außen (Sync): derselbe Prüfweg wie beim Start; abhängige Zustände und der Einstellungs-Tab ziehen nach. */
+  reloadSettings(data: Record<string, unknown>): void {
+    Object.assign(this.settings, loadSettings(data).settings);
+    this.llm.invalidate();
+    this.host.setStatusBarVisible(this.settings.showStatusBar);
+    this.refreshPanels();
+    this.settingTab?.update();
   }
 
   /** Aufrufort: `mountSvgStudio` aus `onload`; die Sprache ist dann gesetzt. */
@@ -98,7 +109,7 @@ export class SvgStudioApp {
     // Der Halter lebt, solange das Plugin lebt: ein Lauf geht weiter, auch wenn die Ansicht zu ist (Statusleiste und Meldung zeigen ihn dann an).
     this.host = createPromptPanelHost<SvgSession>({
       plugin: this.plugin,
-      name: t("panel.title"),
+      name: "SVG Studio",
       open: () => { void this.openPanel(); },
       statusBar: () => this.settings.showStatusBar,
       lang: getLang(),
@@ -145,12 +156,14 @@ export class SvgStudioApp {
         if (!openPluginSettings(this.app, this.plugin.manifest.id)) new Notice(t("panel.settingsFallback"));
       },
     }));
-    this.plugin.addSettingTab(new SvgStudioSettingTab(this.app, this.plugin, this));
+    this.settingTab = new SvgStudioSettingTab(this.app, this.plugin, this);
+    this.plugin.addSettingTab(this.settingTab);
     // Die zuletzt aktive Notiz bestimmt, ob ein Codeblock möglich ist: das Panel wertet die Sperre von Übernehmen neu aus, wenn das Blatt wechselt.
     this.plugin.registerEvent(this.app.workspace.on("active-leaf-change", () => {
       for (const v of this.panels()) v.refreshAccept();
     }));
 
+    this.plugin.addCommand({ id: "open", name: t("cmd.open"), callback: () => { void this.openPanel(); } });
     this.plugin.addCommand({ id: "new-svg", name: t("cmd.new"), callback: () => { void this.openPanel({ kind: "new" }); } });
     this.plugin.addCommand({
       id: "edit-svg",

@@ -1,10 +1,10 @@
 {
   "sources": {
     "obsidian-kit": {
-      "ref": "0.159.1"
+      "ref": "0.160.0"
     },
     "code-kit": {
-      "ref": "0.129.1"
+      "ref": "0.131.0"
     }
   },
   "targets": [
@@ -88,7 +88,10 @@
         "string-list",
         "render-marks",
         "visible-line",
-        "loopback"
+        "loopback",
+        "race-abort",
+        "review-rounds",
+        "round-protocol"
       ]
     },
     {
@@ -128,7 +131,8 @@
         "link-retarget",
         "unknown-overrides",
         "link-sources",
-        "shared-settings"
+        "shared-settings",
+        "endpoint-origin"
       ],
       "rewrite": [
         [
@@ -236,7 +240,10 @@
         "non-utf8-linkers",
         "embed-buttons",
         "open-documents",
-        "shared-settings"
+        "shared-settings",
+        "external-settings",
+        "round-review",
+        "round-run"
       ],
       "rewrite": [
         [

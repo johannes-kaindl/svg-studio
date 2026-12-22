@@ -1,6 +1,6 @@
-// vendored from obsidian-kit@0.159.1, src/apps/svg-studio/obsidian/read-target.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.160.0, src/apps/svg-studio/obsidian/read-target.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Die Stelle eines Block-Ziels in seiner Notiz (nach einem Zurückholen neu bestimmen). Den Text eines Ziels liest `readTargetText` aus `obsidian/panel-accept` des Kits.
-import { TFile, type App } from "obsidian";
+import { type App } from "obsidian";
 import type { Target } from "../../../kit/panel-session";
 import { listFences } from "../../../kit/fences";
 import { BLOCK_LANG } from "./entry";
@@ -14,8 +14,8 @@ export interface BlockPlace {
 }
 
 async function svgBlocks(app: App, path: string): Promise<ReturnType<typeof listFences> | null> {
-  const file = app.vault.getAbstractFileByPath(path);
-  if (!(file instanceof TFile)) return null;
+  const file = app.vault.getFileByPath(path);
+  if (!file) return null;
   return listFences(await app.vault.read(file)).filter((f) => f.lang === BLOCK_LANG && f.closed);
 }
 

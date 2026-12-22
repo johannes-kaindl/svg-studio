@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.159.1, src/apps/svg-studio/core/protocol.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.160.0, src/apps/svg-studio/core/protocol.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Protokoll mit dem Modell: die Prompts der Messung (wortgleich), Antwortleser und Prüfer für `askUntilValid`. Pure.
 // Die Texte unten sind die Abschnitte „Gemeinsam“, „Erzeugen“ und „Verfeinern (vollständiges SVG)“ aus `scripts/lab/system-prompt.md`,
 // zusammengesetzt wie `loadSystem` im Messlabor (`Gemeinsam` + Leerzeile + Abschnitt). Eine Messzeile (`quality.ts`) gilt nur für DIESEN
@@ -6,11 +6,15 @@
 // Der JSON-Abschnitt („Änderungsliste“) bleibt als Messartefakt in der Datei des Labors und kommt hier nicht vor.
 import { type TextMessage } from "../../../kit/answer-retry";
 import { promptFingerprint as kitFingerprint } from "../../../kit/measured-quality";
-import { stripThinkBlocks } from "../../../kit/think-splitter";
-import { canonDocument } from "./canon";
-import { diffSvg, type DiffResult } from "./diff";
+import {
+  extractDocument, feedbackBlock, validateCreateWith, validateRefineWith, validateRepairWith,
+  type AnswerVerdict as KitVerdict, type Feedback, type FormatAdapter, type RefineAnswer,
+} from "../../../kit/round-protocol";
+import type { DiffEntry, DiffResult } from "./diff";
 import { scanElements } from "./elements";
 import { assignMissingIds, ensureUnit } from "./format";
+import type { Problem } from "./problem";
+import { svgEngine, type SvgRule } from "./session";
 import type { SvgProblem } from "../../../kit/svg-guard";
 
 export const COMMON_SYSTEM: string = [
@@ -51,11 +55,7 @@ export const RETRY_INSTRUCTION =
   "Antworte nur mit dem vollständigen, korrigierten SVG-Dokument, ohne Erklärung und ohne Markdown-Zaun. Behalte alle ids bei und gib jedem neuen Element eine eindeutige id. " +
   "Nicht erlaubt sind Kommentare in <style>, die Elemente <a> und <image>, Backslashes in Attributen oder CSS sowie Elemente und Attribute fremder Namensräume (zum Beispiel sodipodi: oder inkscape:).";
 
-export interface Feedback {
-  label: string;
-  decision: "rejected" | "comment";
-  comment?: string;
-}
+export type { Feedback };
 
 export function buildCreateMessages(prompt: string): TextMessage[] {
   return [
@@ -70,14 +70,9 @@ function refineUser(svg: string, instruction: string): string {
 
 /** Verfeinern: die gemessene Vorlage; nur wenn es Rückmeldungen zur letzten Runde gibt, hängt ein Block daran (Plan 2, Entscheidung 16). */
 export function buildRefineMessages(base: string, instruction: string, feedback?: readonly Feedback[]): TextMessage[] {
-  const lines = (feedback ?? []).flatMap((f) => {
-    if (f.decision === "rejected") return [f.comment !== undefined && f.comment.trim() !== "" ? `- ${f.label}: abgelehnt (${f.comment.trim()})` : `- ${f.label}: abgelehnt`];
-    return f.comment !== undefined && f.comment.trim() !== "" ? [`- ${f.label}: ${f.comment.trim()}`] : [];
-  });
-  const block = lines.length === 0 ? "" : `\n\nRückmeldung zur letzten Runde:\n${lines.join("\n")}`;
   return [
     { role: "system", content: REFINE_SYSTEM },
-    { role: "user", content: refineUser(base, instruction) + block },
+    { role: "user", content: refineUser(base, instruction) + feedbackBlock(feedback ?? []) },
   ];
 }
 
@@ -99,13 +94,7 @@ export function promptFingerprint(task: "create" | "refine"): string {
  *  Denkkanal von Gemma (`reasoning_effort: none`, im content): die Rohantwort ist „Entwurf, `<channel|>`, Antwort“ (gemessen in 18 von 18 Gemma-Antworten).
  *  Gelesen wird die Antwort hinter dem Tag; ist dort kein SVG (Gemma schreibt es manchmal in den Kanal und lässt die Antwort leer: 9 von 26 aufgezeichneten Antworten), der Text davor. */
 export function extractSvg(raw: string): string | null {
-  const find = (text: string): string | null => {
-    const start = text.search(/<svg[\s>]/i);
-    const end = text.lastIndexOf("</svg>");
-    return start < 0 || end < start ? null : text.slice(start, end + "</svg>".length);
-  };
-  const opts = { dropStrayClose: true, dropUnclosed: true } as const;
-  return find(stripThinkBlocks(raw, { ...opts, channel: true })) ?? find(stripThinkBlocks(raw, opts));
+  return extractDocument(raw, { open: /<svg[\s>]/i, close: "</svg>" });
 }
 
 /** Nennt die Beschreibung reale Maße (Zahl und Einheit mm, cm, m)? Dann setzt das Erzeugen `data-unit="cm"` (Spec § 5.2). */
@@ -134,9 +123,7 @@ export type AnswerFault =
   | { code: "unchanged" };
 
 /** Ein Verdict des Kerns: wie das des Kits, im Fehlerfall zusätzlich mit der Ursache als Wert. */
-export type AnswerVerdict<V> = { ok: true; value: V } | { ok: false; problem: string; fault: AnswerFault };
-
-const failWith = (fault: AnswerFault): { ok: false; problem: string; fault: AnswerFault } => ({ ok: false, problem: faultLine(fault), fault });
+export type AnswerVerdict<V> = KitVerdict<V, AnswerFault>;
 
 /** Der Satz für das Modell zu einer Ursache (deutsch, geht in die Rückfrage). */
 export function faultLine(f: AnswerFault): string {
@@ -171,25 +158,6 @@ export function guardProblemsLine(problems: ReadonlyArray<GuardProblem>): string
   return `Der Bereiniger lehnt ab: ${list}.${costOnly ? ` ${COST_HINT}` : ""}`;
 }
 
-/** Gemeinsame Prüfung: SVG finden, wohlgeformt, vom Bereiniger angenommen. Liefert das SVG oder die Ursache. */
-function check(raw: string, guard: GuardFn): { svg: string } | { fault: AnswerFault } {
-  const svg = extractSvg(raw);
-  if (svg === null) return { fault: { code: "no-svg" } };
-  const syntax = scanElements(svg).issues.find((i) => i.kind === "syntax");
-  if (syntax !== undefined) return { fault: { code: "not-wellformed", detail: syntax.message, offset: syntax.offset } };
-  const g = guard(svg);
-  if (!g.ok) return { fault: { code: "guard", problems: g.problems } };
-  return { svg };
-}
-
-export function validateCreate(raw: string, o: { guard: GuardFn; prompt: string }): AnswerVerdict<CreateValue> {
-  const c = check(raw, o.guard);
-  if ("fault" in c) return failWith(c.fault);
-  const withIds = assignMissingIds(c.svg);
-  const svg = hasRealMeasures(o.prompt) ? ensureUnit(withIds.text, "cm") : withIds.text;
-  return { ok: true, value: { svg, assignedIds: withIds.assigned } };
-}
-
 /** Elemente ohne `id` (außer `style`, `title`, `desc`): das Modell soll sie nicht anlegen (Spec § 5.1). */
 function missingId(svg: string): AnswerFault | null {
   const els = scanElements(svg).elements;
@@ -201,21 +169,44 @@ function missingId(svg: string): AnswerFault | null {
   return null;
 }
 
+/** Die SVG-Seite des Protokolls zum Runden-Kern. `guard` ist der Bereiniger, `label` der Titel einer Karte (für die Rückmeldung an das Modell). */
+export function svgAdapter(guard: GuardFn, label: (e: DiffEntry) => string = (e) => e.key): FormatAdapter<DiffEntry, AnswerFault, SvgRule, Problem> {
+  return {
+    ...svgEngine,
+    extract: extractSvg,
+    check: (svg) => {
+      const syntax = scanElements(svg).issues.find((i) => i.kind === "syntax");
+      if (syntax !== undefined) return { code: "not-wellformed", detail: syntax.message, offset: syntax.offset };
+      const g = guard(svg);
+      return g.ok ? null : { code: "guard", problems: g.problems };
+    },
+    anchorsMissing: missingId,
+    created: (svg, prompt) => {
+      const text = assignMissingIds(svg).text;
+      return hasRealMeasures(prompt) ? ensureUnit(text, "cm") : text;
+    },
+    faults: { noDocument: { code: "no-svg" }, unchanged: { code: "unchanged" } },
+    faultLine,
+    messages: { create: buildCreateMessages, refine: buildRefineMessages, repair: buildRepairMessages },
+    retryInstruction: RETRY_INSTRUCTION,
+    label,
+  };
+}
+
+export function validateCreate(raw: string, o: { guard: GuardFn; prompt: string }): AnswerVerdict<CreateValue> {
+  const v = validateCreateWith(svgAdapter(o.guard), raw, o.prompt);
+  if (!v.ok) return v;
+  return { ok: true, value: { svg: v.value.doc, assignedIds: assignMissingIds(extractSvg(raw)!).assigned } };
+}
+
+const refined = (v: KitVerdict<RefineAnswer<DiffEntry>, AnswerFault>): AnswerVerdict<RefineValue> =>
+  v.ok ? { ok: true, value: { svg: v.value.doc, diff: v.value.diff } } : v;
+
 export function validateRefine(raw: string, o: { guard: GuardFn; base: string }): AnswerVerdict<RefineValue> {
-  const c = check(raw, o.guard);
-  if ("fault" in c) return failWith(c.fault);
-  const noId = missingId(c.svg);
-  if (noId !== null) return failWith(noId);
-  const was = canonDocument(o.base);
-  if (was !== null && was === canonDocument(c.svg)) return failWith({ code: "unchanged" });
-  return { ok: true, value: { svg: c.svg, diff: diffSvg(o.base, c.svg) } };
+  return refined(validateRefineWith(svgAdapter(o.guard), raw, o));
 }
 
 /** Reparatur am Bestand: der Ausgang ist fehlerhaft, oft nicht lesbar; dann ist der Diff „nicht zerlegbar“ und die Oberfläche bietet nur „ganz ersetzen“. */
 export function validateRepair(raw: string, o: { guard: GuardFn; base: string }): AnswerVerdict<RefineValue> {
-  const c = check(raw, o.guard);
-  if ("fault" in c) return failWith(c.fault);
-  const noId = missingId(c.svg);
-  if (noId !== null) return failWith(noId);
-  return { ok: true, value: { svg: c.svg, diff: diffSvg(o.base, c.svg) } };
+  return refined(validateRepairWith(svgAdapter(o.guard), raw, o));
 }
