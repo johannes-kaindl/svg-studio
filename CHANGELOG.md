@@ -4,6 +4,8 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [0.10.1] — 2026-12-22
+
 ### Docs
 
 - The command line export lists as=pdf, and the README and troubleshooting explain when an endpoint key is sent over plain http.
