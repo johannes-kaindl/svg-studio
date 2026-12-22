@@ -34,6 +34,12 @@ To change an SVG later, put the cursor in an `svg-studio` block or on an embedde
 
 **Fix:** Open Settings → Community plugins → SVG Studio (the panel's „Open settings“ button does this) and check the endpoint under „Language model“. If you use LLM Endpoint Manager, check there that the endpoint is enabled and reachable.
 
+### The key is not sent / an endpoint in your home network stopped answering.
+
+**Cause:** The endpoint has a key and a plain `http` address on another device. SVG Studio sends a key only over `https`, to this computer, or if you allow it for that endpoint; otherwise no request is made. The endpoint row shows „The key is not sent: this address is plain http to another device.“
+
+**Fix:** Use an `https` address, or switch on *Allow unencrypted in the home network* on that endpoint's row (in LLM Endpoint Manager, or under Settings → Community plugins → SVG Studio → „Language model“ for your own list). The permission lapses when the address moves to another host. Anyone on the network path can read the key over `http`.
+
 ### This SVG cannot be shown: the sanitizer rejected it.
 
 **Cause:** SVG Studio only draws SVG that passes its sanitizer, and rejects instead of removing parts. Typical reasons: a `<style>` block with a `/*` comment, `<a>` or `<image>` elements, Inkscape namespaces (`sodipodi:`, `inkscape:`), a backslash in an attribute or in CSS, or an SVG that would take too long to draw (`too-costly`).
