@@ -12,6 +12,8 @@ Organised after [Diátaxis](https://diataxis.fr/): learning, doing, looking up a
 | **[Reference](reference/index.md)** | Information-oriented. Commands, settings, the `svg-studio` code block, the fields you can edit by hand. |
 | **[Explanation](explanation/index.md)** | Understanding-oriented. Why the SVG itself is the source, why changes are edited in place, and what the safety net can and cannot do. |
 
+Maintainer notes (in German): [architecture](internal/architecture.md), [decisions](internal/decisions.md), [lab](internal/LAB.md), [open ideas](internal/ideen.md).
+
 ## Getting started
 
 SVG Studio needs a language model. It has no keys of its own: endpoints and models come from the plugin [LLM Endpoint Manager](https://github.com/johannes-kaindl/llm-endpoint-manager), or from a list of endpoints in this plugin's own settings (any OpenAI-compatible server, for example a local one).
