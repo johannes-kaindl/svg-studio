@@ -1,3 +1,9 @@
+---
+plugin: svg-studio
+bereich: how-to
+summary: "Short recipes for one task each."
+---
+
 # How-to guides
 
 Short recipes for one task each. For a first run, start with [Getting started](../README.md#getting-started).

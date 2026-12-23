@@ -1,3 +1,9 @@
+---
+plugin: svg-studio
+bereich: internal
+summary: "Modul-Layout und Datenfluss von svg-studio."
+---
+
 # Aufbau von svg-studio
 
 Modul-Layout und Datenfluss. Das Warum steht in `docs/internal/decisions.md`, die Regeln im Kern (`AGENTS.md`).

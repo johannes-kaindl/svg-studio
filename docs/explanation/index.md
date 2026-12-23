@@ -1,3 +1,9 @@
+---
+plugin: svg-studio
+bereich: explanation
+summary: "Why SVG Studio works on plain SVG and has no 2D image language of its own."
+---
+
 # Explanation
 
 ## Why the SVG itself is the source

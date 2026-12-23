@@ -1,3 +1,9 @@
+---
+plugin: svg-studio
+bereich: internal
+summary: "Aus dem ursprünglichen Konzept und aus Recherche, nicht gebaut und nicht zugesagt."
+---
+
 # Offene Ideen
 
 Aus dem ursprünglichen Konzept und aus Recherche, nicht gebaut und nicht zugesagt. Was gebaut ist und warum, steht in [decisions.md](decisions.md).

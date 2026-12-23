@@ -1,3 +1,9 @@
+---
+plugin: svg-studio
+bereich: reference
+summary: "Reference of the menu entries, commands and features of SVG Studio."
+---
+
 # Reference
 
 ## Commands

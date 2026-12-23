@@ -1,3 +1,9 @@
+---
+plugin: svg-studio
+bereich: internal
+summary: "scripts/svg-lab.ts misst, ob ein lokales Modell brauchbare SVGs schreibt (Spec § 10)."
+---
+
 # Messlabor — lokale Modelle messen
 
 `scripts/svg-lab.ts` misst, ob ein lokales Modell brauchbare SVGs schreibt (Spec § 10). Es läuft außerhalb des Gates und lädt selbst kein Modell; es fragt nur, was der Endpunkt gerade bedient.

@@ -1,3 +1,9 @@
+---
+plugin: svg-studio
+bereich: internal
+summary: "Verdichtete Design-Essenz zu den Regeln im Kern (AGENTS.md)."
+---
+
 # Entscheidungen — das Warum
 
 Verdichtete Design-Essenz zu den Regeln im Kern (`AGENTS.md`). Die vollständige Begründung steht in der Spec im Cockpit des Maintainers (`25_Coding/obsidian-plugins/svg-studio/_SDD/2026-11-02-svg-studio-design.md`, § 2 mit den Entscheidungen Nr. 1 bis 16). Vor dem Übernehmen einer Altentscheidung gilt: Grund aufsuchen, messen, ob er heute trägt.
