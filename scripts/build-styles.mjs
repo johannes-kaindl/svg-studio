@@ -26,6 +26,13 @@ const SOURCES = [
   ["src/vendor/kit-obsidian/snapshot-browser.ts", "SNAPSHOT_BROWSER_CSS"],
   ["src/vendor/kit-obsidian/change-review.ts", "CHANGE_REVIEW_CSS"],
   ["src/vendor/kit-obsidian/setting-body-host.ts", "SETTING_BODY_HOST_CSS"],
+  ["src/vendor/kit-obsidian/confirm.ts", "MODAL_TITLE_CSS"],
+  ["src/vendor/kit-obsidian/setting-status.ts", "SETTING_STATUS_CSS"],
+  ["src/vendor/kit-obsidian/chat-archive-css.ts", "CHAT_ARCHIVE_CSS"],
+  ["src/vendor/kit-obsidian/prompt-history.ts", "PROMPT_HISTORY_CSS"],
+  ["src/vendor/kit-obsidian/prompt-images.ts", "PROMPT_IMAGES_CSS"],
+  ["src/vendor/kit-obsidian/sketch-modal.ts", "SKETCH_MODAL_CSS"],
+  ["src/vendor/kit-obsidian/sketch-surface.ts", "SKETCH_SURFACE_CSS"],
   // PDF-Export (unsichtbares webview). Bis zum Vendoring von print-to-pdf fehlt die Datei; dann entfällt der Block.
   ["src/vendor/kit-obsidian/print-to-pdf.ts", "PRINT_TO_PDF_CSS", "optional"],
   // Die eigenen Regeln der App zuletzt: sie dürfen die Kit-Regeln überschreiben.
@@ -34,7 +41,7 @@ const SOURCES = [
 
 export function buildStyles() {
   const blocks = SOURCES.filter(([file, , optional]) => !optional || existsSync(join(ROOT, file))).map(([file, name]) => {
-    const m = new RegExp(`export const ${name}(?::\\s*string)? = \`([^\`]*)\``).exec(readFileSync(join(ROOT, file), "utf8"));
+    const m = new RegExp(`export const ${name}(?::\\s*string)? = (?:[A-Z_]+ \\+ )*\`([^\`]*)\``).exec(readFileSync(join(ROOT, file), "utf8"));
     if (!m) throw new Error(`${name} fehlt in ${file}`);
     return `/* ── ${name} (${file}) ── */\n${m[1].trim()}`;
   });

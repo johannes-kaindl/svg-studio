@@ -10,7 +10,9 @@ import { readFileSync, statSync } from "node:fs";
 // run-restore-modal) und den wählbaren Prüfschritt change-review, zusammen 56 KB; main.js 462 → 518 KB, keine neue Dependency.
 // 2026-12-11 von 560 auf 600 angehoben (gewollt, Welle 46): obsidian-kit 0.149.0 und code-kit 0.123.0 (Härtung von svg-guard und safe-markdown, Klartext-Schlüssel in den
 // Schlüsselbund, llm-answer, unknown-overrides); main.js 558 → 567 KB, keine neue Dependency.
-const LIMIT_KB = 600;
+// 2026-12-24 von 600 auf 760 angehoben (gewollt, Welle 50): obsidian-kit 411c35d35 und code-kit 0.133.0 mit Skizze und Foto an das Modell (sketch-*, prompt-images),
+// Auftrags-Verlauf (chat-archive, prompt-history), Mermaid-Entwurf und Vision-Prüfung; main.js 567 → 713 KB, keine neue Dependency.
+const LIMIT_KB = 760;
 const sizeKb = statSync("main.js").size / 1024;
 
 if (sizeKb > LIMIT_KB) {
