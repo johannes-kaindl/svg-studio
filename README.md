@@ -4,7 +4,7 @@
 
 **Describe an icon, logo, diagram or floor plan in words and get an exact, editable SVG in your note — then refine it in rounds, by prompt or by changing single numbers, and accept or reject each change to a single element.**
 
-[![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue.svg)](LICENSE) [![Docs: CC BY-SA 4.0](https://img.shields.io/badge/docs-CC%20BY--SA%204.0-lightgrey.svg)](LICENSE-DOCS) [![Release](https://img.shields.io/gitea/v/release/jkaindl/svg-studio?gitea_url=https%3A%2F%2Fgit.jkaindl.de&label=release)](https://git.jkaindl.de/jkaindl/svg-studio/releases) ![Platform](https://img.shields.io/badge/platform-Obsidian%201.15.1%2B%20·%20desktop%20%26%20mobile-7c3aed)
+[![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue.svg)](LICENSE) [![Docs: CC BY-SA 4.0](https://img.shields.io/badge/docs-CC%20BY--SA%204.0-lightgrey.svg)](LICENSE-DOCS) [![Release](https://img.shields.io/gitea/v/release/jkaindl/svg-studio?gitea_url=https%3A%2F%2Fgit.jkaindl.de&label=release)](https://git.jkaindl.de/jkaindl/svg-studio/releases) ![Platform](https://img.shields.io/badge/platform-Obsidian%201.16.2%2B%20·%20desktop%20%26%20mobile-7c3aed)
 
 A language model writes the SVG; SVG Studio keeps it exact. The SVG itself is the source (no private drawing language), every change is a replacement of a span of text against the current text, and what you did not ask to change stays byte for byte the same. It works with a local or any OpenAI-compatible model and carries no keys of its own.
 
@@ -38,7 +38,7 @@ A language model writes the SVG; SVG Studio keeps it exact. The SVG itself is th
 
 ## Requirements
 
-- **Obsidian 1.15.1+** (desktop and mobile).
+- **Obsidian 1.16.2+** (desktop and mobile).
 - **A language model**: an OpenAI-compatible endpoint (for example a local server) set up in the plugin [LLM Endpoint Manager](https://github.com/johannes-kaindl/llm-endpoint-manager) or in this plugin's own settings. Small models work, larger ones are more reliable; the panel shows measured results for models that were tested. An endpoint key is sent only over `https`, to this computer, or, for a plain `http` address on another device (such as a server in your home network), after you switch on *Allow unencrypted in the home network* for that endpoint, either in LLM Endpoint Manager or in this plugin's own endpoint list.
 
 ## Install
@@ -85,7 +85,7 @@ To change an SVG later, put the cursor in an `svg-studio` block or on an embedde
 
 ## Command line
 
-The plugin adds commands to Obsidian's command line interface (it has to be switched on in Obsidian's general settings). The commands need Obsidian 1.12.2 or newer (this plugin needs 1.15.1 anyway). They run as `obsidian <command>`, work against the running desktop app and answer in English. In a vault that is not the default vault only `vault=<name>` **in the first position** reaches them; without it the command line answers `Error: Command … not found`. The exit code of the command line is 0 even for errors and stderr stays empty; `obsidian-shell run` turns such an answer into exit code 20. Add `format=json` for scripts and read `ok` in that answer.
+The plugin adds commands to Obsidian's command line interface (it has to be switched on in Obsidian's general settings). The commands need Obsidian 1.12.2 or newer (this plugin needs 1.16.2 anyway). They run as `obsidian <command>`, work against the running desktop app and answer in English. In a vault that is not the default vault only `vault=<name>` **in the first position** reaches them; without it the command line answers `Error: Command … not found`. The exit code of the command line is 0 even for errors and stderr stays empty; `obsidian-shell run` turns such an answer into exit code 20. Add `format=json` for scripts and read `ok` in that answer.
 
 | Command | Parameters | What it does |
 |---|---|---|

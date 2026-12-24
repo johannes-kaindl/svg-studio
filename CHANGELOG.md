@@ -20,6 +20,7 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Changed
 
+- Requires Obsidian 1.16.2 or newer.
 - SVG blocks with a small viewBox are shown at least 240 px on the longer side.
 - The quality note for qwen3.8-27b reflects the sampling the panel actually sends (`top_p` 0.8).
 

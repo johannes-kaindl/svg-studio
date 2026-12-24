@@ -4,7 +4,7 @@
 
 **Beschreibe ein Icon, Logo, Schema oder einen Grundriss in Worten und bekomme ein exaktes, bearbeitbares SVG in deine Notiz — verbessere es dann in Runden, per Prompt oder an einzelnen Zahlen, und nimm jede Änderung eines Elements einzeln an oder lehne sie ab.**
 
-[![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue.svg)](LICENSE) [![Docs: CC BY-SA 4.0](https://img.shields.io/badge/docs-CC%20BY--SA%204.0-lightgrey.svg)](LICENSE-DOCS) [![Release](https://img.shields.io/gitea/v/release/jkaindl/svg-studio?gitea_url=https%3A%2F%2Fgit.jkaindl.de&label=release)](https://git.jkaindl.de/jkaindl/svg-studio/releases) ![Platform](https://img.shields.io/badge/platform-Obsidian%201.15.1%2B%20·%20desktop%20%26%20mobile-7c3aed)
+[![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue.svg)](LICENSE) [![Docs: CC BY-SA 4.0](https://img.shields.io/badge/docs-CC%20BY--SA%204.0-lightgrey.svg)](LICENSE-DOCS) [![Release](https://img.shields.io/gitea/v/release/jkaindl/svg-studio?gitea_url=https%3A%2F%2Fgit.jkaindl.de&label=release)](https://git.jkaindl.de/jkaindl/svg-studio/releases) ![Platform](https://img.shields.io/badge/platform-Obsidian%201.16.2%2B%20·%20desktop%20%26%20mobile-7c3aed)
 
 Ein Sprachmodell schreibt das SVG, SVG Studio hält es exakt. Das SVG selbst ist die Quelle (keine eigene Zeichensprache), jede Änderung ersetzt eine Textspanne gegen den aktuellen Text, und was du nicht ändern wolltest, bleibt Byte für Byte gleich. Es arbeitet mit einem lokalen oder beliebigen OpenAI-kompatiblen Modell und trägt keine eigenen Schlüssel.
 
@@ -38,7 +38,7 @@ Ein Sprachmodell schreibt das SVG, SVG Studio hält es exakt. Das SVG selbst ist
 
 ## Voraussetzungen
 
-- **Obsidian 1.15.1+** (Desktop und Mobil).
+- **Obsidian 1.16.2+** (Desktop und Mobil).
 - **Ein Sprachmodell**: ein OpenAI-kompatibler Endpunkt (etwa ein lokaler Server), eingerichtet im Plugin [LLM Endpoint Manager](https://github.com/johannes-kaindl/llm-endpoint-manager) oder in den Einstellungen dieses Plugins. Kleine Modelle funktionieren, größere sind verlässlicher; das Panel zeigt gemessene Ergebnisse für Modelle, die getestet wurden. Ein Endpunkt-Schlüssel wird nur über `https`, an diesen Rechner oder, bei einer reinen `http`-Adresse auf einem anderen Gerät (etwa einem Server im Heimnetz), erst gesendet, wenn du für diesen Endpunkt *Unverschlüsselt im Heimnetz erlauben* einschaltest, im LLM Endpoint Manager oder in der eigenen Endpunktliste dieses Plugins.
 
 ## Installation
@@ -85,7 +85,7 @@ Um ein SVG später zu ändern, setze den Cursor in einen `svg-studio`-Block oder
 
 ## Kommandozeile
 
-Das Plugin meldet Befehle am Obsidian-CLI an (in den allgemeinen Einstellungen von Obsidian einzuschalten). Die Befehle brauchen Obsidian ab 1.12.2 (das Plugin braucht ohnehin 1.15.1). Sie laufen als `obsidian <befehl>` gegen die laufende Desktop-App und antworten auf Englisch. In einem Vault, der nicht der Standard-Vault ist, erreicht sie nur `vault=<name>` **an erster Stelle**; ohne antwortet das CLI `Error: Command … not found`. Der Exit-Code des CLI ist auch bei Fehlern 0 und stderr leer; `obsidian-shell run` macht daraus Exit 20. Mit `format=json` kommt ein Umschlag für Skripte.
+Das Plugin meldet Befehle am Obsidian-CLI an (in den allgemeinen Einstellungen von Obsidian einzuschalten). Die Befehle brauchen Obsidian ab 1.12.2 (das Plugin braucht ohnehin 1.16.2). Sie laufen als `obsidian <befehl>` gegen die laufende Desktop-App und antworten auf Englisch. In einem Vault, der nicht der Standard-Vault ist, erreicht sie nur `vault=<name>` **an erster Stelle**; ohne antwortet das CLI `Error: Command … not found`. Der Exit-Code des CLI ist auch bei Fehlern 0 und stderr leer; `obsidian-shell run` macht daraus Exit 20. Mit `format=json` kommt ein Umschlag für Skripte.
 
 | Befehl | Parameter | Wirkung |
 |---|---|---|
