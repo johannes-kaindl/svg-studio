@@ -134,6 +134,16 @@ const PUNKTE = [
   "rest10b-angebotenes-ziel-waehrend-uebernehmen",
   "rest11-folgerunde-nach-namen-vergeben",
   "grosse-datei-oeffnet",
+  "block-mindestgroesse-240",
+  "weisser-hintergrund-einstellung",
+  "einbettung-zu-block-loeschen-nach-rueckfrage",
+  "einbettung-zu-block-bleibt-bei-zweitverweis",
+  "block-zu-datei",
+  "mermaid-entwurf-ohne-modell",
+  "verlauf-ab-werk-aus",
+  "verlauf-eintrag-und-dialog",
+  "skizzenfenster-draw-sketch",
+  "skizzenfenster-ueber-bild",
   "mobil-emulation",
   "mobil-trefflaeche-44px",
   "mobil-pruefliste-trefflaeche-44px",
@@ -2459,6 +2469,212 @@ async function punktMobil(): Promise<void> {
 
 // ── Hauptlauf ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
+// ── Welle 50: Blockgröße, Hintergrund, Umwandeln, Mermaid, Verlauf, Skizzenfenster ─────────────────────────────────────────────────────
+
+const befehl = (id: string): Promise<boolean> => cdp.evaluate<boolean>(`return app.commands.executeCommandById(${q(`${PLUGIN_ID}:${id}`)}) === true;`);
+const meldungen = (): Promise<string[]> => cdp.evaluate<string[]>(`return Array.from(document.querySelectorAll(".notice")).map((n) => (n.textContent || "").trim());`);
+const gibtDatei = (path: string): Promise<boolean> => cdp.evaluate<boolean>(`return app.vault.getAbstractFileByPath(${q(path)}) !== null;`);
+const KLEIN = (w: number, h: number): string => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}"><rect x="1" y="1" width="${w - 2}" height="${h - 2}" fill="tomato"/></svg>`;
+
+/** Fenstermaße und Stil eines Skizzenfensters; `null`, wenn keines offen ist. */
+const SKIZZE_JS = `
+  const m = document.querySelector(".modal.okit-sketch-modal");
+  if (!m) return null;
+  const r = m.getBoundingClientRect();
+  const bar = m.querySelector(".okit-sketch-toolbar");
+  const st = m.querySelector(".okit-sketch-stage");
+  const b = st ? st.getBoundingClientRect() : null;
+  return { breite: Math.round(r.width), hoehe: Math.round(r.height), fenster: [innerWidth, innerHeight], leiste: bar ? getComputedStyle(bar).display : null,
+    buehne: b ? [Math.round(b.width), Math.round(b.height)] : null, knoepfe: m.querySelectorAll(".okit-sketch-btn").length };
+`;
+interface Skizze { breite: number; hoehe: number; fenster: number[]; leiste: string | null; buehne: number[] | null; knoepfe: number }
+const skizzeGestylt = (z: Skizze | null): boolean => z !== null && z.leiste === "flex" && z.breite >= (z.fenster[0] ?? 0) * 0.9 && (z.buehne?.[0] ?? 0) > 300 && (z.buehne?.[1] ?? 0) > 200;
+async function bildW50(name: string): Promise<void> {
+  if (bilderDir !== null) await bildSchreiben(name, await capture(cdp));
+}
+async function schliesseSkizze(): Promise<void> {
+  await klick(`document.querySelector(".okit-sketch-modal button.mod-warning")`);
+  await sleep(400);
+  if (await cdp.evaluate<boolean>(`return document.querySelectorAll(".modal-container .modal").length > 1;`)) {
+    await cdp.evaluate(`const m = Array.from(document.querySelectorAll(".modal-container .modal")).at(-1); const b = Array.from(m.querySelectorAll("button")).find((x) => /discard/i.test(x.textContent || "")); if (b) b.click(); return true;`);
+    await sleep(400);
+  }
+}
+
+async function punktWelle50(): Promise<void> {
+  await lauf("block-mindestgroesse-240", async () => {
+    await raeume();
+    const befunde: string[] = [];
+    let gut = true;
+    for (const [w, h] of [[22, 12], [12, 22]] as const) {
+      for (const mode of ["preview", "source"] as const) {
+        await oeffneNotiz(`${SMOKE_PRAEFIX}klein-${w}-${mode}.md`, `Text\n\n\`\`\`svg-studio\n${KLEIN(w, h)}\n\`\`\`\n\nEnde\n`, mode);
+        await setzeCursor(`${SMOKE_PRAEFIX}klein-${w}-${mode}.md`, 0);
+        const m = await pollUntil<{ w: number; h: number }>(cdp, `const i = Array.from(document.querySelectorAll(".workspace-leaf.mod-active .svg-studio-img")).find((e) => e.getBoundingClientRect().width > 0); if (!i || !i.complete) return null; const r = i.getBoundingClientRect(); return { w: Math.round(r.width), h: Math.round(r.height) };`, 6000, 150);
+        befunde.push(`${w}×${h} ${mode}: ${m === null ? "kein Bild" : `${m.w}×${m.h} px`}`);
+        if (m === null || Math.max(m.w, m.h) < 240) gut = false;
+      }
+      await bildW50(`w50-klein-${w}x${h}`);
+    }
+    record("block-mindestgroesse-240", gut, befunde.join(" · "));
+  });
+
+  await lauf("weisser-hintergrund-einstellung", async () => {
+    const einmal = async (v: "white" | "none"): Promise<string[]> => {
+      await raeume();
+      await setPluginSetting(cdp, PLUGIN_ID, "svgBackground", v);
+      await oeffneNeuesPanel();
+      stub.antworten([ANTWORT_ERZEUGEN]);
+      const z = await frage(PROMPT_ERZEUGEN);
+      await sleep(400);
+      return (await snap())?.svgIds ?? z.svgIds ?? [];
+    };
+    try {
+      const weiss = await einmal("white");
+      await bildW50("w50-hintergrund-weiss");
+      const ohne = await einmal("none");
+      record("weisser-hintergrund-einstellung", weiss.includes("background") && ohne.length > 0 && !ohne.includes("background"), `ids mit „Weiß“ ${q(weiss)} · mit „Ohne“ ${q(ohne)}`);
+    } finally { await setPluginSetting(cdp, PLUGIN_ID, "svgBackground", "none"); }
+  });
+
+  const svgDatei = `${SMOKE_PRAEFIX}wandel.svg`;
+  const wandel = async (notiz: string, zweit: boolean): Promise<void> => {
+    await raeume();
+    await schreibe(svgDatei, KLEIN(40, 20));
+    if (zweit) await schreibe(`${SMOKE_PRAEFIX}zweitverweis.md`, `![[${svgDatei}]]\n`);
+    await oeffneNotiz(notiz, `Vorher\n\n![[${svgDatei}]]\n\nNachher\n`, "source");
+    await pollUntil(cdp, `const t = app.metadataCache.resolvedLinks[${q(zweit ? `${SMOKE_PRAEFIX}zweitverweis.md` : notiz)}]; return t && t[${q(svgDatei)}] ? true : null;`, 8000, 200);
+    await setzeCursor(notiz, 2);
+    if (!(await befehl("embed-to-block"))) throw new Vorbedingung("Befehl embed-to-block ist nicht verfügbar");
+  };
+
+  await lauf("einbettung-zu-block-loeschen-nach-rueckfrage", async () => {
+    const notiz = `${SMOKE_PRAEFIX}zublock.md`;
+    await wandel(notiz, false);
+    const d1 = await warteDialog(6000);
+    const da1 = await gibtDatei(svgDatei);
+    await bildW50("w50-loeschen-rueckfrage");
+    await dialogKlick(/keep file/i);
+    await sleep(500);
+    const behalten = await gibtDatei(svgDatei);
+    const text1 = (await notizText(notiz)) ?? "";
+    await wandel(notiz, false);
+    await warteDialog(6000);
+    await dialogKlick(/delete file/i);
+    await sleep(800);
+    const weg = !(await gibtDatei(svgDatei));
+    record("einbettung-zu-block-loeschen-nach-rueckfrage",
+      d1 !== null && da1 && behalten && weg && text1.includes("```svg-studio") && !text1.includes(`![[${svgDatei}]]`),
+      `Dialog ${q(d1?.title)} Knöpfe ${q(d1?.buttons)} · Datei vor der Antwort da ${da1} · nach „Keep file“ da ${behalten} · nach „Delete file“ weg ${weg} · Block in der Notiz ${text1.includes("```svg-studio")}`);
+  });
+
+  await lauf("einbettung-zu-block-bleibt-bei-zweitverweis", async () => {
+    const notiz = `${SMOKE_PRAEFIX}zublock2.md`;
+    await wandel(notiz, true);
+    const d = await warteDialog(2500);
+    const m = await meldungen();
+    const da = await gibtDatei(svgDatei);
+    const text = (await notizText(notiz)) ?? "";
+    record("einbettung-zu-block-bleibt-bei-zweitverweis", d === null && da && text.includes("```svg-studio") && m.some((x) => x.includes("stays")),
+      `Dialog ${q(d?.title ?? null)} · Datei da ${da} · Meldungen ${q(m)}`);
+  });
+
+  await lauf("block-zu-datei", async () => {
+    await raeume();
+    const notiz = `${SMOKE_PRAEFIX}zudatei.md`;
+    await oeffneNotiz(notiz, `Vorher\n\n\`\`\`svg-studio\n${KLEIN(40, 20)}\n\`\`\`\n\nNachher\n`, "source");
+    await setzeCursor(notiz, 3);
+    const vor = await anhaenge();
+    if (!(await befehl("block-to-file"))) throw new Vorbedingung("Befehl block-to-file ist nicht verfügbar");
+    await sleep(1200);
+    const neu = (await anhaenge()).filter((p) => !vor.includes(p));
+    const text = (await notizText(notiz)) ?? "";
+    const name = neu[0]?.split("/").pop() ?? "";
+    record("block-zu-datei", neu.length === 1 && name.endsWith(".svg") && text.includes(`![[${name}]]`) && !text.includes("```svg-studio"), `neu ${q(neu)} · Einbettung ${text.includes(`![[${name}]]`)} · Block noch da ${text.includes("```svg-studio")}`);
+  });
+
+  await lauf("mermaid-entwurf-ohne-modell", async () => {
+    await raeume();
+    const notiz = `${SMOKE_PRAEFIX}mermaid.md`;
+    await oeffneNotiz(notiz, "Plan\n\n```mermaid\nflowchart LR\n  A[Teig] --> B[Ofen]\n```\n", "source");
+    await setzeCursor(notiz, 3);
+    stub.loescheMitschnitt();
+    if (!(await befehl("mermaid-to-svg"))) throw new Vorbedingung("Befehl mermaid-to-svg ist nicht verfügbar");
+    const s = await warteSnap((x) => x.rounds === 1 && !x.previewHidden && x.svgIds !== null, 15000);
+    await sleep(600);
+    const text = (await notizText(notiz)) ?? "";
+    await bildW50("w50-mermaid-entwurf");
+    record("mermaid-entwurf-ohne-modell", s !== null && chatAnfragen().length === 0 && text.includes("```mermaid") && s.acceptDisabled === false,
+      `Runden ${s?.rounds} · Vorschau-ids ${s?.svgIds?.length} · Chat-Anfragen ${chatAnfragen().length} · Mermaid-Block bleibt ${text.includes("```mermaid")} · Status ${q(s?.status)}`);
+  });
+
+  const VERLAUF = "SVG Studio/History";
+  const verlaufDateien = (): Promise<string[]> => cdp.evaluate<string[]>(`const a = app.vault.adapter; if (!(await a.exists(${q(VERLAUF)}))) return []; return (await a.list(${q(VERLAUF)})).files;`);
+  const knopfSichtbar = (): Promise<boolean> => cdp.evaluate<boolean>(`const b = document.querySelector(".okit-prompt-history"); return !!b && b.getBoundingClientRect().width > 0;`);
+
+  await lauf("verlauf-ab-werk-aus", async () => {
+    await raeume();
+    const ab = await cdp.evaluate<number>(`const d = await app.plugins.plugins[${q(PLUGIN_ID)}].loadData(); return d && d.historyKeep ? d.historyKeep : 0;`);
+    await oeffneNeuesPanel();
+    const sichtbar = await knopfSichtbar();
+    stub.antworten([ANTWORT_ERZEUGEN]);
+    await frage(PROMPT_ERZEUGEN);
+    await sleep(700);
+    const dateien = await verlaufDateien();
+    await befehl("open-history");
+    await sleep(700);
+    const m = await meldungen();
+    record("verlauf-ab-werk-aus", ab === 0 && !sichtbar && dateien.length === 0 && m.some((x) => x.includes("history is off")), `historyKeep ${ab} · Knopf sichtbar ${sichtbar} · Dateien ${dateien.length} · Meldungen ${q(m)}`);
+  });
+
+  await lauf("verlauf-eintrag-und-dialog", async () => {
+    await raeume();
+    try {
+      await setPluginSetting(cdp, PLUGIN_ID, "historyKeep", 10);
+      await oeffneNeuesPanel();
+      stub.antworten([ANTWORT_ERZEUGEN]);
+      await frage(PROMPT_ERZEUGEN);
+      await sleep(1000);
+      const dateien = await verlaufDateien();
+      const sichtbar = await knopfSichtbar();
+      await befehl("open-history");
+      const z = await pollUntil<{ zeilen: number; titel: string; display: string; knoepfe: number }>(cdp, `const r = document.querySelector(".prompt .okit-chat-archive-row"); if (!r) return null; return { zeilen: document.querySelectorAll(".prompt .okit-chat-archive-row").length, titel: (r.querySelector(".okit-chat-archive-title").textContent || "").trim(), display: getComputedStyle(r).display, knoepfe: r.querySelectorAll("button").length };`, 6000, 150);
+      await bildW50("w50-verlauf-dialog");
+      await cdp.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
+      await cdp.send("Input.dispatchKeyEvent", { type: "keyUp", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
+      record("verlauf-eintrag-und-dialog", dateien.length === 1 && sichtbar && z !== null && z.zeilen === 1 && z.display === "flex" && z.titel !== "", `Dateien ${q(dateien)} · Knopf sichtbar ${sichtbar} · Dialog ${q(z)}`);
+    } finally {
+      await setPluginSetting(cdp, PLUGIN_ID, "historyKeep", 0);
+      await cdp.evaluate(`const a = app.vault.adapter; if (await a.exists(${q(VERLAUF)})) await a.rmdir(${q(VERLAUF)}, true); return true;`);
+    }
+  });
+
+  await lauf("skizzenfenster-draw-sketch", async () => {
+    await raeume();
+    await oeffneNeuesPanel();
+    if (!(await klick(`document.querySelector(".okit-prompt-images-sketch")`))) throw new Vorbedingung("„Draw sketch“ nicht klickbar");
+    const z = await pollUntil<Skizze>(cdp, SKIZZE_JS, 6000, 150);
+    await sleep(400);
+    await bildW50("w50-skizze-draw-sketch");
+    if (z !== null) await schliesseSkizze();
+    record("skizzenfenster-draw-sketch", skizzeGestylt(z), q(z));
+  });
+
+  await lauf("skizzenfenster-ueber-bild", async () => {
+    await raeume();
+    await oeffneNeuesPanel();
+    stub.antworten([ANTWORT_ERZEUGEN]);
+    await frage(PROMPT_ERZEUGEN);
+    await bildW50("w50-panel-mit-bildknoepfen");
+    if (!(await klick(`Array.from(document.querySelectorAll(".svg-studio-picture-actions button")).find((b) => /draw over/i.test(b.textContent || ""))`))) throw new Vorbedingung("„Draw over this picture“ nicht klickbar");
+    const z = await pollUntil<Skizze>(cdp, SKIZZE_JS, 8000, 150);
+    await sleep(500);
+    await bildW50("w50-skizze-ueber-bild");
+    if (z !== null) await schliesseSkizze();
+    record("skizzenfenster-ueber-bild", skizzeGestylt(z), q(z));
+  });
+}
+
 async function main(): Promise<void> {
   const args = parseArgs(process.argv.slice(2));
   if (args.has("setup")) {
@@ -2540,6 +2756,7 @@ async function main(): Promise<void> {
     await punktPruefliste();
     await punktFelder();
     await punktGrosseDatei();
+    await punktWelle50();
 
     if (gewaehlt("rest11-folgerunde-nach-namen-vergeben")) skipped("rest11-folgerunde-nach-namen-vergeben", "nur von Hand prüfbar: eine Folgerunde nach „Namen vergeben“ braucht ein Modell, das auf den neu vergebenen ids aufbaut, und eine Handänderung dazwischen; der Stub belegt das nicht (C4-Rest 11, mit Johannes durchspielen)");
     if (gewaehlt("mobil-geraet-tastatur")) skipped("mobil-geraet-tastatur", "am Gerät zu messen (iPhone, Web-Inspektor, Tastatur offen): Auftrag des Masters, Plan „Mobil am Gerät“ M4 bis M6; die Emulation hat keine Bildschirmtastatur");
