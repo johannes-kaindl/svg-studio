@@ -109,6 +109,7 @@ const PUNKTE = [
   "k9-hinweis-knopf-aus-dem-editor",
   "c4f-editor-angaben-entfernen",
   "c4f-namen-vergeben",
+  "c4f-namen-vergeben-datei-geaendert",
   "c4f-reparieren",
   "c4g-nichtzeichen-im-attribut",
   "laufzeit-marke-verhindert-wiederholung",
@@ -1906,6 +1907,23 @@ async function punktBestand(): Promise<void> {
     const ids = (text.match(/ id="[^"]*"/g) ?? []).length;
     const byteTreu = text.replace(/ id="[^"]*"/g, "") === fixtur("unbenannt.svg");
     record("c4f-namen-vergeben", runde !== null && r.ok && ids === 3 && byteTreu, `Karte ${q(karte.notices.map((n) => n.text))} · Runde ${q(runde?.labels)} · Übernehmen ${r.ok ? "ok" : q(r.snap.status)} · ${ids} ids in der Datei · ohne die neuen ids Byte für Byte der Ausgang: ${byteTreu}`);
+  });
+  // C4 Punkt 7: die Datei ändert sich zwischen Hinweis und Klick; Übernehmen rechnet gegen den Text von jetzt, die Handänderung bleibt.
+  await lauf("c4f-namen-vergeben-datei-geaendert", async () => {
+    await raeume();
+    await stelleFixturenHer();
+    await oeffneDateiImPanel("unbenannt.svg");
+    if ((await warteSnap((s) => s.notices.some((n) => /no name/i.test(n.text)), 8000)) === null) throw new Vorbedingung("Keine Karte „ohne Namen“");
+    const geaendert = fixtur("unbenannt.svg").replace("</svg>", '<rect x="1" y="1" width="3" height="3"/>\n</svg>');
+    await schreibe("unbenannt.svg", geaendert);
+    await sleep(800);
+    if (!(await klickText(".svg-studio-notice", /Assign names/))) throw new Vorbedingung("Knopf „Assign names“ nicht klickbar");
+    const runde = await warteSnap((s) => s.rounds === 1, 8000);
+    const r = await uebernimm();
+    const text = (await liesDatei("unbenannt.svg")) ?? "";
+    const ids = (text.match(/ id="[^"]*"/g) ?? []).length;
+    const byteTreu = text.replace(/ id="[^"]*"/g, "") === geaendert;
+    record("c4f-namen-vergeben-datei-geaendert", runde !== null && r.ok && ids === 4 && byteTreu, `Runde ${q(runde?.labels)} · Übernehmen ${r.ok ? "ok" : q(r.snap.status)} · ${ids} ids · ohne die neuen ids Byte für Byte der geänderte Stand: ${byteTreu}`);
   });
   await lauf("c4f-reparieren", async () => {
     await raeume();
