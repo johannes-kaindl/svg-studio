@@ -1,10 +1,10 @@
 {
   "sources": {
     "obsidian-kit": {
-      "ref": "0.160.0"
+      "ref": "411c35d35"
     },
     "code-kit": {
-      "ref": "0.131.0"
+      "ref": "0.133.0"
     }
   },
   "targets": [
@@ -91,7 +91,19 @@
         "loopback",
         "race-abort",
         "review-rounds",
-        "round-protocol"
+        "round-protocol",
+        "chat-archive",
+        "chat-archive-store",
+        "chat-archive-strings",
+        "chat-history",
+        "crop",
+        "freehand",
+        "history",
+        "json-value",
+        "local-stamp",
+        "sketch-svg",
+        "sketch-view",
+        "stroke"
       ]
     },
     {
@@ -132,7 +144,19 @@
         "unknown-overrides",
         "link-sources",
         "shared-settings",
-        "endpoint-origin"
+        "endpoint-origin",
+        "visible-path",
+        "describe-provider",
+        "drawpad-provider",
+        "image-gen-provider",
+        "image-generation-api",
+        "image-message",
+        "ocr-provider",
+        "pseudonymizer-source",
+        "tasknotes-provider",
+        "tasknotes-source",
+        "tool-provider",
+        "vault-crews-source"
       ],
       "rewrite": [
         [
@@ -243,7 +267,28 @@
         "shared-settings",
         "external-settings",
         "round-review",
-        "round-run"
+        "round-run",
+        "capability-apis",
+        "chat-archive-dialog",
+        "chat-archive-settings",
+        "device-store",
+        "file-dialog",
+        "mermaid-svg",
+        "model-image",
+        "number-setting",
+        "prompt-history",
+        "prompt-history-types",
+        "prompt-images",
+        "prompt-images-types",
+        "setting-status",
+        "sketch-device",
+        "sketch-host",
+        "sketch-modal",
+        "sketch-request",
+        "sketch-strings",
+        "sketch-surface",
+        "sketch-types",
+        "chat-archive-css"
       ],
       "rewrite": [
         [
@@ -309,7 +354,8 @@
         "quality",
         "render-guard",
         "session",
-        "settings"
+        "settings",
+        "background-fill"
       ],
       "rewrite": [
         [
@@ -343,7 +389,13 @@
         "read-target",
         "render-block",
         "settings-tab",
-        "export-pdf"
+        "export-pdf",
+        "cli-run",
+        "cli-target",
+        "convert",
+        "history",
+        "mermaid",
+        "vision"
       ],
       "rewrite": [
         [
