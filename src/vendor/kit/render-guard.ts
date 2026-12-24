@@ -1,4 +1,4 @@
-// vendored from code-kit@0.131.0, src/ts/web/render-guard.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from code-kit@0.142.0, src/ts/web/render-guard.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /** Watchdog around a risky drawing: sets a crash mark before, watches the main thread afterwards. List: `pure/render-marks`, store: `web/render-mark-store`.
  *
  *  Flow per picture: `begin` writes the mark (the store starts the durable write before the caller sets `src`); after `load` the caller calls `settle`, and

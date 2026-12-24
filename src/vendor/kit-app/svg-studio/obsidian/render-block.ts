@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.160.0, src/apps/svg-studio/obsidian/render-block.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.164.9, src/apps/svg-studio/obsidian/render-block.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // ```svg-studio-Block als Bild (Spec § 5.3): in der Notiz läuft nie ein Skript, und kein `<style>` wirkt auf Obsidian, weil das SVG als `<img>` mit Data-URL
 // steht. Es kommt NIE Markup aus dem Quelltext in den DOM: bei Ablehnung steht eine Liste der Probleme, kein Bild.
 import { setIcon } from "obsidian";
@@ -52,14 +52,21 @@ function textButton(parent: HTMLElement, cls: string, label: string, onClick: ()
 /** Eine feste Länge (Zahl, mit oder ohne Einheit); Prozent und Unbrauchbares nicht. */
 const FIXED_LENGTH = /^\s*\+?(?:\d+\.?\d*|\.\d+)(?:px|pt|pc|mm|cm|in|em|ex)?\s*$/i;
 
-/** Die Breite der `viewBox` als Text, wenn das SVG keine feste Größe trägt (so schreiben Modelle: nur `viewBox`, oder `width="100%" height="100%"`): ein Bild ohne eigene Größe in einem `inline-block` mit
+/** Kleinste Kantenlänge (CSS-Pixel), die die LÄNGERE Seite eines Bildes ohne eigene Größe bekommt: eine `viewBox` von 22 × 12 ergäbe sonst ein 22 px breites, unlesbares Bild (gemeldet 2026-12-23). */
+export const MIN_LONG_SIDE = 240;
+
+/** Die anzuzeigende Breite in CSS-Pixeln, wenn das SVG keine feste Größe trägt (so schreiben Modelle: nur `viewBox`, oder `width="100%" height="100%"`): ein Bild ohne eigene Größe in einem `inline-block` mit
  *  `max-width: 100%` wird 0 px breit und ist unsichtbar (gemessen im Bild-Lauf 2026-11-05, 0 statt 272 px; Prozentangaben zählen für Chromium nicht als Größe des Bildes, gemessen 0 px). Eine feste `width` oder
- *  `height` genügt dagegen, das Seitenverhältnis der viewBox liefert den Rest. Die Breite der viewBox gilt als CSS-Pixel, `max-width: 100%` begrenzt sie. `null`, wenn nichts zu setzen ist. */
+ *  `height` genügt dagegen, das Seitenverhältnis der viewBox liefert den Rest. Die Breite der viewBox gilt als CSS-Pixel, ist die längere Seite kleiner als `MIN_LONG_SIDE`, wird gleichmäßig vergrößert;
+ *  `max-width: 100%` begrenzt nach oben. `null`, wenn nichts zu setzen ist. */
 function viewBoxWidth(svg: Element): string | null {
   if (FIXED_LENGTH.test(svg.getAttribute("width") ?? "") || FIXED_LENGTH.test(svg.getAttribute("height") ?? "")) return null;
   const parts = (svg.getAttribute("viewBox") ?? "").trim().split(/[\s,]+/).map(Number);
   const w = parts[2];
-  return parts.length === 4 && parts.every(Number.isFinite) && w !== undefined && w > 0 && (parts[3] ?? 0) > 0 ? String(w) : null;
+  const h = parts[3];
+  if (parts.length !== 4 || !parts.every(Number.isFinite) || w === undefined || h === undefined || w <= 0 || h <= 0) return null;
+  const scale = Math.max(1, MIN_LONG_SIDE / Math.max(w, h));
+  return String(Math.round(w * scale * 100) / 100);
 }
 
 export function renderSvgBlock(source: string, el: HTMLElement, o: RenderBlockOptions): "image" | "held" | "error" {

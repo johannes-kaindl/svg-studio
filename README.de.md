@@ -32,6 +32,9 @@ Ein Sprachmodell schreibt das SVG, SVG Studio hält es exakt. Das SVG selbst ist
 
 - **Als PNG, JPG oder PDF speichern** — über das Kontextmenü einer `.svg`-Datei oder die Befehle *SVG als PNG / JPG / PDF speichern* (offene Datei, Block am Cursor oder Einbettung). Das Ergebnis liegt neben der Notiz, eine vorhandene Datei wird nie überschrieben. Bei PNG und JPG ist die längere Seite mindestens 1024 px, größere Zeichnungen behalten ihre Maße, JPG bekommt weißen Hintergrund. Eine PDF-Seite hat genau die Maße der Zeichnung (96 px je Zoll): am Desktop als Vektor, am Mobilgerät als Bild mit 300 dpi (bei sehr großen Zeichnungen weniger). Ein SVG ohne Breite und Höhe oder `viewBox` hat keine Seitengröße und wird nicht als PDF gespeichert. Der Export über die Kommandozeile schreibt PNG, JPG und PDF.
 - **Übernehmen als Datei oder Block** — ein neues SVG wird zur Datei im Anhangordner (mit Link am Cursor) oder zum Codeblock in der Notiz.
+- **Aus einem Bild** — gib deinem Auftrag ein Foto oder eine gezeichnete Skizze mit, zeichne über das aktuelle Bild oder lass das Modell es ansehen und verbessern. Dafür braucht es ein Modell, das Bilder liest.
+- **Ohne Modell** — mach aus dem Mermaid-Diagramm am Cursor einen SVG-Entwurf, oder verwandle eine eingebettete SVG-Datei in einen Codeblock und zurück (die Datei wird nur nach Rückfrage gelöscht und nur, wenn nichts sonst sie benutzt).
+- **Eigener Stil und Verlauf** — optionale Stilvorgaben gehen bei Erzeugen und Ändern mit; ein optionaler Auftrags-Verlauf (ab Werk aus) behält, was du gefragt hast.
 
 ## Voraussetzungen
 
@@ -73,8 +76,11 @@ Um ein SVG später zu ändern, setze den Cursor in einen `svg-studio`-Block oder
 
 | Einstellung | Wirkung | Standard |
 |---|---|---|
-| Neues SVG übernehmen als | Wohin **Übernehmen** ein neu erzeugtes SVG legt: Datei im Anhangordner, Codeblock am Cursor oder jedes Mal fragen. | Datei im Anhangordner |
+| Neues SVG übernehmen als | Welcher Knopf beim Übernehmen eines neuen SVG der Hauptknopf ist: Datei im Anhangordner oder Codeblock am Cursor. Beide bleiben verfügbar. | Datei im Anhangordner |
 | SVG in Notizen automatisch anzeigen | Aus: statt des Bildes ein Knopf, damit sich ein Bild, das Obsidian einfriert, bearbeiten oder entfernen lässt, ohne es zu öffnen. | An |
+| Stilvorgaben | Farben, Strichstärken, Schrift. Werden beim Erzeugen und Ändern nur mitgeschickt, wenn hier etwas steht. | leer |
+| Hintergrund in neuen Bildern | „Weiß“ setzt eine weiße Fläche in jedes neue Bild; sie ist Teil des SVG. | Ohne |
+| Auftrags-Verlauf | Wie viele Aufträge aufbewahrt werden und in welchem Ordner. | aus |
 | Sprachmodell | Endpunkt, Modell und Anfrageeinstellungen (aus LLM Endpoint Manager, wenn installiert). | — |
 
 ## Kommandozeile
@@ -89,8 +95,12 @@ Das Plugin meldet Befehle am Obsidian-CLI an (in den allgemeinen Einstellungen v
 | `svg-studio:export` | `path=` oder `file=`; `as=png`, `as=jpg` oder `as=pdf` (Pflicht); `dry-run` | Schreibt ein Bild oder ein einseitiges PDF neben die SVG-Datei, unter einem freien Namen; nichts wird überschrieben |
 | `svg-studio:assign-names` | `path=` oder `file=`; `limit=`; `dry-run` | Nur Vorschau: welche Elemente einen Namen bekämen |
 | `svg-studio:strip-editor-data` | `path=` oder `file=`; `limit=`; `dry-run` | Nur Vorschau: wie die Editor-Angaben entfernt würden |
+| `svg-studio:create` | `instruction=` (Pflicht); `dry-run` | Startet einen Modelllauf für ein neues SVG |
+| `svg-studio:refine` | `path=` oder `file=`; `instruction=` (Pflicht); `block=`; `dry-run` | Startet einen Modelllauf, der dieses SVG ändert |
+| `svg-studio:repair` | `path=` oder `file=`; `block=`; `dry-run` | Startet einen Modelllauf, der ein vom Bereiniger abgelehntes SVG repariert |
+| `svg-studio:cancel-run` | `dry-run` | Bricht den laufenden Lauf ab |
 
-Angewendet wird nur im Panel: Die beiden Vorschau-Befehle antworten ohne `dry-run` mit `needs-review`. Kein Befehl ruft ein Modell. Der Probelauf des Exports zeichnet nicht, ein zu großes oder zu aufwendiges Bild lehnt erst der echte Aufruf ab. `svg-studio`-Blöcke in Notizen sind vom CLI aus nicht ansprechbar. Keine Antwort trägt eine Endpunkt-Adresse, einen Schlüssel, einen Auftragstext oder eine Modellantwort.
+Angewendet wird nur im Panel: Die beiden Vorschau-Befehle antworten ohne `dry-run` mit `needs-review`. `create`, `refine` und `repair` schicken eine Anfrage an dein Modell und antworten, sobald der Lauf gestartet ist; das Ergebnis ist eine Runde im SVG Studio, in den Vault wird nichts geschrieben. Der Probelauf des Exports zeichnet nicht, ein zu großes oder zu aufwendiges Bild lehnt erst der echte Aufruf ab. Mit `block=<n>` ist das Ziel eine Notiz, gemeint ist ihr n-ter `svg-studio`-Block. Ein im Panel gewähltes Bild geht nie vom CLI aus an ein Modell. Keine Antwort trägt eine Endpunkt-Adresse, einen Schlüssel, einen Auftragstext oder eine Modellantwort.
 
 ## So funktioniert es
 

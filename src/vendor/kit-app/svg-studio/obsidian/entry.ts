@@ -1,12 +1,13 @@
-// vendored from obsidian-kit@0.160.0, src/apps/svg-studio/obsidian/entry.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.164.9, src/apps/svg-studio/obsidian/entry.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Einstiege (Spec § 7.1): welche Stelle meint der Nutzer, wenn er „SVG bearbeiten“ wählt? Die aktive `.svg`-Datei; sonst im Quellmodus der Block am
 // Cursor oder die `![[….svg]]`-Einbettung am Cursor. Im Lesemodus gibt es keinen Cursor (und `view.editor` zeigt dort nicht den angezeigten Puffer):
 // dort ist die Antwort `null`, der Weg läuft über den Knopf am Block bzw. an der Einbettung.
-import { MarkdownView, TFile, type App, type Plugin } from "obsidian";
+import { TFile, type App, type Plugin } from "obsidian";
 import type { Target } from "../../../kit/panel-session";
 import { findFenceAt } from "../../../kit/fences";
 import { resolveLinkTarget } from "../../../kit-obsidian/resolve-link";
 import { t } from "../strings";
+import { mainMarkdownView } from "../../../kit-obsidian/main-markdown-view";
 
 export const BLOCK_LANG = "svg-studio";
 
@@ -23,10 +24,11 @@ export function fileTarget(file: TFile): Target {
 export function targetFromContext(app: App): Target | null {
   const active = app.workspace.getActiveFile();
   if (isSvg(active)) return fileTarget(active);
-  const view = app.workspace.getActiveViewOfType(MarkdownView);
-  const note = view?.file;
-  if (!view || !note || view.getMode() !== "source") return null;
-  const editor = view.editor;
+  // Auch mit Fokus in der Seitenleiste gemeint ist die Notiz daneben (Kit `mainMarkdownView`; `editor` gibt es nur im Bearbeiten-Modus).
+  const main = mainMarkdownView(app);
+  if (!main?.editor) return null;
+  const note = main.file;
+  const editor = main.editor;
   const cursor = editor.getCursor();
   const fence = findFenceAt(editor.getValue(), cursor.line);
   if (fence !== null && fence.lang === BLOCK_LANG) {

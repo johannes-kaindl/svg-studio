@@ -1,4 +1,4 @@
-// vendored from code-kit@0.131.0, src/ts/pure/review-rounds.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from code-kit@0.142.0, src/ts/pure/review-rounds.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /** Rounds with a decision per entry: a model proposes changes, each can be accepted, rejected or commented, and accepting the
  *  session applies what was accepted to the text that is there NOW. The format is the caller's (`RoundEngine<E>`: how two texts
  *  differ and how entries are applied); this module owns the round bookkeeping.
@@ -144,13 +144,15 @@ export function decisionOf<E, Rule extends string>(r: { body: RoundBody<E, Rule>
 /** One round of the chain applied to the current text. A whole text and a rule with followers depend on the text they saw. */
 function applyChained<E, Art extends string, Rule extends string, P extends RoundProblem>(
   engine: RoundEngine<E, Rule, P>, s: ReviewSession<E, Art, Rule>, text: string | null, r: ReviewRound<E, Art, Rule>, index: number,
+  framed: ((t: string) => string) | null,
 ): RoundStep<Problem<P>> {
   const base = baseTextOfRound(s, r);
   const b = r.body;
   if (b.form === "whole" && b.decision === "accepted" && text !== null && base !== null && !engine.sameStand(text, base)) {
     return stepFail("target-changed");
   }
-  if (b.form === "rule" && index !== s.rounds.active && text !== null && base !== null && !engine.sameStand(text, base)) {
+  if (b.form === "rule" && index !== s.rounds.active && text !== null && base !== null && !engine.sameStand(text, base)
+    && !(framed !== null && engine.sameStand(text, framed(base)))) {
     const conflict = engine.ruleConflict?.(b.rule, text, base) ?? null;
     if (conflict !== null) return { ok: false, problem: conflict };
   }
@@ -159,7 +161,32 @@ function applyChained<E, Art extends string, Rule extends string, P extends Roun
 
 const BOM = "\uFEFF";
 
-/** The text accepting writes: the accepted entries of all rounds up to the active one, in order, on the text that is current. */
+/** The line end of most lines of `text` (a tie counts as LF). **Decided (Welle 50):** an accepted whole-text round writes this one end on every line, so a
+ *  file with mixed ends comes out uniform; keeping each line's own end would need a line diff in the round core, and no user has reported such a file. */
+export function mainEol(text: string): "\n" | "\r\n" {
+  const crlf = text.split("\r\n").length - 1;
+  return crlf > text.split("\n").length - 1 - crlf ? "\r\n" : "\n";
+}
+
+/** `text` without the newlines it ends with. Cut from the back: a pattern anchored at the end is quadratic on a long run. */
+function withoutFinalNewlines(text: string): string {
+  let end = text.length;
+  while (end > 0 && text[end - 1] === "\n") end -= text[end - 2] === "\r" ? 2 : 1;
+  return text.slice(0, end);
+}
+
+/** The line ends and the final newline of `current`, which a whole text (a model answer) would change. */
+function inFrameOf(current: string, text: string): string {
+  if (current === "") return text;
+  const eol = mainEol(current);
+  const out = current.includes("\n") ? text.replace(/\r?\n/g, eol) : text;
+  if (!current.endsWith("\n")) return withoutFinalNewlines(out);
+  return out.endsWith("\n") ? out : out + eol;
+}
+
+/** The text accepting writes: the accepted entries of all rounds up to the active one, in order, on the text that is current.
+ *  The text of the last accepted whole-text round gets the line ends and the final newline of the current text; later rounds
+ *  work on that. */
 export function acceptText<E, Art extends string, Rule extends string, P extends RoundProblem>(
   engine: RoundEngine<E, Rule, P>, s: ReviewSession<E, Art, Rule>, current: string | null,
 ): RoundStep<Problem<P>> {
@@ -167,12 +194,25 @@ export function acceptText<E, Art extends string, Rule extends string, P extends
   if (!resolved.ok) return stepFail("chain-broken");
   if (resolved.chain.length === 0) return stepFail("nothing-to-apply");
   let text: string | null = current;
+  const replacing = [...resolved.chain].reverse().find((i) => {
+    const b = s.rounds.rounds[i]?.body;
+    return b?.form === "whole" && b.decision === "accepted";
+  });
+  let framed: ((t: string) => string) | null = null;
   for (const index of resolved.chain) {
     const round = s.rounds.rounds[index];
     if (round === undefined) return stepFail("chain-broken");
-    const step = applyChained(engine, s, text, round, index);
+    // A list round after the framed whole text was made on the unframed result: it is applied there and framed again.
+    const base = baseTextOfRound(s, round);
+    const onFrame = framed !== null && round.body.form === "list" && base !== null && text !== base && text === framed(base);
+    const raw = applyChained(engine, s, onFrame ? base : text, round, index, framed);
+    const step = raw.ok && onFrame && framed !== null ? { ok: true as const, text: framed(raw.text) } : raw;
     if (!step.ok) return { ok: false, problem: { ...step.problem, round: index + 1 } };
     text = step.text;
+    if (index === replacing && current !== null && text !== null) {
+      framed = (t) => inFrameOf(current, t);
+      text = framed(text);
+    }
   }
   if (text === null) return stepFail("nothing-to-apply");
   // A leading BOM of the file stays: a whole text would drop it.

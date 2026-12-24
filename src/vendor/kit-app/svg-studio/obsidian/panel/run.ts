@@ -1,14 +1,16 @@
-// vendored from obsidian-kit@0.160.0, src/apps/svg-studio/obsidian/panel/run.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.164.9, src/apps/svg-studio/obsidian/panel/run.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Der Lauf des Panels (Spec § 8 „In der Runde“): Erzeugen und Verfeinern mit Rückfrage bei ungültiger Antwort, dann eine Runde im Rundenmodell.
 // Formatgebunden (SVG); der Halter (Kit `panel-host`, in `main.ts` mit `run` verdrahtet) ruft ihn. Sampling (Modus `transform`, Temperatur 0,2, Denken aus, `max_tokens` 16384) setzt
 // die Verbindung in `main.ts`; hier steht nur, was zum Protokoll gehört.
 import { describeEntry } from "../../core/diff-labels";
+import type { SvgBackground } from "../../core/background-fill";
 import type { Problem } from "../../core/problem";
 import { svgAdapter, type AnswerFault, type GuardFn } from "../../core/protocol";
 import { svgFailureHint } from "../../core/quality";
 import { canRefine, type SvgSession } from "../../core/session";
 import { faultText, getLang, labelTexts, problemText, qualityTexts, t } from "../../strings";
-import type { Target } from "../../../../kit/panel-session";
+import { taskKind, type Target } from "../../../../kit/panel-session";
+import { withImages } from "../vision";
 import { checkSvg } from "../../../../kit/svg-guard";
 import type { LlmConnection } from "../../../../kit-obsidian/llm-connection";
 import { runRoundPrompt, runRoundRepair, type RoundRunStrings } from "../../../../kit-obsidian/round-run";
@@ -24,8 +26,16 @@ export interface SvgRunDeps {
   llm: Pick<LlmConnection, "complete" | "source">;
   readTargetText: (t: Target) => Promise<string | null>;
   guard?: GuardFn;
+  /** Einstellung „Bildhintergrund“, gelesen beim Lauf. */
+  background?: () => SvgBackground;
+  /** Einstellung „Stilvorgaben“, gelesen beim Lauf. */
+  styleHints?: () => string;
   /** Der Kontext, den das Modell am Endpunkt jetzt hat (Token), `null` wenn der Endpunkt ihn nicht nennt. Fehlt die Abhängigkeit oder wirft sie, wird nicht geprüft. */
   contextLimit?: () => Promise<number | null>;
+  /** Die Bilder des Auftrags als Daten-URLs (Bildwahl, Skizze, Selbstprüfung), gelesen beim Lauf. */
+  images?: () => readonly string[];
+  /** Die Verbindung mit der Fähigkeit „vision“; mit Bildern geht die Anfrage über sie. */
+  vision?: () => Pick<LlmConnection, "complete" | "source">;
 }
 
 /** Die Texte des Laufs in der Sprache der Oberfläche. Für die Reparatur gibt es keine Messung: kein Hinweis auf ein einfacheres Wort oder ein größeres Modell,
@@ -50,7 +60,7 @@ function runStrings(d: SvgRunDeps): RoundRunStrings<AnswerFault, Problem> {
 function roundDeps(d: SvgRunDeps) {
   const texts = labelTexts();
   const adapter = {
-    ...svgAdapter(d.guard ?? svgGuard, (e) => describeEntry(e, texts).title),
+    ...svgAdapter(d.guard ?? svgGuard, (e) => describeEntry(e, texts).title, { ...(d.background === undefined ? {} : { background: d.background() }), ...(d.styleHints === undefined ? {} : { styleHints: d.styleHints() }) }),
     // Elemente ohne `id` kann keine Änderungsliste ansprechen (Review-Fokus 5): es geht keine Anfrage hinaus.
     canRefine: (base: string): { ok: true } | { ok: false; reason: string } => {
       const can = canRefine(base);
@@ -61,7 +71,11 @@ function roundDeps(d: SvgRunDeps) {
 }
 
 export function runSvgPrompt(call: RunCall<SvgSession>, d: SvgRunDeps): Promise<RunResult<SvgSession>> {
-  return runRoundPrompt(call, roundDeps(d));
+  const images = d.images?.() ?? [];
+  if (images.length === 0) return runRoundPrompt(call, roundDeps(d));
+  // Mit Bild darf das Feld leer sein: dann sagt ein Satz, was mit dem Bild geschehen soll.
+  const instruction = call.instruction.trim() === "" ? t(taskKind(call.session) === "create" ? "vision.createDefault" : "vision.refineDefault") : call.instruction;
+  return runRoundPrompt({ ...call, instruction }, roundDeps({ ...d, llm: withImages(d.vision?.() ?? d.llm, images) }));
 }
 
 /** Reparatur am Bestand (Spec § 8): das fehlerhafte SVG samt Befund geht ans Modell, mit derselben Rückfrage wie beim Erzeugen; das Ergebnis ist eine Runde `repair`.

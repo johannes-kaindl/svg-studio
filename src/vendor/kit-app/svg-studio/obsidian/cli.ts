@@ -1,10 +1,9 @@
-// vendored from obsidian-kit@0.160.0, src/apps/svg-studio/obsidian/cli.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.164.9, src/apps/svg-studio/obsidian/cli.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Die Aktionen des Plugins am Obsidian-CLI (`svg-studio:<name>`), unter dem Vertrag des Kits (`cli-actions`).
 // Jede Aktion übersetzt Parameter in den Aufruf, den auch die Oberfläche macht, und dessen Ergebnis in eine Antwort; die Arbeit steht in
 // `panel/bestand.ts`, `export-image.ts`, `core/session.ts`, `core/format.ts` und `core/editor-metadata.ts`. Antworten sind Englisch und gehen nicht durch das i18n.
 // Anwenden bleibt in der Oberfläche: die Regelrunden („Namen vergeben“, „Editor-Angaben entfernen“) tragen `review`, geschrieben wird nur beim Export (neue Datei).
-import { cliTargetFile } from "../../../kit-obsidian/cli-actions";
-import type { App, TFile } from "obsidian";
+import type { TFile } from "obsidian";
 import { applyChanges, type SvgChange } from "../core/changes";
 import { stripEditorMetadata } from "../core/editor-metadata";
 import type { Problem } from "../core/problem";
@@ -15,7 +14,7 @@ import type { SvgStudioSettings } from "../core/settings";
 import type { PanelHost } from "../../../kit/panel-host";
 import type { Target } from "../../../kit/panel-session";
 import { checkSvg, type SvgProblem } from "../../../kit/svg-guard";
-import { CliActionError, cliCount, cliNumberParam, cliStateText, type CliOutcome } from "../../../kit/cli-contract";
+import { CliActionError, cliCount, cliLimit, cliRequiredChoiceParam, cliStateText, type CliOutcome } from "../../../kit/cli-contract";
 import type { CliAction, CliCall } from "../../../kit-obsidian/cli-actions";
 import { resolveExportPath } from "../../../kit-obsidian/export-output";
 import { planSvgImage, writeSvgImage, type ImageFormat, type ImagePlan } from "./export-image";
@@ -23,6 +22,8 @@ import { planSvgPdf, writeSvgPdf, type ExportPdfDeps, type PdfPlan } from "./exp
 import { bestandProblems } from "./panel/bestand";
 import { readTargetText } from "../../../kit-obsidian/panel-accept";
 import { BLOCK_LANG } from "./entry";
+import { BLOCK_PARAM, svgSource } from "./cli-target";
+import { lastRun, svgRunActions, type SvgCliControl } from "./cli-run";
 
 export interface SvgCliDeps {
   settings: () => SvgStudioSettings;
@@ -32,6 +33,8 @@ export interface SvgCliDeps {
   panelOpen: () => boolean;
   /** Für Tests: Zeichnen, Drucken und Schreiben des Bildes ohne Canvas und Druckansicht. */
   image?: Pick<ExportPdfDeps, "rasterize" | "write" | "print" | "desktop">;
+  /** Halter und Lauf für `create`, `refine`, `repair`; ohne sie gibt es diese Aktionen nicht. */
+  control?: SvgCliControl;
 }
 
 /** Was `svg-studio:status` zeigt: Schalter und Stand der Sitzung. Keine Endpunkt-Adresse, kein Schlüssel, kein Text aus Notizen, Aufträgen oder Antworten. */
@@ -47,25 +50,19 @@ export function cliState(d: SvgCliDeps): Record<string, unknown> {
     session_target: session.target.kind,
     offered_target_waiting: host.kept(),
     panel_open: d.panelOpen(),
+    ...(d.control === undefined ? {} : { last_run: lastRun.get(d.control) ?? "never" }),
     model: cliStateText(d.model()),
     local_endpoints: s.llm.endpoints.length,
     apply_new_svg_as: s.acceptAs,
+    image_background: s.svgBackground,
+    style_hints_set: s.styleHints.trim() !== "",
     show_status_bar: s.showStatusBar,
     show_svg_in_notes_automatically: s.autoShow,
   };
 }
 
-const LIMIT_PARAM = { name: "limit", value: "<n>", description: "At most this many entries per list (default 50)." };
-const limitOf = (call: CliCall): number => cliNumberParam(call.values, "limit", { fallback: 50, min: 1, max: 500, whole: true });
+const LIMIT = cliLimit("entries per list", { fallback: 50, max: 500 });
 
-
-const svgFile = (call: CliCall): TFile => cliTargetFile(call, { noun: "an SVG file", extensions: ["svg"], hint: "Give a .svg file. svg-studio blocks in notes are not reachable from the command line." });
-
-async function textOf(app: App, file: TFile): Promise<string> {
-  const text = await readTargetText(app, { kind: "file", path: file.path, label: file.name }, BLOCK_LANG);
-  if (text === null) throw new CliActionError("failed", `${file.path} cannot be read`);
-  return text;
-}
 
 /** Die Befunde des Bereinigers als Werte, gekürzt auf `limit`. */
 function problemData(problems: readonly SvgProblem[], limit: number): { count: number; list: Record<string, unknown>[] } {
@@ -86,9 +83,9 @@ function verdict(text: string, limit: number): { accepted: boolean; problems: { 
 const problemLines = (list: readonly Record<string, unknown>[]): string[] => list.map((p) => `${String(p.code)}: ${String(p.detail)}`);
 
 async function checkAction(call: CliCall): Promise<CliOutcome> {
-  const limit = limitOf(call);
-  const file = svgFile(call);
-  const b = bestandProblems(await textOf(call.app, file), checkSvg);
+  const limit = LIMIT.read(call.values);
+  const { file, text, label } = await svgSource(call);
+  const b = bestandProblems(text, checkSvg);
   const guard = problemData(b.guard, limit);
   const duplicates = b.duplicateIds ?? [];
   const readable = b.parse === null;
@@ -102,7 +99,7 @@ async function checkAction(call: CliCall): Promise<CliOutcome> {
       ...(duplicates.length > 0 ? [cliCount(duplicates.length, "duplicate name")] : []),
     ];
   return {
-    summary: clean ? `${file.path}: nothing to report.` : `${file.path}: ${found.join(", ")}.`,
+    summary: clean ? `${label}: nothing to report.` : `${label}: ${found.join(", ")}.`,
     details: [...problemLines(guard.list), ...duplicates.slice(0, limit).map((id) => `duplicate name: ${id}`)],
     effect: "none",
     data: {
@@ -132,7 +129,7 @@ const bytes = (text: string): number => new TextEncoder().encode(text).length;
 
 /** Was „Übernehmen“ mit den Runden der Sitzung auf den Text von JETZT ergäbe: dieselben beiden Schritte wie `accept.ts` (`acceptText`, dann der Bereiniger). */
 async function applyPreview(d: SvgCliDeps, call: CliCall): Promise<CliOutcome> {
-  const limit = limitOf(call);
+  const limit = LIMIT.read(call.values);
   const host = d.host();
   if (host.busy()) throw new CliActionError("refused", "a run or a write is under way", "Ask again when svg-studio:status shows run_under_way and write_under_way as false.");
   const session = host.session();
@@ -174,31 +171,28 @@ async function applyPreview(d: SvgCliDeps, call: CliCall): Promise<CliOutcome> {
   };
 }
 
-const IMAGE_FORMATS: Readonly<Record<string, ImageFormat>> = { png: "png", jpg: "jpeg" };
+const IMAGE_FORMATS: Readonly<Record<"png" | "jpg", ImageFormat>> = { png: "png", jpg: "jpeg" };
 
 /** Der Wert von `as`, geprüft, bevor eine Datei gesucht wird. */
 function exportFormat(call: CliCall): ImageFormat | "pdf" {
-  const as = call.values.as ?? "";
-  if (as === "pdf") return "pdf";
-  const format = Object.prototype.hasOwnProperty.call(IMAGE_FORMATS, as) ? IMAGE_FORMATS[as] : undefined;
-  if (format === undefined) throw new CliActionError("usage", `parameter "as" has to be png, jpg or pdf, got "${as.slice(0, 40)}"`);
-  return format;
+  const as = cliRequiredChoiceParam(call.values, "as", ["png", "jpg", "pdf"] as const);
+  return as === "pdf" ? "pdf" : IMAGE_FORMATS[as];
 }
 
 const rejected = (file: TFile, problems: readonly SvgProblem[]): CliActionError =>
   new CliActionError("refused", `the sanitizer rejects ${file.path} (${[...new Set(problems.map((p) => p.code))].join(", ")}); nothing is saved`, "svg-studio:check names the findings.");
 
 async function plannedImage(call: CliCall, format: ImageFormat): Promise<{ file: TFile; plan: Extract<ImagePlan, { ok: true }> }> {
-  const file = svgFile(call);
-  const plan = await planSvgImage(call.app, { kind: "file", path: file.path, label: file.name }, format);
+  const { file, target } = await svgSource(call);
+  const plan = await planSvgImage(call.app, target, format);
   if (plan.ok) return { file, plan };
   if (plan.reason === "gone") throw new CliActionError("failed", `${file.path} cannot be read; nothing was written`);
   throw rejected(file, plan.problems);
 }
 
 async function plannedPdf(call: CliCall): Promise<{ file: TFile; plan: Extract<PdfPlan, { ok: true }> }> {
-  const file = svgFile(call);
-  const plan = await planSvgPdf(call.app, { kind: "file", path: file.path, label: file.name });
+  const { file, target } = await svgSource(call);
+  const plan = await planSvgPdf(call.app, target);
   if (plan.ok) return { file, plan };
   if (plan.reason === "gone") throw new CliActionError("failed", `${file.path} cannot be read; nothing was written`);
   if (plan.reason === "rejected") throw rejected(file, plan.problems);
@@ -276,17 +270,16 @@ async function exportFile(d: SvgCliDeps, call: CliCall): Promise<CliOutcome> {
 
 /** „Namen vergeben“ als Vorschau: dieselbe Regel (`assignMissingIds`), die die Regelrunde anwendet. */
 async function namesPreview(call: CliCall): Promise<CliOutcome> {
-  const limit = limitOf(call);
-  const file = svgFile(call);
-  const text = await textOf(call.app, file);
+  const limit = LIMIT.read(call.values);
+  const { file, text, label } = await svgSource(call);
   const named = assignMissingIds(text);
   if (named.issues !== undefined) throw new CliActionError("refused", `${file.path} cannot be read as SVG, so no names can be assigned`, "svg-studio:check says where.");
   const count = named.assigned.length;
-  if (count === 0) return { summary: `${file.path}: every element has a name already.`, effect: "unchanged", data: { path: file.path, assigned_count: 0, assigned: [] } };
+  if (count === 0) return { summary: `${label}: every element has a name already.`, effect: "unchanged", data: { path: file.path, assigned_count: 0, assigned: [] } };
   const checked = verdict(named.text, limit);
   const shown = named.assigned.slice(0, limit);
   return {
-    summary: `${file.path}: ${cliCount(count, "element")} would get a name${checked.accepted ? "" : "; the sanitizer would still reject the result"}.`,
+    summary: `${label}: ${cliCount(count, "element")} would get a name${checked.accepted ? "" : "; the sanitizer would still reject the result"}.`,
     details: [...shown, ...(count > shown.length ? [`… and ${count - shown.length} more`] : []), ...problemLines(checked.problems.list)],
     effect: "changed",
     paths: [file.path],
@@ -302,9 +295,8 @@ const changeData = (c: SvgChange): Record<string, unknown> =>
 
 /** „Editor-Angaben entfernen“ als Vorschau: dieselbe Änderungsliste (`stripEditorMetadata`, `applyChanges`) wie die Regelrunde. */
 async function stripPreview(call: CliCall): Promise<CliOutcome> {
-  const limit = limitOf(call);
-  const file = svgFile(call);
-  const text = await textOf(call.app, file);
+  const limit = LIMIT.read(call.values);
+  const { file, text, label } = await svgSource(call);
   const strip = stripEditorMetadata(text);
   if (!strip.ok) {
     throw new CliActionError(
@@ -314,13 +306,13 @@ async function stripPreview(call: CliCall): Promise<CliOutcome> {
     );
   }
   const count = strip.changes.length;
-  if (count === 0) return { summary: `${file.path} carries no editor data.`, effect: "unchanged", data: { path: file.path, change_count: 0, changes: [] } };
+  if (count === 0) return { summary: `${label} carries no editor data.`, effect: "unchanged", data: { path: file.path, change_count: 0, changes: [] } };
   const out = applyChanges(text, strip.changes);
   if (!out.ok) throw new CliActionError("refused", `the editor data of ${file.path} cannot be removed (apply-failed); nothing was planned`);
   const checked = verdict(out.text, limit);
   const shown = strip.changes.slice(0, limit).map(changeData);
   return {
-    summary: `${file.path}: ${cliCount(count, "change")} would remove the editor data${checked.accepted ? "" : "; the sanitizer would still reject the result"}.`,
+    summary: `${label}: ${cliCount(count, "change")} would remove the editor data${checked.accepted ? "" : "; the sanitizer would still reject the result"}.`,
     details: problemLines(checked.problems.list),
     effect: "changed",
     paths: [file.path],
@@ -338,50 +330,51 @@ export function svgCliActions(d: SvgCliDeps): CliAction[] {
   return [
     {
       name: "check",
-      description: "Check one SVG file: well-formed, accepted by the sanitizer, elements without a name, duplicate names, editor data.",
+      description: "Check one SVG file or code block: well-formed, accepted by the sanitizer, elements without a name, duplicate names, editor data.",
       writes: false,
       scope: ["path", "file"],
-      params: [LIMIT_PARAM],
+      params: [LIMIT.param, BLOCK_PARAM],
       run: checkAction,
     },
     {
       name: "apply-preview",
       description: "Say what Apply in SVG Studio would do now with the rounds of the open session, against the current text of its target.",
       writes: false,
-      params: [LIMIT_PARAM],
+      params: [LIMIT.param],
       run: (call) => applyPreview(d, call),
     },
     {
       name: "export",
-      description: "Save one SVG file as a PNG or JPG picture or as a one-page PDF beside it, under a free name; no existing file is overwritten.",
+      description: "Save one SVG file or code block as a PNG or JPG picture or as a one-page PDF beside it, under a free name; no existing file is overwritten.",
       writes: true,
       dryRun: true,
       scope: ["path", "file"],
-      params: [{ name: "as", value: "png|jpg|pdf", description: "The file format.", required: true }],
+      params: [{ name: "as", value: "png|jpg|pdf", description: "The file format.", required: true }, BLOCK_PARAM],
       preview: previewExport,
       run: (call) => exportFile(d, call),
     },
     {
       name: "assign-names",
-      description: "Preview which elements of one SVG file would get a name. Applying is only possible in SVG Studio.",
+      description: "Preview which elements of one SVG file or block would get a name. Applying is only possible in SVG Studio.",
       writes: true,
       dryRun: true,
       review: true,
       scope: ["path", "file"],
-      params: [LIMIT_PARAM],
+      params: [LIMIT.param, BLOCK_PARAM],
       preview: namesPreview,
       run: appOnly,
     },
     {
       name: "strip-editor-data",
-      description: "Preview how the editor data (Inkscape, RDF metadata) of one SVG file would be removed. Applying is only possible in SVG Studio.",
+      description: "Preview how the editor data (Inkscape, RDF metadata) of one SVG file or block would be removed. Applying is only possible in SVG Studio.",
       writes: true,
       dryRun: true,
       review: true,
       scope: ["path", "file"],
-      params: [LIMIT_PARAM],
+      params: [LIMIT.param, BLOCK_PARAM],
       preview: stripPreview,
       run: appOnly,
     },
+    ...(d.control === undefined ? [] : svgRunActions(d.control)),
   ];
 }

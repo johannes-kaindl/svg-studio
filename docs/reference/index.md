@@ -12,6 +12,11 @@ summary: "Reference of the menu entries, commands and features of SVG Studio."
 |---|---|
 | **SVG Studio: New SVG** | Opens the panel for a new image. |
 | **SVG Studio: Edit SVG** | Opens the panel on the SVG under the cursor (an `svg-studio` block or an embedded `.svg` file) or on the open `.svg` file. Not offered when there is no such target. |
+| **SVG Studio: Open sidebar** | Opens the sidebar without starting a new SVG. |
+| **SVG Studio: Turn Mermaid diagram into SVG draft** | With the cursor in a `mermaid` block: a draft in the panel, without a model. |
+| **SVG Studio: Turn embedded SVG file into code block** / **Turn SVG code block into file** | Moves the SVG between file and block. |
+| **SVG Studio: Open request history** | Lists earlier requests; says so when the history is off. |
+| **SVG Studio: Save SVG as PNG** / **JPG** / **PDF** | Saves the open file, the block at the cursor or the embed beside the note. |
 
 The file menu of an `.svg` file also offers **Edit SVG**. The block and the `![[name.svg]]` embed show an edit button.
 
@@ -33,8 +38,11 @@ Every element under the root should carry an `id`; changes and the number fields
 
 | Setting | Values | Default |
 |---|---|---|
-| Apply new SVG as | File in the attachment folder · Code block at the cursor · Ask every time | File in the attachment folder |
+| Apply new SVG as (the main button) | File in the attachment folder · Code block at the cursor | File in the attachment folder |
 | Show SVG in notes automatically | on · off | on |
+| Style requirements | free text, added to create and change requests | empty |
+| Background in new images | None · White | None |
+| Request history | number of entries (0 = off) and folder | off |
 | Language model | endpoint, model and request settings (shown from the endpoint source; with LLM Endpoint Manager installed, the endpoints come from there) | — |
 
 ## Fields you can edit by hand

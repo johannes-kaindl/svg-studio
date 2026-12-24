@@ -1,10 +1,12 @@
-// vendored from obsidian-kit@0.160.0, src/apps/svg-studio/obsidian/settings-tab.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.164.9, src/apps/svg-studio/obsidian/settings-tab.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Einstellungen, deklarativ: `getSettingDefinitions()` ist die einzige Definition, der Host zeichnet daraus (Floor 1.15.1, kein `display()`). Die Seite kommt aus der Kit-Übersicht (`settings-overview`): Hilfe-Zeile zuerst
 // (UI-STANDARD § 8), dann die festen Bereiche Ablage (Übernehmen als), Darstellung (Statusleiste, automatisch anzeigen) und Verbindung (Sprachmodell der Kit-Verbindung: Endpunkte, Modell, Anfrage-Einstellungen; ein
 // `render`-Notausgang der deklarativen Liste). Drei Zeilen und ein Hatch liegen unter der Schwelle: eine Seite mit Abschnitten, keine Unterseiten.
 import { PluginSettingTab, type App, type Plugin, type Setting, type SettingDefinitionItem } from "obsidian";
 import { DEFAULT_SETTINGS, loadSettings, type SvgStudioSettings } from "../core/settings";
 import { getLang, t } from "../strings";
+import { promptHistorySettingDefinitions } from "../../../kit-obsidian/prompt-history";
+import { DEFAULT_HISTORY_FOLDER } from "./history";
 import type { LlmConnection } from "../../../kit-obsidian/llm-connection";
 import { statusBarSettingDefinition } from "../../../kit-obsidian/status-bar-item";
 import { settingBodyHost } from "../../../kit-obsidian/settings_walker";
@@ -38,7 +40,21 @@ export class SvgStudioSettingTab extends PluginSettingTab {
             key: "acceptAs",
             options: { file: t("settings.acceptAs.file"), block: t("settings.acceptAs.block") },
           },
-        }] satisfies SettingDefinitionItem<keyof SvgStudioSettings>[],
+        },
+        ...promptHistorySettingDefinitions({
+          app: this.app,
+          lang: getLang(),
+          folder: () => this.host.settings.historyFolder,
+          keep: () => this.host.settings.historyKeep,
+          defaultFolder: DEFAULT_HISTORY_FOLDER,
+          configDir: this.app.vault.configDir,
+          onChange: async (key, value) => {
+            if (key === "folder") this.host.settings.historyFolder = String(value);
+            else this.host.settings.historyKeep = Number(value);
+            await this.host.saveSettings();
+          },
+        }),
+        ] satisfies SettingDefinitionItem<keyof SvgStudioSettings>[],
       },
       {
         kind: "appearance",
@@ -54,6 +70,8 @@ export class SvgStudioSettingTab extends PluginSettingTab {
             },
           }),
           { name: t("settings.autoShow"), desc: t("settings.autoShow.desc"), control: { type: "toggle", key: "autoShow" } },
+          { name: t("settings.styleHints"), desc: t("settings.styleHints.desc"), control: { type: "textarea", key: "styleHints", rows: 4 } },
+          { name: t("settings.svgBackground"), desc: t("settings.svgBackground.desc"), control: { type: "dropdown", key: "svgBackground", options: { none: t("bg.image.none"), white: t("bg.image.white") } } },
         ] satisfies SettingDefinitionItem<keyof SvgStudioSettings>[],
       },
       {

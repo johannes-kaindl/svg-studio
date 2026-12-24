@@ -1,15 +1,20 @@
-// vendored from obsidian-kit@0.160.0, src/apps/svg-studio/obsidian/app.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.164.9, src/apps/svg-studio/obsidian/app.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /** Der Ablauf von SVG Studio: Einstellungen, Verbindung, Panel, Befehle, Codeblock, Einbettungsknopf und CLI (früher die Plugin-Klasse in `main.ts`). */
-import { MarkdownRenderChild, MarkdownView, Notice, type App, type Plugin, type TFile } from "obsidian";
+import { MarkdownRenderChild, MarkdownView, Notice, TFile, type App, type Plugin } from "obsidian";
 import { DEFAULT_SETTINGS, loadSettings, type SvgStudioSettings } from "../core/settings";
 import { getLang, t } from "../strings";
 import type { SvgSession } from "../core/session";
+import { createPromptImages, type PromptImages } from "../../../kit-obsidian/prompt-images";
+import { kitSketchHost } from "../../../kit-obsidian/sketch-host";
+import { createSvgHistory } from "./history";
 import { buildAcceptEnv, svgAcceptWays } from "./accept";
 import { cliState, svgCliActions, type SvgCliDeps } from "./cli";
 import { installEmbedButtons } from "../../../kit-obsidian/embed-buttons";
+import { blockToFile, canBlockToFile, canEmbedToBlock, embedToBlock } from "./convert";
 import { exportSvgImage, type ImageFormat } from "./export-image";
 import { exportSvgPdf } from "./export-pdf";
 import { BLOCK_LANG, fileTarget, registerFileMenu, targetFromContext } from "./entry";
+import { mermaidAt, mermaidToDraft } from "./mermaid";
 import { runSvgPrompt } from "./panel/run";
 import { freshSession } from "./panel/slots";
 import { SvgStudioView } from "./panel/view";
@@ -27,9 +32,10 @@ import { effectiveContext } from "../../../kit/model-context";
 import { createLlmConnection, type LlmConnection } from "../../../kit-obsidian/llm-connection";
 import { createPromptPanelHost, type PromptPanelHost } from "../../../kit-obsidian/prompt-panel-host";
 import { obsidianWritePorts } from "../../../kit-obsidian/write-ports";
+import { moveSnapshots } from "../../../kit-obsidian/file-snapshot";
 import { openPluginSettings } from "../../../kit-obsidian/plugin-settings";
 import { mainMarkdownView } from "../../../kit-obsidian/main-markdown-view";
-import { openSidebarView } from "../../../kit-obsidian/sidebar-view";
+import { addOpenSidebarCommand, openSidebarView } from "../../../kit-obsidian/sidebar-view";
 import { registerCliActions } from "../../../kit-obsidian/cli-actions";
 
 export class SvgStudioApp {
@@ -62,36 +68,38 @@ export class SvgStudioApp {
   }
 
   private settingTab: SvgStudioSettingTab | null = null;
+  private history!: ReturnType<typeof createSvgHistory>;
+  private images!: PromptImages;
+  /** Zweite Verbindung mit der Fähigkeit „vision“, erst beim ersten Bild gebaut. */
+  private visionLlm: LlmConnection | null = null;
 
   constructor(private readonly plugin: Plugin) {
     this.app = plugin.app;
   }
 
+  /** Die gemerkte Auflösung verwerfen und neu auflösen: erst danach nennt die Modellzeile eines offenen Panels das richtige Modell. */
+  private reconnectModel(): void {
+    this.llm.invalidate();
+    this.visionLlm?.invalidate();
+    void this.llm.resolve().catch(() => undefined).then(() => { for (const v of this.panels()) v.reloadModels(); });
+  }
+
   /** data.json kam von außen (Sync): derselbe Prüfweg wie beim Start; abhängige Zustände und der Einstellungs-Tab ziehen nach. */
   reloadSettings(data: Record<string, unknown>): void {
     Object.assign(this.settings, loadSettings(data).settings);
-    this.llm.invalidate();
+    this.reconnectModel();
     this.host.setStatusBarVisible(this.settings.showStatusBar);
     this.refreshPanels();
     this.settingTab?.update();
   }
 
-  /** Aufrufort: `mountSvgStudio` aus `onload`; die Sprache ist dann gesetzt. */
-  async load(): Promise<void> {
-    const { settings } = loadSettings(await this.plugin.loadData());
-    this.settings = settings;
-    // Die Absturzmarken vor dem ersten Block lesen (IndexedDB): ein Block, der beim Start wiederhergestellt wird, muss die Marke eines getöteten Prozesses schon sehen.
-    // Datenbank je Vault: IndexedDB teilen sich alle Vaults, ohne `appId` bleiben die Marken im Hauptspeicher. Der Name hält gespeicherte Marken gültig.
-    const appId = (this.app as unknown as { appId?: string }).appId;
-    this.markStore = await (appId ? openMarkStore(`svg-studio-render-marks-${appId}`) : createMarkStore(null));
-    this.renderGuard = createRenderGuard(this.markStore);
-
-    // Sampling wie in der Messung (Plan 2, Entscheidung 2): Modus `transform` (Temperatur 0,2, Denken aus als Vorgabe), `max_tokens` 16384.
-    this.llm = createLlmConnection({
+  /** Eine Verbindung mit den Einstellungen des Plugins; `vision` für Anfragen mit Bild. */
+  private connect(capability: "chat" | "vision"): LlmConnection {
+    return createLlmConnection({
       app: this.app,
       pluginId: this.plugin.manifest.id,
       caller: "svg-studio",
-      capability: "chat",
+      capability,
       mode: "transform",
       maxTokens: 16384,
       lang: () => getLang(),
@@ -106,6 +114,27 @@ export class SvgStudioApp {
         return this.saveSettings();
       },
     });
+  }
+
+  private vision(): LlmConnection {
+    this.visionLlm ??= this.connect("vision");
+    return this.visionLlm;
+  }
+
+  /** Aufrufort: `mountSvgStudio` aus `onload`; die Sprache ist dann gesetzt. */
+  async load(): Promise<void> {
+    const { settings } = loadSettings(await this.plugin.loadData());
+    this.settings = settings;
+    // Die Absturzmarken vor dem ersten Block lesen (IndexedDB): ein Block, der beim Start wiederhergestellt wird, muss die Marke eines getöteten Prozesses schon sehen.
+    // Datenbank je Vault: IndexedDB teilen sich alle Vaults, ohne `appId` bleiben die Marken im Hauptspeicher. Der Name hält gespeicherte Marken gültig.
+    const appId = (this.app as unknown as { appId?: string }).appId;
+    this.markStore = await (appId ? openMarkStore(`svg-studio-render-marks-${appId}`) : createMarkStore(null));
+    this.renderGuard = createRenderGuard(this.markStore);
+
+    // Sampling wie in der Messung (Plan 2, Entscheidung 2): Modus `transform` (Temperatur 0,2, Denken aus als Vorgabe), `max_tokens` 16384.
+    this.llm = this.connect("chat");
+    this.images = createPromptImages({ caller: "svg-studio", sketchHost: kitSketchHost() });
+    this.history = createSvgHistory({ app: this.app, pluginId: this.plugin.manifest.id, folder: () => this.settings.historyFolder, keep: () => this.settings.historyKeep });
     // Der Halter lebt, solange das Plugin lebt: ein Lauf geht weiter, auch wenn die Ansicht zu ist (Statusleiste und Meldung zeigen ihn dann an).
     this.host = createPromptPanelHost<SvgSession>({
       plugin: this.plugin,
@@ -114,14 +143,11 @@ export class SvgStudioApp {
       statusBar: () => this.settings.showStatusBar,
       lang: getLang(),
       fresh: freshSession,
-      run: (call) => runSvgPrompt(call, { llm: this.llm, readTargetText: (target) => readTargetText(this.app, target, BLOCK_LANG), contextLimit: () => this.modelContextLimit() }),
+      run: this.history.wrapRun<SvgSession>((call) => runSvgPrompt(call, { llm: this.llm, readTargetText: (target) => readTargetText(this.app, target, BLOCK_LANG), contextLimit: () => this.modelContextLimit(), background: () => this.settings.svgBackground, styleHints: () => this.settings.styleHints, images: () => this.images.dataUrls(), vision: () => this.vision() })),
       model: () => this.modelName(),
     });
     // Der Manager kommt, geht oder wechselt den Endpunkt: frisch auflösen, die Modellzeile eines offenen Panels lädt ihre Liste neu.
-    this.plugin.register(onEndpointManagerChanged(this.app, () => {
-      this.llm.invalidate();
-      void this.llm.resolve().catch(() => undefined).then(() => { for (const v of this.panels()) v.reloadModels(); });
-    }));
+    this.plugin.register(onEndpointManagerChanged(this.app, () => { this.reconnectModel(); }));
 
     const accept = buildAcceptEnv({ app: this.app, ports: obsidianWritePorts(this.app), lastEditor: () => this.lastEditor() });
     this.plugin.registerView(VIEW_TYPE_SVG_STUDIO, (leaf) => new SvgStudioView(leaf, {
@@ -146,6 +172,17 @@ export class SvgStudioApp {
       thinkingOn: () => thinkingFor(this.settings.llm.request, "transform") !== "off",
       // Die letzte Stellung bleibt gespeichert (Spec § 7.3); sie betrifft nur die Vorschau.
       background: { get: () => this.settings.background, set: (s) => { this.settings.background = s; void this.saveSettings(); } },
+      svgBackground: { get: () => this.settings.svgBackground, set: (v) => { this.settings.svgBackground = v; void this.saveSettings(); } },
+      history: this.history.step,
+      images: this.images.step,
+      picture: {
+        app: this.app,
+        draft: () => this.host.live().draft,
+        run: {
+          llm: this.llm, vision: () => this.vision(), readTargetText: (target) => readTargetText(this.app, target, BLOCK_LANG), contextLimit: () => this.modelContextLimit(),
+          background: () => this.settings.svgBackground, styleHints: () => this.settings.styleHints,
+        },
+      },
       renderGuard: this.renderGuard,
       contextLimit: () => this.modelContextLimit(),
       readTargetText: (target) => readTargetText(this.app, target, BLOCK_LANG),
@@ -162,8 +199,14 @@ export class SvgStudioApp {
     this.plugin.registerEvent(this.app.workspace.on("active-leaf-change", () => {
       for (const v of this.panels()) v.refreshAccept();
     }));
+    // Die Stände vor dem Übernehmen hängen am Pfad: beim Umbenennen ziehen sie mit (auch die der Notiz mit einem Block).
+    this.plugin.registerEvent(this.app.vault.on("rename", (file, oldPath) => {
+      if (!(file instanceof TFile)) return;
+      void moveSnapshots(this.app, { pluginId: this.plugin.manifest.id, from: oldPath, to: file.path })
+        .then((r) => { if (!r.ok) console.warn("svg-studio: snapshots did not move", r.message); });
+    }));
 
-    this.plugin.addCommand({ id: "open", name: t("cmd.open"), callback: () => { void this.openPanel(); } });
+    addOpenSidebarCommand(this.plugin, { id: "open", lang: getLang(), open: () => { void this.openPanel(); } });
     this.plugin.addCommand({ id: "new-svg", name: t("cmd.new"), callback: () => { void this.openPanel({ kind: "new" }); } });
     this.plugin.addCommand({
       id: "edit-svg",
@@ -173,6 +216,39 @@ export class SvgStudioApp {
         if (target === null) return false;
         if (!checking) void this.openPanel(target);
         return true;
+      },
+    });
+
+    const convert = { app: this.app, guard: checkSvg, notify: (message: string) => { new Notice(message); } };
+    for (const [id, name, can, run] of [["embed-to-block", "cmd.embedToBlock", canEmbedToBlock, embedToBlock], ["block-to-file", "cmd.blockToFile", canBlockToFile, blockToFile]] as const) {
+      this.plugin.addCommand({
+        id,
+        name: t(name),
+        checkCallback: (checking) => {
+          if (!can(this.app)) return false;
+          if (!checking) void run(convert);
+          return true;
+        },
+      });
+    }
+
+    this.plugin.addCommand({
+      id: "mermaid-to-svg",
+      name: t("cmd.mermaid"),
+      checkCallback: (checking) => {
+        if (mermaidAt(this.app) === null) return false;
+        if (!checking) void mermaidToDraft({ app: this.app, host: this.host, openPanel: () => this.openPanel(), notify: convert.notify, background: () => this.settings.svgBackground });
+        return true;
+      },
+    });
+
+    this.plugin.addCommand({
+      id: "open-history",
+      name: t("cmd.history"),
+      callback: () => {
+        void this.openPanel().then(() => {
+          if (!this.panels().some((v) => v.openHistory())) new Notice(t("history.off"));
+        });
       },
     });
 
@@ -220,6 +296,14 @@ export class SvgStudioApp {
       host: () => this.host,
       model: () => this.modelName(),
       panelOpen: () => this.panels().length > 0,
+      control: {
+        host: this.host,
+        run: {
+          llm: this.llm, readTargetText: (target) => readTargetText(this.app, target, BLOCK_LANG), contextLimit: () => this.modelContextLimit(),
+          background: () => this.settings.svgBackground, styleHints: () => this.settings.styleHints,
+        },
+        prompt: this.history.wrapRun<SvgSession>((call) => runSvgPrompt(call, { llm: this.llm, readTargetText: (target) => readTargetText(this.app, target, BLOCK_LANG), contextLimit: () => this.modelContextLimit(), background: () => this.settings.svgBackground, styleHints: () => this.settings.styleHints })),
+      },
     };
     registerCliActions(this.plugin, svgCliActions(cli), { state: () => cliState(cli) });
   }

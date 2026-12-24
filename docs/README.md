@@ -21,7 +21,7 @@ SVG Studio needs a language model. It has no keys of its own: endpoints and mode
 1. Install the plugin: Settings → Community plugins → Browse → „SVG Studio“ → Install → Enable.
 2. Set up a language model: install LLM Endpoint Manager and add an endpoint there, or open Settings → Community plugins → SVG Studio and add one under „Language model“. The panel shows „No language model is set up yet.“ until one is reachable.
 3. Open the command palette and run **SVG Studio: New SVG**. The panel opens in the right sidebar.
-4. Type what you want in the field „Your instruction“, for example *A moon icon, 48 × 48, flat, one colour.* — or click one of the example lines — and press **Create**. Small local models can take minutes; **Stop** ends the run.
+4. Type what you want in the field „Your instruction“, for example *A moon icon, 48 × 48, flat, one colour.* and press **Create**. Small local models can take minutes; **Stop** ends the run.
 5. Check the preview. Press **Apply** to put the result in your vault, or write a change request (for example *Make the door 10 cm wider.*) and press **Change** to start another round.
 
 You should now see the SVG in your note: as a file in the attachment folder with its link at the cursor, or as a code block with the language `svg-studio`, depending on the setting „Apply new SVG as“ (default: file in the attachment folder).

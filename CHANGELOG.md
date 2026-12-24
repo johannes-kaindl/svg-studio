@@ -4,6 +4,30 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Security
+
+- SVGs with network access are rejected.
+
+### Added
+
+- New commands turn an embedded SVG file into a code block and back; the file is deleted only after asking and only if nothing else uses it.
+- New command: turn the Mermaid diagram at the cursor into an SVG draft, without a model.
+- New setting: style requirements, added to create and change requests.
+- New setting: white background in new images; the preview switch is now labelled as preview background.
+- Request history (off by default) with a command to open it.
+- Send a photo or sketch with a request, draw over a picture, or let a vision model check and improve it.
+- Command line: `block=<n>`, `create`, `refine`, `repair` and `cancel-run`.
+
+### Changed
+
+- SVG blocks with a small viewBox are shown at least 240 px on the longer side.
+- The quality note for qwen3.8-27b reflects the sampling the panel actually sends (`top_p` 0.8).
+
+### Fixed
+
+- The model row refreshes after settings are changed from outside.
+- The documentation no longer mentions “ask every time” or example lines, and names the command line actions that call a model.
+
 ## [0.10.1] — 2026-12-22
 
 ### Docs

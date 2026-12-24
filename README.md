@@ -32,6 +32,9 @@ A language model writes the SVG; SVG Studio keeps it exact. The SVG itself is th
 
 - **Save as PNG, JPG or PDF** — from the file menu of an `.svg` file or with the commands *Save SVG as PNG / JPG / PDF* (open file, block at the cursor or embed). The result lands beside the note, never over an existing file. For PNG and JPG the longer side is at least 1024 px, larger drawings keep their size, JPG gets a white background. A PDF page has exactly the size of the drawing (96 px per inch): vector on desktop, a 300 dpi image on mobile (lower for very large drawings). An SVG without width and height or a `viewBox` has no page size and is not saved as PDF. The command line export writes PNG, JPG and PDF.
 - **Apply as file or block** — a new SVG becomes a file in your attachment folder (with its link at the cursor) or a code block in the note.
+- **From a picture** — add a photo or a drawn sketch to your instruction, draw over the current picture, or let the model look at it and improve it. These need a model that reads images.
+- **Without a model** — turn the Mermaid diagram at the cursor into an SVG draft, or turn an embedded SVG file into a code block and back (the file is deleted only after asking, and only if nothing else uses it).
+- **Your house style and history** — optional style requirements are added to create and change requests; an optional request history (off by default) keeps what you asked.
 
 ## Requirements
 
@@ -73,8 +76,11 @@ To change an SVG later, put the cursor in an `svg-studio` block or on an embedde
 
 | Setting | Effect | Default |
 |---|---|---|
-| Apply new SVG as | Where **Apply** puts an SVG created from scratch: a file in the attachment folder, a code block at the cursor, or ask every time. | File in the attachment folder |
+| Apply new SVG as | Which button is the main one when you apply a new SVG: a file in the attachment folder or a code block at the cursor. Both stay available. | File in the attachment folder |
 | Show SVG in notes automatically | Off: a button instead of the image, so a drawing that freezes Obsidian can be edited or removed without opening it. | On |
+| Style requirements | Colours, stroke widths, font. Added to create and change requests only when filled in. | empty |
+| Background in new images | White puts a white area into every new image; it is part of the SVG. | None |
+| Request history | How many requests to keep, and in which folder. | off |
 | Language model | Endpoint, model and request settings (from LLM Endpoint Manager, if installed). | — |
 
 ## Command line
@@ -89,8 +95,12 @@ The plugin adds commands to Obsidian's command line interface (it has to be swit
 | `svg-studio:export` | one of `path=`, `file=`; `as=png`, `as=jpg` or `as=pdf` (required); `dry-run` | Writes a picture or a one-page PDF beside the SVG file, under a free name; nothing is overwritten |
 | `svg-studio:assign-names` | one of `path=`, `file=`; `limit=`; `dry-run` | Preview only: which elements would get a name |
 | `svg-studio:strip-editor-data` | one of `path=`, `file=`; `limit=`; `dry-run` | Preview only: how the editor data (Inkscape, RDF metadata) would be removed |
+| `svg-studio:create` | `instruction=` (required); `dry-run` | Starts a model run for a new SVG |
+| `svg-studio:refine` | `path=` or `file=`; `instruction=` (required); `block=`; `dry-run` | Starts a model run that changes this SVG |
+| `svg-studio:repair` | `path=` or `file=`; `block=`; `dry-run` | Starts a model run that repairs an SVG the sanitizer rejects |
+| `svg-studio:cancel-run` | `dry-run` | Cancels the run under way |
 
-`path=` is an exact path from the vault root, `file=` is resolved like a wikilink. `limit=` caps the lists of an answer (default 50, at most 500).
+`path=` is an exact path from the vault root, `file=` is resolved like a wikilink. With `block=<n>` the target is a note and the command works on its n-th `svg-studio` block. `limit=` caps the lists of an answer (default 50, at most 500).
 
 ```text
 $ obsidian vault=<vault> svg-studio:check path=art/clean.svg
@@ -114,9 +124,9 @@ $ obsidian vault=<vault> svg-studio:assign-names path=art/unnamed.svg format=jso
 {"ok":false,"error":{"code":"needs-review", …},"needs_review":["art/unnamed.svg"],"data":{"assigned":["circle-1","rect-1"], …}, …}
 ```
 
-- **Applying stays in the panel.** `assign-names` and `strip-editor-data` never write: with `dry-run` they answer with the plan, without it with `needs-review` and the same plan. There is no command that applies rounds, decides on a change or calls a model.
+- **Applying stays in the panel.** `assign-names` and `strip-editor-data` never write: with `dry-run` they answer with the plan, without it with `needs-review` and the same plan. There is no command that applies rounds or decides on a change.
 - **Export:** `dry-run` names the file the real call would write. It does not draw the picture, so a drawing that is too large or too costly is refused only by the real call.
-- **Files only.** `svg-studio` blocks in notes cannot be named from the command line. `apply-preview` names the block if the open session works on one.
+- **Model runs.** `create`, `refine` and `repair` send a request to your model and answer as soon as the run has started; `status` shows whether it is still running and how it ended. The result is a round in SVG Studio, nothing is written to the vault. A picture chosen in the panel is never sent from the command line.
 - **No answer carries an endpoint address, a key, a prompt or a model answer.** The status shows the model name once the plugin has asked an endpoint in this session, and the number of own endpoint rows.
 
 ## How it works

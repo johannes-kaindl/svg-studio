@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.160.0, src/apps/svg-studio/obsidian/panel/view.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.164.9, src/apps/svg-studio/obsidian/panel/view.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Das Panel als Seitenleisten-Ansicht (Spec § 7.2). Die Ansicht trägt nur, was Obsidian verlangt (Typ, Titel, Symbol, Auf- und Abbau); den Inhalt zeichnet der Rahmen
 // des Kits (`buildPromptPanel`) mit den SVG-Slots aus `slots.ts`. Lauf, Sitzung und der halb getippte Auftrag liegen im Halter (`main.ts`, `createPromptPanelHost`) und
 // überstehen das Schließen der Ansicht; jeder Zielwechsel geht an `host.offer`, auch bei geschlossener Ansicht.
@@ -23,9 +23,16 @@ export interface SvgPanelDeps {
   accept: Omit<AcceptEnv, "settings" | "choose">;
   readTargetText: PromptPanelDeps["readTargetText"];
   openSettings: PromptPanelDeps["openSettings"];
+  /** Der Auftrags-Verlauf (Kit `prompt-history`). */
+  history?: PromptPanelDeps["history"];
+  /** Bildwahl unter dem Auftragsfeld (Foto, Skizze). */
+  images?: PromptPanelDeps["images"];
+  picture?: SvgSlotDeps["picture"];
   thinkingOn: () => boolean;
   /** Hintergrund der Vorschau (Einstellung): lesen und speichern. */
   background: SvgSlotDeps["background"];
+  /** Fläche im Bild (Einstellung). */
+  svgBackground?: SvgSlotDeps["svgBackground"];
   /** Absturzmarken der Vorschau (Laufzeit-Schutz); ohne sie wird immer gezeichnet. */
   renderGuard?: SvgSlotDeps["renderGuard"];
   /** Der Kontext des Modells am Endpunkt (Token), `null` wenn er ihn nicht nennt: Verfeinern und Reparieren sperren eine Eingabe, die nicht passt. Ohne sie wird nicht geprüft. */
@@ -78,6 +85,8 @@ export class SvgStudioView extends ItemView {
       readTargetText,
       thinkingOn: d.thinkingOn,
       background: d.background,
+      ...(d.svgBackground === undefined ? {} : { svgBackground: d.svgBackground }),
+      ...(d.picture === undefined ? {} : { picture: d.picture }),
       acceptWays: d.acceptWays,
       ...(d.renderGuard === undefined ? {} : { renderGuard: d.renderGuard }),
       ...(d.contextLimit === undefined ? {} : { contextLimit: d.contextLimit }),
@@ -94,6 +103,8 @@ export class SvgStudioView extends ItemView {
       pluginId: d.pluginId,
       accept: d.accept,
       strings: panelStrings(),
+      ...(d.history === undefined ? {} : { history: d.history }),
+      ...(d.images === undefined ? {} : { images: d.images }),
     }, slots);
     return Promise.resolve();
   }
@@ -107,6 +118,11 @@ export class SvgStudioView extends ItemView {
     void panel.requestClose();
     panel.destroy();
     return Promise.resolve();
+  }
+
+  /** Öffnet den Verlauf; `false`, wenn er aus ist (Aufbewahrung 0). */
+  openHistory(): boolean {
+    return this.panel?.openHistory() ?? false;
   }
 
   /** Zeichnet die Modellzeile samt Denk-Steuerung aus dem Zustand neu (Modell, Endpunkt oder Stufe haben sich außerhalb geändert). */

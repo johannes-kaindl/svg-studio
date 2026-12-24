@@ -452,7 +452,8 @@
   flex: 0 0 auto;
   font-size: var(--font-ui-smaller); color: var(--text-muted);
 }
-.okit-stream-reasoning > summary { cursor: var(--cursor); color: var(--text-faint); }
+.okit-stream-reasoning > summary { cursor: var(--cursor); color: var(--text-muted); }
+.is-mobile .okit-stream-reasoning > summary { min-height: calc(var(--size-4-10) + var(--size-4-1)); box-sizing: border-box; padding-block: var(--size-4-3); }
 /* Der Kopier-Knopf sitzt IN der Zusammenfassung, bleibt inline und nimmt der Zeile keine Höhe. Sein Aussehen steht in COPY_BUTTON_CSS (Baustein createCopyButton), die der Konsument einmal selbst kopiert. */
 .okit-stream-reasoning-copy { display: inline-flex; vertical-align: middle; margin-inline-start: var(--size-4-2); }
 .okit-stream-reasoning > pre {
@@ -464,7 +465,7 @@
 .okit-stream-status:empty, .okit-stream-reasoning-slot:empty { display: none; }
 
 /* ── COPY_BUTTON_CSS (src/vendor/kit-obsidian/copy-button.ts) ── */
-.okit-copy-button { color: var(--text-faint); height: auto; padding: var(--size-2-1) var(--size-2-2); }
+.okit-copy-button { color: var(--text-faint); height: auto; min-width: var(--size-4-6); min-height: var(--size-4-6); padding: var(--size-2-1) var(--size-2-2); }
 .okit-copy-button.is-copied { color: var(--text-success); }
 .okit-copy-button .svg-icon { width: var(--icon-xs); height: var(--icon-xs); }
 .is-mobile .okit-copy-button { position: relative; }
@@ -1076,6 +1077,111 @@ textarea.okit-prompt-field { resize: vertical; min-height: calc(var(--size-4-12)
 /* Eine geschlossene Klapp-Sektion (collapsibleSection) am Ende des Wirts: unter ihrer Überschrift steht nichts, die Linie trennte nur Leerraum ab. */
 .setting-group .okit-setting-body:not(.setting-item) > .okit-collapsible.is-collapsed:last-child > .okit-collapsible-header { border-bottom: 0; }
 
+/* ── MODAL_TITLE_CSS (src/vendor/kit-obsidian/confirm.ts) ── */
+body:not(.is-phone) .okit-titled-modal .modal-title { padding-inline-end: var(--size-4-8); }
+body.is-phone .okit-titled-modal .modal-title { padding-inline: var(--size-4-16); white-space: normal; text-overflow: clip; overflow-wrap: anywhere; }
+
+/* ── SETTING_STATUS_CSS (src/vendor/kit-obsidian/setting-status.ts) ── */
+.okit-setting-status-host { flex-wrap: wrap; }
+.okit-setting-status-host > .setting-item-info { flex: 1 1 12em; }
+.okit-setting-status-host > .setting-item-control { flex: 0 1 auto; margin-inline-start: auto; }
+.okit-setting-status { flex: 1 1 100%; display: flex; flex-direction: column; gap: var(--size-4-1); margin-top: var(--size-4-1); }
+.okit-setting-status:empty { display: none; }
+.okit-setting-status .okit-status-label { overflow-wrap: anywhere; }
+
+/* ── CHAT_ARCHIVE_CSS (src/vendor/kit-obsidian/chat-archive-css.ts) ── */
+.okit-chat-archive-invalid {
+  display: flex;
+  align-items: center;
+  gap: var(--size-4-1);
+  margin-top: var(--size-4-1);
+  color: var(--text-error);
+  font-size: var(--font-ui-smaller);
+}
+.okit-chat-archive-invalid.is-hidden { display: none; }
+.okit-chat-archive-invalid svg { width: var(--icon-s); height: var(--icon-s); flex: none; }
+/* Dialog „Vergangene Chats“: die Zeile ist Obsidians Vorschlagszeile, die zwei Symbole stehen rechts und halten die Wahl der Zeile an (Klick und Tastatur laufen über den Dialog). */
+.okit-chat-archive-row { display: flex; align-items: center; justify-content: space-between; gap: var(--size-4-2); }
+.okit-chat-archive-text { display: flex; flex-direction: column; gap: var(--size-2-1); min-width: 0; flex: 1 1 auto; }
+.okit-chat-archive-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.okit-chat-archive-date { color: var(--text-muted); font-size: var(--font-ui-smaller); }
+.okit-chat-archive-actions { display: flex; align-items: center; gap: var(--size-2-2); flex: none; }
+.okit-chat-archive-actions svg { width: var(--icon-s); height: var(--icon-s); }
+.okit-chat-archive-delete { color: var(--text-muted); }
+.okit-chat-archive-unreadable { padding: var(--size-4-2) var(--size-4-3); color: var(--text-muted); font-size: var(--font-ui-smaller); border-top: var(--border-width) solid var(--background-modifier-border); }
+/* Auf Mobil sind die Symbole mindestens 44 px hoch und breit (Zielgröße): 4 × 12 = 48 px. Die Stufe --size-4-11 gibt es in Obsidian nicht (Pilot 2026-10-27: Zielgröße blieb bei 30 × 26 px); die Zeile wächst mit. */
+.is-mobile .okit-chat-archive-actions .clickable-icon { min-width: var(--size-4-12); min-height: var(--size-4-12); display: flex; align-items: center; justify-content: center; }
+
+/* ── PROMPT_HISTORY_CSS (src/vendor/kit-obsidian/prompt-history.ts) ── */
+.okit-prompt-panel-top .okit-prompt-history { margin-inline-start: auto; flex: none; }
+.okit-prompt-history.is-hidden { display: none; }
+.okit-prompt-history svg { width: var(--icon-s); height: var(--icon-s); }
+.is-mobile .okit-prompt-history:not(.is-hidden) { min-width: var(--size-4-12); min-height: var(--size-4-12); display: flex; align-items: center; justify-content: center; }
+
+/* ── PROMPT_IMAGES_CSS (src/vendor/kit-obsidian/prompt-images.ts) ── */
+/* Bildwahl im Auftrags-Fenster (prompt-images): nur Theme-Variablen und Obsidians Größenvariablen. */
+.okit-prompt-images {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--size-4-2);
+}
+.okit-prompt-images-preview {
+  display: flex;
+  flex-basis: 100%;
+  align-items: flex-start;
+  gap: var(--size-4-1);
+}
+.okit-prompt-images .is-hidden,
+.okit-prompt-images-preview.is-hidden {
+  display: none;
+}
+.okit-prompt-images-thumb {
+  max-width: 100%;
+  max-height: 160px;
+  border: var(--border-width) solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+}
+
+/* ── SKETCH_MODAL_CSS (src/vendor/kit-obsidian/sketch-modal.ts) ── */
+.modal.okit-sketch-modal { width: 96vw; max-width: 96vw; height: 92vh; max-height: 92vh; padding: 0; display: flex; flex-direction: column; overflow: hidden; }
+.is-mobile .modal.okit-sketch-modal { width: 100%; max-width: 100%; height: 100%; max-height: 100%; border-radius: 0; }
+.okit-sketch-modal .modal-header, .okit-sketch-modal .modal-title { display: none; }
+.okit-sketch-modal .modal-content.okit-sketch-content { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; padding: 0; margin: 0; overflow: hidden; }
+.okit-sketch-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--size-4-1); padding: var(--size-4-1) calc(var(--size-4-12) + var(--size-4-3)) var(--size-4-1) var(--size-4-2); background: var(--background-primary); border-bottom: 1px solid var(--background-modifier-border); }
+.okit-sketch-toolbar button.okit-sketch-btn { display: inline-flex; align-items: center; justify-content: center; gap: var(--size-4-1); min-width: calc(var(--size-4-10) + var(--size-4-1)); min-height: calc(var(--size-4-10) + var(--size-4-1)); padding: 0 var(--size-4-3); }
+.is-mobile .okit-sketch-toolbar button.okit-sketch-btn { min-width: calc(var(--size-4-10) + var(--size-4-1)); min-height: calc(var(--size-4-10) + var(--size-4-1)); }
+.okit-sketch-toolbar button.okit-sketch-btn.is-active { background: var(--interactive-accent); color: var(--text-on-accent); }
+.okit-sketch-toolbar button.okit-sketch-btn:focus-visible { outline: 2px solid var(--text-normal); outline-offset: 2px; }
+.okit-sketch-toolbar button.okit-sketch-btn.is-color::before { content: ""; width: var(--size-4-4); height: var(--size-4-4); border-radius: 50%; background: var(--okit-sketch-swatch, currentcolor); border: 2px solid var(--background-primary); box-shadow: 0 0 0 1px var(--text-muted); }
+.okit-sketch-toolbar button.okit-sketch-btn.is-width::before { content: ""; width: var(--size-4-4); height: var(--okit-sketch-line, 4px); border-radius: var(--radius-s); background: currentcolor; }
+.okit-sketch-toolbar button.okit-sketch-btn[disabled] { opacity: 0.4; }
+.okit-sketch-toolbar button.okit-sketch-btn .okit-sketch-btn-icon { display: none; align-items: center; justify-content: center; }
+.okit-sketch-toolbar:not(.is-compact) button.okit-sketch-btn.okit-sketch-compact-only { display: none; }
+.okit-sketch-toolbar.is-compact button.okit-sketch-btn.okit-sketch-wide-only { display: none; }
+.okit-sketch-toolbar.is-compact { gap: var(--size-4-1); padding-inline-start: var(--size-4-1); }
+.okit-sketch-toolbar.is-compact button.okit-sketch-btn { padding: 0 var(--size-4-2); }
+.okit-sketch-toolbar.is-compact button.okit-sketch-btn.is-icon { padding: 0; }
+.okit-sketch-toolbar.is-compact button.okit-sketch-btn.is-icon .okit-sketch-btn-icon { display: inline-flex; }
+.okit-sketch-toolbar.is-compact button.okit-sketch-btn.is-icon .okit-sketch-btn-label { display: none; }
+.okit-sketch-state { flex: 1 1 0; min-width: var(--size-4-12); color: var(--text-muted); font-size: var(--font-ui-smaller); line-height: var(--line-height-tight); text-align: end; }
+
+/* ── SKETCH_SURFACE_CSS (src/vendor/kit-obsidian/sketch-surface.ts) ── */
+.okit-sketch { position: relative; display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; min-width: 0; }
+.okit-sketch-stage { position: relative; flex: 1 1 auto; min-height: 0; overflow: hidden; touch-action: none; user-select: none; background: var(--background-secondary); }
+.okit-sketch-canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; touch-action: none; }
+.okit-sketch-live { pointer-events: none; }
+.okit-sketch-frame {
+  position: absolute; box-sizing: border-box; pointer-events: none;
+  left: var(--okit-sketch-frame-left, 0); top: var(--okit-sketch-frame-top, 0); width: var(--okit-sketch-frame-width, 100%); height: var(--okit-sketch-frame-height, 100%);
+  border: 1px solid var(--interactive-accent);
+  box-shadow: 0 0 0 9999px var(--okit-sketch-scrim, rgba(0, 0, 0, 0.45));
+}
+.okit-sketch-stage:focus-visible { outline: 2px solid var(--interactive-accent); outline-offset: -2px; }
+.okit-sketch-status { position: absolute; left: var(--size-4-2); right: var(--size-4-2); bottom: var(--size-4-2); padding: var(--size-4-2) var(--size-4-3); border-radius: var(--radius-m); background: var(--background-primary); border: 1px solid var(--background-modifier-border); color: var(--text-normal); font-size: var(--font-ui-small); pointer-events: none; }
+.okit-sketch-status.is-full { border-color: var(--text-error); color: var(--text-error); }
+.okit-sketch-hidden { display: none; }
+
 /* ── PRINT_TO_PDF_CSS (src/vendor/kit-obsidian/print-to-pdf.ts) ── */
 .okit-print-host { position: fixed; left: -10000px; top: 0; width: 794px; height: 1123px; }
 
@@ -1388,3 +1494,11 @@ textarea.okit-prompt-field { resize: vertical; min-height: calc(var(--size-4-12)
   color: var(--text-muted);
   font-size: var(--font-ui-smaller);
 }
+.svg-studio-image-bg {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--size-4-2);
+}
+.svg-studio-image-bg-label { color: var(--text-muted); font-size: var(--font-ui-small); }
+.svg-studio-picture-actions { display: flex; flex-wrap: wrap; gap: var(--size-4-2); }

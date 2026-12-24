@@ -1,8 +1,9 @@
-// vendored from obsidian-kit@0.160.0, src/apps/svg-studio/obsidian/panel/slots.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.164.9, src/apps/svg-studio/obsidian/panel/slots.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Die SVG-gebundenen Teile des Panels (Slots für den Rahmen `buildPromptPanel`): Beschriftung der Runden, Messzeile, Vorschau, Felder, Prüfliste, Hinweise, Schreibwege.
 // Sitzung (`freshSession`) und Lauf (`runSvgPrompt`) stehen am Halter, nicht hier: der Lauf überlebt das Fenster.
 // Die Vorschau (Shadow Root, Hintergrund-Regler, Maßzeile, Auswahl) steht in `preview-view.ts`, der Bestand beim Öffnen (Reparieren, Namen vergeben, Editor-Angaben
 // entfernen) in `bestand.ts`, die Prüfliste mit den Einzelentscheidungen in `review.ts`.
+import type { SvgBackground } from "../../core/background-fill";
 import { svgQualityLine } from "../../core/quality";
 import { addHandChange, addRound, type SvgRound, type SvgSession } from "../../core/session";
 import { problemText, qualityTexts, t } from "../../strings";
@@ -15,6 +16,8 @@ import { bestandProblems, renderBestandNotice, repairProblem } from "./bestand";
 import { renderFields } from "./fields-view";
 import { renderReview, type ReviewDeps } from "./review";
 import { runSvgRepair } from "./run";
+import { renderPictureActions, type PictureDeps } from "../vision";
+import { buildSegmentedControl } from "../../../../kit-obsidian/segmented-control";
 import type { NoticeCtx, PromptPanelSlots, PromptPanelWay } from "../../../../kit-obsidian/prompt-panel";
 
 export interface SvgSlotDeps {
@@ -24,6 +27,10 @@ export interface SvgSlotDeps {
   thinkingOn: () => boolean;
   /** Hintergrund der Vorschau: lesen und speichern (nur die Vorschau, nie das SVG). */
   background: PreviewViewDeps["background"];
+  /** Fläche IM Bild (Einstellung): lesen und speichern; ohne sie gibt es keine Wahl im Fenster. */
+  svgBackground?: { get(): SvgBackground; set(value: SvgBackground): void };
+  /** Knöpfe „über das Bild zeichnen“ und „prüfen und verbessern“ (Vision-Modell). */
+  picture?: PictureDeps;
   /** Absturzmarken (Laufzeit-Schutz): Vorschau und Vergleich zeichnen erst nach der Marke und nicht, solange eine steht. */
   renderGuard?: PreviewViewDeps["renderGuard"];
   /** Der Kontext des Modells am Endpunkt (Token) für die Prüfung der Eingabe im Lauf; `null`: der Endpunkt nennt ihn nicht. */
@@ -61,6 +68,18 @@ export function svgSlots(d: SvgSlotDeps): PromptPanelSlots<SvgRound, SvgSession>
     roundLabel: (r) => r.instruction,
     roundMeta,
     roundText: (r) => r.result,
+    renderControls(host) {
+      const bg = d.svgBackground;
+      if (bg === undefined) return;
+      const row = host.createDiv({ cls: "svg-studio-image-bg" });
+      row.createSpan({ cls: "svg-studio-image-bg-label", text: t("bg.image") });
+      buildSegmentedControl<SvgBackground>(row, {
+        options: [{ value: "none", label: t("bg.image.none") }, { value: "white", label: t("bg.image.white") }],
+        value: bg.get(),
+        ariaLabel: t("bg.image"),
+        onChange: (value) => { bg.set(value); },
+      });
+    },
     quality: (model, task) => svgQualityLine(model, task, { family: d.llm.source().family, thinking: d.thinkingOn(), texts: qualityTexts() }),
     acceptWays: d.acceptWays ?? (() => []),
     renderPreview(host, _round, text) {
@@ -149,4 +168,6 @@ async function renderNotices(host: HTMLElement, ctx: NoticeCtx<SvgSession>, d: S
     names: () => { rule("names", "assign-ids", t("round.names"), t("bestand.doneNames")); },
     cleanup: () => { rule("cleanup", "strip-editor-metadata", t("round.cleanup"), t("bestand.doneCleanup")); },
   }, ctx.busy());
+  // Nur an einem Bild, das sich zeigen lässt und dessen Elemente alle einen Namen haben (sonst lehnt das Verfeinern ab).
+  if (d.picture !== undefined && b.parse === null && b.guard.length === 0 && b.unnamed === 0) renderPictureActions(host, ctx, text, d.picture);
 }

@@ -27,7 +27,7 @@ Open the file or block in the panel. If the SVG carries editor data (for example
 
 ## Decide where a new SVG goes
 
-Settings → Community plugins → SVG Studio → „Apply new SVG as“: a file in the attachment folder (the link is inserted at the cursor), a code block at the cursor, or ask every time. A code block needs an open note in editing mode.
+Settings → Community plugins → SVG Studio → „Apply new SVG as“ picks the main button: a file in the attachment folder (the link is inserted at the cursor) or a code block at the cursor. Both stay available as buttons. A code block needs an open note in editing mode.
 
 ## Turn off automatic drawing
 
@@ -36,3 +36,15 @@ Settings → Community plugins → SVG Studio → „Show SVG in notes automatic
 ## Pick the model and the thinking level
 
 The model row at the top of the panel lists the models of your endpoints. The thinking level appears there for models that support it. For some models the panel shows how many of the plugin's test descriptions they turned into an accepted SVG; models that were not measured say so.
+
+## Start from a picture
+
+Under the instruction field, **Add image** takes a photo or screenshot and **Draw sketch** opens a drawing surface; the picture is sent with your instruction. With an SVG open, **Draw over this picture** lets you mark changes on it and **Check picture and improve** asks the model to fix visible mistakes. All of this needs a model that reads images.
+
+## Turn a Mermaid diagram into an SVG
+
+Put the cursor in a `mermaid` block and run **SVG Studio: Turn Mermaid diagram into SVG draft**. No model is involved; click actions are left out. Apply saves the draft, the diagram in the note stays.
+
+## Switch between file and code block
+
+With the cursor on an embed that stands alone on its line, run **SVG Studio: Turn embedded SVG file into code block**; the file is deleted only if you confirm and nothing else uses it. **Turn SVG code block into file** does the reverse.

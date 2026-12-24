@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.160.0, src/obsidian/embed-buttons.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.164.9, src/obsidian/embed-buttons.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /** Ein Knopf an passenden Einbettungen (`.internal-embed[src]`), in Lese- und Live-Vorschau, auch in Popouts. Obsidian zeigt die Einbettung selbst.
  *
  *  Ein Post-Processor sieht die Live-Vorschau nicht (dort sind Einbettungen Widgets des Editors), deshalb beobachtet je Dokument ein
@@ -78,7 +78,11 @@ export function installEmbedButtons(plugin: Plugin, options: EmbedButtonsOptions
     if (options.hostClass && dressed.delete(embed)) embed.removeClass(options.hostClass);
   };
 
+  // Die Lesesicht nimmt lange Notizen abschnittsweise aus dem DOM und hängt sie später unverändert wieder ein; eine Abfrage am Dokument fände diese Einbettungen beim Entladen nicht.
+  const touched = new Set<WeakRef<HTMLElement>>();
+
   const addButton = (embed: HTMLElement): void => {
+    touched.add(new WeakRef(embed));
     if (options.hostClass) { embed.addClass(options.hostClass); dressed.add(embed); }
     const label = options.label();
     const button = embed.createEl("button", { cls: `${options.className} clickable-icon`, attr: { type: "button", "aria-label": label } });
@@ -134,5 +138,12 @@ export function installEmbedButtons(plugin: Plugin, options: EmbedButtonsOptions
       for (const embed of Array.from(doc.body.querySelectorAll<HTMLElement>(EMBED_SELECTOR))) undress(embed);
     }
     stops.clear();
+    for (const ref of touched) {
+      const embed = ref.deref();
+      if (embed === undefined) continue;
+      buttonOf(embed)?.remove();
+      undress(embed);
+    }
+    touched.clear();
   });
 }

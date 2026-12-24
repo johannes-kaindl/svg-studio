@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.160.0, src/apps/svg-studio/obsidian/accept.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.164.9, src/apps/svg-studio/obsidian/accept.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Übernehmen (Spec § 7.6): was SVG ist. Die Mechanik (Fingerabdruck des Blocks, Anhang anlegen und nie überschreiben, Cursor, Lesemodus, Schnappschuss vor dem
 // Überschreiben, `retarget` auf den angelegten Block oder die angelegte Datei) trägt der Rahmen der Auftrags-Fenster (Kit `prompt-panel` über `panel-accept`); er
 // setzt den Haken `beforeWrite` selbst, ein Plugin kann den Schnappschuss nicht auslassen. Hier steht nur die Beschreibung: Zaun-Sprache, Dateiname aus dem Prompt,
@@ -31,7 +31,7 @@ export function firstPromptLineOf(s: SvgSession): string {
 
 /** Der Dateiname eines neuen SVG aus der ersten Prompt-Zeile: höchstens 60 Zeichen Name (mit `.svg` bleibt er weit unter den 255 Byte der Dateisysteme), ohne Wörter
  *  `svg`. Von Windows reservierte Namen (`con`, `nul`, `com1` …) markiert die Dateinamen-Richtlinie des Kits (`filename-policy`): Vaults wandern zwischen Rechnern. */
-function fileNameFor(line: string): string {
+export function fileNameFor(line: string): string {
   return applyPolicy(`${slugify(line, { maxLength: 60 }) || "svg"}.svg`, DEFAULT_FILENAME_POLICY, "file").name;
 }
 

@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.160.0, src/obsidian/round-run.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.164.9, src/obsidian/round-run.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /** The run of a prompt panel with rounds: create or refine (and repair) over a `FormatAdapter`, with the retry on an invalid answer,
  *  the check against the model's context and the mapping of failures to the panel host. The result is a new round (`review-rounds`).
  *  Sampling, model and endpoint are set on the connection; prompts, checks and every sentence come from the caller.

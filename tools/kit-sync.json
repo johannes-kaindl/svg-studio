@@ -1,10 +1,10 @@
 {
   "sources": {
     "obsidian-kit": {
-      "ref": "411c35d35"
+      "ref": "0.164.9"
     },
     "code-kit": {
-      "ref": "0.133.0"
+      "ref": "0.142.0"
     }
   },
   "targets": [
@@ -191,6 +191,8 @@
       "from": "src/obsidian",
       "modules": [
         "anthropic-transport",
+        "desktop-require",
+        "safe-redirect-request",
         "backend-probe",
         "change-review",
         "change-review-strings",

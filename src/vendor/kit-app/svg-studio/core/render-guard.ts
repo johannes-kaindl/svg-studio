@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.160.0, src/apps/svg-studio/core/render-guard.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.164.9, src/apps/svg-studio/core/render-guard.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Die Schwellen der Kosten eines SVG. Die Absturzmarken selbst liegen im Kit (code-kit `render-marks`, `web/render-guard`, `web/render-mark-store`).
 
 /** Die Grenze des Bereinigers (`maxRenderCost`, Vorgabe von code-kit 0.58.0): das Plugin ändert sie nicht, die Anzeige „x % der erlaubten Kosten“ rechnet gegen sie. */

@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.160.0, src/apps/svg-studio/core/protocol.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.164.9, src/apps/svg-studio/core/protocol.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Protokoll mit dem Modell: die Prompts der Messung (wortgleich), Antwortleser und Prüfer für `askUntilValid`. Pure.
 // Die Texte unten sind die Abschnitte „Gemeinsam“, „Erzeugen“ und „Verfeinern (vollständiges SVG)“ aus `scripts/lab/system-prompt.md`,
 // zusammengesetzt wie `loadSystem` im Messlabor (`Gemeinsam` + Leerzeile + Abschnitt). Eine Messzeile (`quality.ts`) gilt nur für DIESEN
@@ -10,6 +10,7 @@ import {
   extractDocument, feedbackBlock, validateCreateWith, validateRefineWith, validateRepairWith,
   type AnswerVerdict as KitVerdict, type Feedback, type FormatAdapter, type RefineAnswer,
 } from "../../../kit/round-protocol";
+import { applySvgBackground, type SvgBackground } from "./background-fill";
 import type { DiffEntry, DiffResult } from "./diff";
 import { scanElements } from "./elements";
 import { assignMissingIds, ensureUnit } from "./format";
@@ -170,7 +171,19 @@ function missingId(svg: string): AnswerFault | null {
 }
 
 /** Die SVG-Seite des Protokolls zum Runden-Kern. `guard` ist der Bereiniger, `label` der Titel einer Karte (für die Rückmeldung an das Modell). */
-export function svgAdapter(guard: GuardFn, label: (e: DiffEntry) => string = (e) => e.key): FormatAdapter<DiffEntry, AnswerFault, SvgRule, Problem> {
+/** Was die Einstellungen an Anfrage und Ergebnis ändern (die gemessenen Grundtexte bleiben unberührt). */
+export interface AdapterOptions {
+  /** Fläche, die in jedes NEU erzeugte Bild eingesetzt wird. */
+  background?: SvgBackground;
+  /** Freie Stilvorgaben aus den Einstellungen; leer: nichts wird angehängt. */
+  styleHints?: string;
+}
+
+export function svgAdapter(guard: GuardFn, label: (e: DiffEntry) => string = (e) => e.key, options: AdapterOptions = {}): FormatAdapter<DiffEntry, AnswerFault, SvgRule, Problem> {
+  const hints = options.styleHints?.trim() ?? "";
+  /** Die Stilvorgaben hängen an der letzten Nutzer-Nachricht. */
+  const hinted = (messages: TextMessage[]): TextMessage[] =>
+    hints === "" ? messages : messages.map((m, i) => (i === messages.length - 1 ? { ...m, content: `${m.content}\n\nStilvorgaben (halte sie ein):\n${hints}` } : m));
   return {
     ...svgEngine,
     extract: extractSvg,
@@ -182,12 +195,16 @@ export function svgAdapter(guard: GuardFn, label: (e: DiffEntry) => string = (e)
     },
     anchorsMissing: missingId,
     created: (svg, prompt) => {
-      const text = assignMissingIds(svg).text;
+      const text = applySvgBackground(assignMissingIds(svg).text, options.background ?? "none");
       return hasRealMeasures(prompt) ? ensureUnit(text, "cm") : text;
     },
     faults: { noDocument: { code: "no-svg" }, unchanged: { code: "unchanged" } },
     faultLine,
-    messages: { create: buildCreateMessages, refine: buildRefineMessages, repair: buildRepairMessages },
+    messages: {
+      create: (prompt) => hinted(buildCreateMessages(prompt)),
+      refine: (base, instruction, feedback) => hinted(buildRefineMessages(base, instruction, feedback)),
+      repair: buildRepairMessages,
+    },
     retryInstruction: RETRY_INSTRUCTION,
     label,
   };
