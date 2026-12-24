@@ -2712,7 +2712,7 @@ async function punktFolgerundeNachNamen(): Promise<void> {
       await sleep(500);
       const abbruch = await uebernimm();
       const meldung = `${abbruch.snap.status ?? ""} ${abbruch.snap.hint ?? ""}`;
-      const gemeldet = !abbruch.ok && meldung.includes("The elements without names have changed since the round; assign names again.");
+      const gemeldet = !abbruch.ok && meldung.includes("The elements without names have changed since the round; assign names again");
       const unberuehrt = (await liesDatei("unbenannt.svg")) === verschoben;
 
       await schreibe("unbenannt.svg", ersetze(ausgang, "</svg>", `  <ellipse cx="50" cy="45" rx="6" ry="3" fill="#554433"/>\n</svg>`));
