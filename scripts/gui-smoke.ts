@@ -15,6 +15,8 @@
  * Von Hand: `npm run build && npm run smoke:gui -- --setup`, Zweitinstanz mit eigenem Profil starten (README der Brücke § Frisches Profil, `--lang=en-US`), dann
  * `npm run smoke:gui -- --port 9660 --bilder <ordner>`. Der Staging-Vault kommt aus `tests/fixtures/vault/` nach `$STAGING_VAULTS_DIR` (`buildVault`).
  *
+ * `rest11-folgerunde-nach-namen-vergeben` fährt nur mit `SMOKE_LLM_URL` und `SMOKE_LLM_MODEL` (echter Endpunkt, Modell vorher geladen), sonst steht er als übersprungen.
+ *
  * ## Prüfpunkte
  *
  * Die Soll-Liste `PUNKTE` ist der Nenner der Bilanz (CORE-TEST-19). Was nur von Hand oder am Gerät prüfbar ist, steht als `skipped` mit Grund darin.
@@ -2675,6 +2677,61 @@ async function punktWelle50(): Promise<void> {
   });
 }
 
+/** Rest 11: „Namen vergeben“, Folgerunde eines ECHTEN Modells, Handänderung dazwischen. Nur mit `SMOKE_LLM_URL` und `SMOKE_LLM_MODEL` (der Stub belegt nicht, dass ein Modell
+ *  auf den vergebenen ids aufbaut); der Treiber lädt kein Modell. Zwei Handänderungen auf denselben Runden: ein `rect` VOR dem benannten verschiebt `rect-1` (Abbruch mit Meldung,
+ *  nichts geschrieben); die Ellipse der Task verschiebt keinen Namen (die Zähler laufen je Tag) und wird deshalb samt Folgerunde übernommen. */
+async function punktFolgerundeNachNamen(): Promise<void> {
+  const name = "rest11-folgerunde-nach-namen-vergeben";
+  if (!gewaehlt(name)) return;
+  const url = (process.env.SMOKE_LLM_URL ?? "").trim().replace(/\/(v1\/?)?$/, "");
+  const modell = (process.env.SMOKE_LLM_MODEL ?? "").trim();
+  if (url === "" || modell === "") {
+    skipped(name, "braucht ein echtes Modell: SMOKE_LLM_URL und SMOKE_LLM_MODEL setzen (Endpunkt läuft, Modell geladen; der Treiber lädt keines)");
+    return;
+  }
+  await lauf(name, async () => {
+    const llmVorher = await cdp.evaluate<unknown>(`return JSON.parse(JSON.stringify(app.plugins.plugins[${q(PLUGIN_ID)}].settings.llm));`);
+    try {
+      await raeume();
+      await stelleFixturenHer();
+      const fm = await installFakeManager(cdp, { pluginId: MANAGER_ID, invalidiere: [PLUGIN_ID], endpunkte: [{ id: "smoke-echt", label: "Echt", url, models: [modell], defaultModel: modell, capabilities: ["chat"] }] });
+      if (!fm.installiert) throw new Vorbedingung(`Fake-Manager nicht eingebaut: ${fm.grund ?? "?"}`);
+      await oeffneDateiImPanel("unbenannt.svg");
+      if ((await warteSnap((s) => s.notices.some((n) => /no name/i.test(n.text)), 8000)) === null) throw new Vorbedingung(`Keine Karte „ohne Namen“ (Karten: ${q((await snap())?.notices)})`);
+      if (!(await klickText(".svg-studio-notice", /Assign names/))) throw new Vorbedingung("Knopf „Assign names“ nicht klickbar");
+      if ((await warteSnap((s) => s.rounds === 1, 8000)) === null) throw new Vorbedingung("Die Runde „Namen vergeben“ kam nicht");
+      const zeile = await pollUntil<string>(cdp, `const s = document.querySelector(".svg-studio-panel .okit-model-bar-select"); const t = s && s.selectedOptions[0] ? s.selectedOptions[0].textContent || "" : ""; return t.includes(${q(modell)}) ? t : null;`, 15000, 250);
+      if (zeile === null) throw new Vorbedingung(`Die Modellzeile zeigt nicht ${modell}; es wird nichts gesendet`);
+      const folge = await frage("Färbe den Kreis mit der id circle-1 dunkelrot (#8b0000). Ändere sonst nichts.", 600000);
+      // Eine Antwort als ganzes Bild bräche mit „Ziel geändert“ ab: dann ist der Gegenstand (Namen) nicht erreicht.
+      if (folge.rounds !== 2 || !(folge.metas[1] ?? "").endsWith(":list")) throw new Vorbedingung(`Die Folgerunde ist keine Änderungsliste (Runden ${folge.rounds}, ${q(folge.metas)})`);
+
+      const ausgang = fixtur("unbenannt.svg");
+      const verschoben = ersetze(ausgang, "  <rect ", `  <rect x="1" y="1" width="4" height="4" fill="#554433"/>\n  <rect `);
+      await schreibe("unbenannt.svg", verschoben);
+      await sleep(500);
+      const abbruch = await uebernimm();
+      const meldung = `${abbruch.snap.status ?? ""} ${abbruch.snap.hint ?? ""}`;
+      const gemeldet = !abbruch.ok && meldung.includes("The elements without names have changed since the round; assign names again.");
+      const unberuehrt = (await liesDatei("unbenannt.svg")) === verschoben;
+
+      await schreibe("unbenannt.svg", ersetze(ausgang, "</svg>", `  <ellipse cx="50" cy="45" rx="6" ry="3" fill="#554433"/>\n</svg>`));
+      await sleep(500);
+      // Nicht `uebernimm`: die Fehlermeldung von eben steht noch und gälte dort sofort als Ergebnis.
+      if (!(await klick(`document.querySelector(".okit-prompt-panel-accept")`))) throw new Vorbedingung(`Zweites Übernehmen: Knopf nicht klickbar (nach dem Abbruch: ${q(meldung)})`);
+      const zweites = await warteSnap((s) => s.rounds === 0, 20000);
+      const text = (await liesDatei("unbenannt.svg")) ?? "";
+      const benannt = ["rect-1", "circle-1", "line-1", "ellipse-1"].filter((id) => text.includes(`id="${id}"`));
+      record(name, gemeldet && unberuehrt && zweites !== null && benannt.length === 4,
+        `Modell ${modell}, Folgerunde ${q(folge.metas[1])} · rect davor eingefügt: Meldung ${gemeldet ? "kam" : `fehlt (${q(meldung)})`}, Datei unberührt: ${unberuehrt} · Ellipse am Ende: Übernehmen ${zweites !== null ? "ok" : q((await snap())?.status)}, ids ${q(benannt)}`);
+    } finally {
+      await raeume().catch(() => undefined);
+      await setPluginSetting(cdp, PLUGIN_ID, "llm", llmVorher).catch(() => undefined);
+      await installFakeManager(cdp, { pluginId: MANAGER_ID, invalidiere: [PLUGIN_ID], endpunkte: [endpunktStub()] }).catch(() => undefined);
+    }
+  });
+}
+
 async function main(): Promise<void> {
   const args = parseArgs(process.argv.slice(2));
   if (args.has("setup")) {
@@ -2758,7 +2815,7 @@ async function main(): Promise<void> {
     await punktGrosseDatei();
     await punktWelle50();
 
-    if (gewaehlt("rest11-folgerunde-nach-namen-vergeben")) skipped("rest11-folgerunde-nach-namen-vergeben", "nur von Hand prüfbar: eine Folgerunde nach „Namen vergeben“ braucht ein Modell, das auf den neu vergebenen ids aufbaut, und eine Handänderung dazwischen; der Stub belegt das nicht (C4-Rest 11, mit Johannes durchspielen)");
+    await punktFolgerundeNachNamen();
     if (gewaehlt("mobil-geraet-tastatur")) skipped("mobil-geraet-tastatur", "am Gerät zu messen (iPhone, Web-Inspektor, Tastatur offen): Auftrag des Masters, Plan „Mobil am Gerät“ M4 bis M6; die Emulation hat keine Bildschirmtastatur");
 
     await raeume();
