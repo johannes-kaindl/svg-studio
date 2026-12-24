@@ -6,7 +6,7 @@ Security updates are provided for the most recently released version of SVG Stud
 
 ## Reporting a Vulnerability
 
-Please do **not** report security vulnerabilities through public issues. Report them privately by email to the contact named in [LICENSING.md](LICENSING.md) (PGP-encrypted mail is welcome). You will receive a prompt acknowledgement and updates as the fix progresses.
+Please do **not** report security vulnerabilities through public issues. Report them privately by email to **code@jkaindl.de** (PGP-encrypted mail is welcome). You will receive a prompt acknowledgement and updates as the fix progresses.
 
 ## Data Handling / Scope
 
