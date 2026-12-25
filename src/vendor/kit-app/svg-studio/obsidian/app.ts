@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.164.9, src/apps/svg-studio/obsidian/app.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.169.0, src/apps/svg-studio/obsidian/app.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /** Der Ablauf von SVG Studio: Einstellungen, Verbindung, Panel, Befehle, Codeblock, Einbettungsknopf und CLI (früher die Plugin-Klasse in `main.ts`). */
 import { MarkdownRenderChild, MarkdownView, Notice, TFile, type App, type Plugin } from "obsidian";
 import { DEFAULT_SETTINGS, loadSettings, type SvgStudioSettings } from "../core/settings";
@@ -32,7 +32,7 @@ import { effectiveContext } from "../../../kit/model-context";
 import { createLlmConnection, type LlmConnection } from "../../../kit-obsidian/llm-connection";
 import { createPromptPanelHost, type PromptPanelHost } from "../../../kit-obsidian/prompt-panel-host";
 import { obsidianWritePorts } from "../../../kit-obsidian/write-ports";
-import { moveSnapshots } from "../../../kit-obsidian/file-snapshot";
+import { followSnapshotRenames } from "../../../kit-obsidian/file-snapshot";
 import { openPluginSettings } from "../../../kit-obsidian/plugin-settings";
 import { mainMarkdownView } from "../../../kit-obsidian/main-markdown-view";
 import { addOpenSidebarCommand, openSidebarView } from "../../../kit-obsidian/sidebar-view";
@@ -200,11 +200,7 @@ export class SvgStudioApp {
       for (const v of this.panels()) v.refreshAccept();
     }));
     // Die Stände vor dem Übernehmen hängen am Pfad: beim Umbenennen ziehen sie mit (auch die der Notiz mit einem Block).
-    this.plugin.registerEvent(this.app.vault.on("rename", (file, oldPath) => {
-      if (!(file instanceof TFile)) return;
-      void moveSnapshots(this.app, { pluginId: this.plugin.manifest.id, from: oldPath, to: file.path })
-        .then((r) => { if (!r.ok) console.warn("svg-studio: snapshots did not move", r.message); });
-    }));
+    followSnapshotRenames(this.plugin);
 
     addOpenSidebarCommand(this.plugin, { id: "open", lang: getLang(), open: () => { void this.openPanel(); } });
     this.plugin.addCommand({ id: "new-svg", name: t("cmd.new"), callback: () => { void this.openPanel({ kind: "new" }); } });

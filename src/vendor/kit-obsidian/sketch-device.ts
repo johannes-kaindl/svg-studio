@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.164.9, src/obsidian/sketch-device.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.169.0, src/obsidian/sketch-device.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /** Gerätelokaler Zustand der Zeichenfläche: die Finger-Einstellung, ob auf diesem Gerät schon ein Stift gesehen wurde, und die gleitende Druckobergrenze (Spec DrawPad § 4.2 und § 4.3). Gelesen und
  *  geschrieben über `createDeviceStore` (`device-store`: `app.loadLocalStorage`/`saveLocalStorage`, Würfe gefangen, Zurücklesen), nie in `data.json`: über Sync geteilte Werte machten das iPhone zum iPad.
  *

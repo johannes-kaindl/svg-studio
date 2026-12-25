@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.164.9, src/obsidian/sketch-types.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.169.0, src/obsidian/sketch-types.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /** Typen der Skizzen-Anforderung (Spec DrawPad § 6): die Naht zwischen `requestSketch` (dieses Kit, `sketch-request`) und der Kit-Fläche, die `openSketch` öffnet.
  *  `openSketch` ist der Rückfall, wenn DrawPad nicht bereit ist (die Fläche selbst baut die Etappe 3; der Wirt dahinter ist austauschbar: Modal oder Ansicht, Spec § 4.4). Der Vertrag mit DrawPad steht in
  *  `pure/drawpad-provider`. */

@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.164.9, src/apps/svg-studio/obsidian/cli-target.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.169.0, src/apps/svg-studio/obsidian/cli-target.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Das Ziel eines CLI-Befehls: eine `.svg`-Datei oder mit `block=<n>` der n-te ```svg-studio-Block einer Notiz (ab 1 gezählt).
 import { cliTargetFile, type CliCall } from "../../../kit-obsidian/cli-actions";
 import type { TFile } from "obsidian";

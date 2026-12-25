@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.164.9, src/obsidian/sketch-request.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.169.0, src/obsidian/sketch-request.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /** Skizze anfordern (Spec DrawPad § 6, Weiche 6): `requestSketch(app, req, host)` ist der EINE Aufruf für Abnehmer. Ist DrawPad installiert und bereit (`readDrawPadApi`), übernimmt es mit den Stift-Einstellungen
  *  und der Dateiablage des Nutzers; sonst öffnet das Kit dieselbe Fläche (`host.openSketch`, Typ `OpenSketch` in `sketch-types`) mit den Startwerten. Kein Abnehmer hängt von DrawPad ab (Muster
  *  `safeFileName` und `filename-sanitizer`); die gerätelokale Finger-Einstellung gilt in beiden Wegen (`sketch-device`).

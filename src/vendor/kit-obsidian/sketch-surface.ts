@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.164.9, src/obsidian/sketch-surface.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.169.0, src/obsidian/sketch-surface.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /** sketch-surface — die Zeichenfläche der Skizze (DrawPad Etappe 3, Spec § 4): `buildSketchSurface(parent, opts)` baut zwei Canvas-Ebenen (fertige Striche; Live-Ebene für den laufenden Strich, mit
  *  `desynchronized`, wenn eingeschaltet) und gibt ein Handle zurück (Muster `buildChatWindow`: `rootEl`, `destroy()`). Die Fläche kennt keine Datei und keine Leiste: sie hält die Striche, die Ansicht und den
  *  Verlauf; Speichern, Werkzeugleiste und Fenster gehören dem Wirt (`sketch-modal`). Rechnen tut der code-kit (`stroke`, `sketch-view`, `sketch-svg`, `history`, vendort).

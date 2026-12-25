@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.164.9, src/obsidian/round-review.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.169.0, src/obsidian/round-review.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /** The review list of the active round on `review-list`: one card per entry with accept, reject and comment, "all" buttons, and a
  *  whole round as one card. Every decision goes through `decide` and replaces the session. Cards of a round another one builds on are
  *  locked. A rule round has nothing to decide: it shows its changes as redline lines.

@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.164.9, src/apps/svg-studio/strings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.169.0, src/apps/svg-studio/strings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Oberflächentexte, englisch und deutsch (UI-STANDARD § i18n). Die Engine kommt aus code-kit `i18n`; die Sprache setzt `mountSvgStudio` einmal im `onload`.
 // Befehlsnamen: Verb plus Gegenstand, ohne Plugin-Namen (Obsidian stellt „SVG Studio:“ voran, UI-STANDARD).
 import { HELP_SETTING_TEXTS_DE, HELP_SETTING_TEXTS_EN } from "../../kit-obsidian/help-setting";
@@ -30,6 +30,7 @@ const EN: Record<string, string> = {
   "convert.alone": "The embed has to stand alone on its line to become a code block.",
   "convert.rejected": "Nothing changed, the sanitizer refuses this SVG: {0}",
   "convert.moved": "The line changed in the meantime, so nothing was replaced.",
+  "convert.notOpen": "Nothing was replaced: {0} is no longer open for editing in that tab.",
   "convert.encoding": "Nothing changed: the file is not UTF-8, so turning it into a code block would damage characters.",
   "convert.keptUsed": "The file {0} stays: it is used in {1} other place(s).",
   "convert.keptChanged": "The file {0} stays: it or the note changed in the meantime.",
@@ -41,6 +42,7 @@ const EN: Record<string, string> = {
   "convert.deleted": "Deleted: {0}",
   "convert.createFailed": "The file could not be created: {0}",
   "convert.fileOnly": "Saved as {0}, but the code block changed in the meantime and was left as it is.",
+  "convert.fileOnlyNotOpen": "Saved as {0}, but the code block was left as it is: {1} is no longer open for editing in that tab.",
   "convert.created": "Saved: {0}",
   "menu.edit": "Edit SVG",
   "cmd.exportPng": "Save SVG as PNG",
@@ -324,6 +326,7 @@ const DE: Record<string, string> = {
   "convert.alone": "Die Einbettung muss allein in ihrer Zeile stehen, damit ein Codeblock daraus wird.",
   "convert.rejected": "Nichts geändert, der Bereiniger lehnt dieses SVG ab: {0}",
   "convert.moved": "Die Zeile hat sich inzwischen geändert, es wurde nichts ersetzt.",
+  "convert.notOpen": "Es wurde nichts ersetzt: {0} ist in diesem Tab nicht mehr zum Bearbeiten offen.",
   "convert.encoding": "Nichts geändert: die Datei ist nicht UTF-8, beim Umwandeln in einen Codeblock gingen Zeichen kaputt.",
   "convert.keptUsed": "Die Datei {0} bleibt: sie wird an {1} anderen Stelle(n) benutzt.",
   "convert.keptChanged": "Die Datei {0} bleibt: sie oder die Notiz hat sich inzwischen geändert.",
@@ -335,6 +338,7 @@ const DE: Record<string, string> = {
   "convert.deleted": "Gelöscht: {0}",
   "convert.createFailed": "Die Datei ließ sich nicht anlegen: {0}",
   "convert.fileOnly": "Als {0} gespeichert, aber der Codeblock hat sich inzwischen geändert und blieb stehen.",
+  "convert.fileOnlyNotOpen": "Als {0} gespeichert, aber der Codeblock blieb stehen: {1} ist in diesem Tab nicht mehr zum Bearbeiten offen.",
   "convert.created": "Gespeichert: {0}",
   "menu.edit": "SVG bearbeiten",
   "cmd.exportPng": "SVG als PNG speichern",

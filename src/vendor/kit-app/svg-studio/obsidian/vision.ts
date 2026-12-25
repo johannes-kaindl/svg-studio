@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.164.9, src/apps/svg-studio/obsidian/vision.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.169.0, src/apps/svg-studio/obsidian/vision.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Bilder an ein Vision-Modell (DrawPad-Brücke 5 und 8, Selbstprüfung): ein Foto oder eine Skizze geht mit dem Auftrag hinaus, Striche über dem gezeigten Bild gehen als Änderungswunsch, und „Prüfen und
 // verbessern“ schickt das gerasterte eigene Ergebnis. Immer mit der Fähigkeit „vision“; das Ergebnis ist wie jedes andere eine Runde, die man prüft und übernimmt.
 import type { App } from "obsidian";

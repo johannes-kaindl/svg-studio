@@ -1,13 +1,14 @@
-// vendored from obsidian-kit@0.164.9, src/apps/svg-studio/obsidian/convert.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.169.0, src/apps/svg-studio/obsidian/convert.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Zwei Befehle (gemeldet 2026-12-23): eine eingebettete SVG-Datei in einen ```svg-studio-Block umwandeln und umgekehrt, beides an derselben Stelle der Notiz.
 // Geschrieben wird immer zuerst, gelöscht nur danach und nur nach Rückfrage: die Datei geht nach der Einstellung „Gelöschte Dateien“ von Obsidian weg (`fileManager.trashFile`), und nur, wenn KEINE andere
 // Stelle im Vault (Notizen, Canvas-Karten, weitere Vorkommen in dieser Notiz) noch auf sie zeigt.
-import { TFile, type App, type Editor } from "obsidian";
+import { TFile, type App, type Editor, type MarkdownView } from "obsidian";
 import { findFenceAt, wrapInFence } from "../../../kit/fences";
 import { slugify } from "../../../kit/slug";
 import type { checkSvg } from "../../../kit/svg-guard";
 import { confirmAction } from "../../../kit-obsidian/confirm";
 import { mainMarkdownView } from "../../../kit-obsidian/main-markdown-view";
+import { noteSettled } from "../../../kit-obsidian/note-settled";
 import { createAttachmentFile } from "../../../kit-obsidian/panel-accept";
 import { resolveLinkTarget } from "../../../kit-obsidian/resolve-link";
 import { distinctGuardProblems } from "../core/protocol";
@@ -22,10 +23,27 @@ export interface ConvertDeps {
   confirm?: typeof confirmAction;
 }
 
-interface Here { note: TFile; editor: Editor; view: { file: TFile | null } }
+interface Here { note: TFile; editor: Editor; view: MarkdownView }
 
 /** Nach einem `await`: zeigt der Editor noch dieselbe Notiz? Das Blatt kann inzwischen eine andere tragen, deren Zeile zufällig gleich lautet. */
 const stillOn = (h: Here): boolean => h.view.file === h.note;
+
+/** Vor dem Schreiben: Die Notiz steht fertig geladen und zum Bearbeiten offen da. In der Leseansicht ist der Editor verborgen, was dort hineingeschrieben wird, sichert Obsidian nicht. Danach ohne weiteres
+ *  `await` prüfen und schreiben. */
+async function writable(app: App, h: Here): Promise<boolean> {
+  const settled = await noteSettled(app, h.view, h.note);
+  return settled && stillOn(h) && h.view.getMode() === "source";
+}
+
+/** Steht `block` in der Notiz auf der Platte? Vorher wird die Ansicht gesichert. Im Zweifel nein. */
+async function onDisk(app: App, h: Here, block: string): Promise<boolean> {
+  try {
+    if (stillOn(h)) await h.view.save();
+    return (await app.vault.read(h.note)).replace(/\r\n/g, "\n").includes(block);
+  } catch {
+    return false;
+  }
+}
 
 function here(app: App): Here | null {
   const main = mainMarkdownView(app);
@@ -119,7 +137,8 @@ export async function embedToBlock(d: ConvertDeps): Promise<void> {
     return;
   }
   // Kein `await` zwischen Prüfen und Schreiben: die Zeile muss noch die sein, die gewählt war.
-  if (!stillOn(h) || h.editor.getLine(found.line) !== found.text) { d.notify(t("convert.moved")); return; }
+  if (!(await writable(d.app, h))) { d.notify(t("convert.notOpen", h.note.path)); return; }
+  if (h.editor.getLine(found.line) !== found.text) { d.notify(t("convert.moved")); return; }
   const block = wrapInFence(BLOCK_LANG, svg);
   h.editor.replaceRange(block, { line: found.line, ch: 0 }, { line: found.line, ch: found.text.length });
 
@@ -133,13 +152,15 @@ export async function embedToBlock(d: ConvertDeps): Promise<void> {
     cancelLabel: t("convert.delete.cancel"),
   });
   if (!yes) return;
-  // Nach der Rückfrage noch einmal: derselbe Inhalt, der Block noch da, kein neuer Verweis.
+  // Nach der Rückfrage noch einmal: derselbe Inhalt, der Block noch da und auf der Platte, kein neuer Verweis.
+  // `getAbstractFileByPath`: reiner Identitätsvergleich (liegt noch dasselbe Objekt am Pfad?), kein Holen einer Datei.
   if (d.app.vault.getAbstractFileByPath(file.path) !== file) return;
   // Alle `await` zuerst, dann synchron prüfen: ein Strg+Z, während die Canvas-Dateien gelesen werden, darf die Datei nicht mehr kosten.
+  const written = await onDisk(d.app, h, block);
   const again = await references(d.app, file, h.note, h.editor.getValue(), block);
   const unchanged = (await d.app.vault.read(file)) === source;
   const value = h.editor.getValue();
-  if (!unchanged || again > 0 || !stillOn(h) || !value.includes(block) || inNote(d.app, value, h.note, file, block) > 0) {
+  if (!written || !unchanged || again > 0 || !stillOn(h) || !value.includes(block) || inNote(d.app, value, h.note, file, block) > 0) {
     d.notify(t("convert.keptChanged", file.path));
     return;
   }
@@ -177,8 +198,9 @@ export async function blockToFile(d: ConvertDeps): Promise<void> {
   const name = fileNameFor(title !== "" ? title : slugify(h.note.basename, { maxLength: 60 }));
   const created = await createAttachmentFile(d.app, { name, notePath: h.note.path, content: `${block.body}\n` });
   if (!created.ok) { d.notify(t("convert.createFailed", created.message)); return; }
+  if (!(await writable(d.app, h))) { d.notify(t("convert.fileOnlyNotOpen", created.path, h.note.path)); return; }
   const now = h.editor.getValue().split("\n").slice(block.open, block.close + 1).join("\n");
-  if (!stillOn(h) || now !== block.text) { d.notify(t("convert.fileOnly", created.path)); return; }
+  if (now !== block.text) { d.notify(t("convert.fileOnly", created.path)); return; }
   const link = `![[${d.app.metadataCache.fileToLinktext(created.file, h.note.path, false)}]]`;
   h.editor.replaceRange(link, { line: block.open, ch: 0 }, { line: block.close, ch: h.editor.getLine(block.close).length });
   d.notify(t("convert.created", created.path));

@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.164.9, src/apps/svg-studio/obsidian/cli-run.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.169.0, src/apps/svg-studio/obsidian/cli-run.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Die Modell-Aktionen am CLI (`create`, `refine`, `repair`): sie STARTEN einen Lauf wie der Senden-Knopf und antworten sofort; `status` zeigt, ob er läuft und wie er endete, `cancel-run` bricht ab.
 // Das Ergebnis ist eine Runde im Fenster, nie ein Schreiben in den Vault: übernommen wird weiterhin in SVG Studio.
 import { CliActionError, cliCount, cliRequiredParam, type CliOutcome, type CliParamSpec } from "../../../kit/cli-contract";

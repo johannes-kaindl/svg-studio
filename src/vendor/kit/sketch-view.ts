@@ -1,4 +1,4 @@
-// vendored from code-kit@0.142.0, src/ts/pure/sketch-view.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from code-kit@0.145.0, src/ts/pure/sketch-view.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /** sketch-view — the view of the sketch surface (DrawPad design § 4.3) and the routing of pointer input. Pure: numbers and strings in, numbers and strings
  *  out; no DOM, no event objects, no stored state (the caller keeps the view and the device flags).
  *

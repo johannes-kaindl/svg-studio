@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.164.9, src/apps/svg-studio/core/protocol.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.169.0, src/apps/svg-studio/core/protocol.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Protokoll mit dem Modell: die Prompts der Messung (wortgleich), Antwortleser und Prüfer für `askUntilValid`. Pure.
 // Die Texte unten sind die Abschnitte „Gemeinsam“, „Erzeugen“ und „Verfeinern (vollständiges SVG)“ aus `scripts/lab/system-prompt.md`,
 // zusammengesetzt wie `loadSystem` im Messlabor (`Gemeinsam` + Leerzeile + Abschnitt). Eine Messzeile (`quality.ts`) gilt nur für DIESEN
@@ -50,7 +50,8 @@ export const REFINE_SYSTEM: string = `${COMMON_SYSTEM}\n\n${REFINE_PART}`;
 const CREATE_TEMPLATE = "{prompt}";
 const REFINE_TEMPLATE = "Ausgangs-SVG:\n\n{svg}\n\nAnweisung: {anweisung}";
 
-/** Anweisung der Rückfrage bei ungültiger Antwort (`askUntilValid`). NEU und ungemessen: sie steht nicht im gemessenen Prompt, weil ein
+/** Anweisung der Rückfrage bei ungültiger Antwort (`askUntilValid`). Nicht Teil der Messzeile (Stichprobe E5/E8, `gemma-4-e4b`, 2026-12-24: 2 von 2
+ *  Antworten gültig): sie steht nicht im gemessenen Prompt, weil ein
  *  Verbot im System-Prompt die Tabellenzeilen entwerten würde (Plan 2, Entscheidung 4). Sie nennt, was `svg-guard` ablehnt und Modelle gelegentlich schreiben. */
 export const RETRY_INSTRUCTION =
   "Antworte nur mit dem vollständigen, korrigierten SVG-Dokument, ohne Erklärung und ohne Markdown-Zaun. Behalte alle ids bei und gib jedem neuen Element eine eindeutige id. " +

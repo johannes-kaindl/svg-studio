@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.164.9, src/obsidian/sketch-host.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.169.0, src/obsidian/sketch-host.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /** sketch-host — der Standard-Port von `requestSketch`: der Kit-Rückfall öffnet das Skizzen-Fenster (`sketch-modal`). Eigene Datei, damit `sketch-request` (das `makeSketchResult` liefert, das das Fenster braucht)
  *  und `sketch-modal` einander nicht importieren. Ein Abnehmer ruft `requestSketchWithKit(app, req)`; DrawPad übernimmt, wenn es bereit ist, sonst öffnet dieses Fenster mit den Startwerten.
  *  Die erweiterten Optionen des Wirts (Callbacks, Strings) gehen als drittes Argument durch. */

@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.164.9, src/apps/svg-studio/obsidian/history.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.169.0, src/apps/svg-studio/obsidian/history.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Der Auftrags-Verlauf von SVG Studio (Kit `prompt-history`): jeder gelungene Lauf liegt als `.json` im Vault, ein Knopf im Fenster holt Auftrag oder Ergebnis zurück. Aufbewahrung 0 (Vorgabe) heißt aus.
 import type { App } from "obsidian";
 import { createPromptHistory, type PromptHistory } from "../../../kit-obsidian/prompt-history";

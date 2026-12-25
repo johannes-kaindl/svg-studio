@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.164.9, src/apps/svg-studio/obsidian/mermaid.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.169.0, src/apps/svg-studio/obsidian/mermaid.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // „Mermaid-Diagramm ins SVG Studio“: das Diagramm unter dem Cursor wird ohne Modell gezeichnet (Kit `mermaid-svg`) und liegt als ungespeicherter Entwurf im Fenster; übernommen wird wie bei jedem neuen Bild
 // (Datei oder Codeblock), der Mermaid-Block bleibt stehen.
 import type { App } from "obsidian";

@@ -1,4 +1,4 @@
-// vendored from code-kit@0.142.0, src/ts/pure/sketch-svg.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from code-kit@0.145.0, src/ts/pure/sketch-svg.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /** sketch-svg — the file format `drawpad/1`: a sketch is ONE SVG file that carries its own strokes. `writeSketchSvg` makes the text, `readSketchSvg` reads it
  *  back. Pure and without any DOM API (a regular expression and `JSON.parse`, never an XML parser), so it runs the same in tests and in every plugin; errors
  *  come back as a value, nothing throws.

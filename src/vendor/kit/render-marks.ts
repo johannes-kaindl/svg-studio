@@ -1,4 +1,4 @@
-// vendored from code-kit@0.142.0, src/ts/pure/render-marks.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from code-kit@0.145.0, src/ts/pure/render-marks.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /** Crash marks for risky rendering: the list, as a plain value. The watchdog is `web/render-guard`, the durable store `web/render-mark-store`.
  *
  *  Before something that may freeze the app is drawn (an SVG, a diagram, a 3D model), a mark with the fingerprint of its text is set. It does NOT fall

@@ -1,4 +1,4 @@
-// vendored from code-kit@0.142.0, src/ts/pure/stroke.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from code-kit@0.145.0, src/ts/pure/stroke.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /** stroke — the arithmetic of a pen stroke: pressure normalisation, minimum distance, outline path, hit test for the eraser, bounding box, quantising.
  *  Pure, no I/O, no DOM; the outline polygon comes from `freehand.ts` (perfect-freehand 1.2.3). The data model (`SketchStroke`) is the one `sketch-svg.ts`
  *  writes into the `drawpad/1` file.

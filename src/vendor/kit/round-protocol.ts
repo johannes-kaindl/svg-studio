@@ -1,4 +1,4 @@
-// vendored from code-kit@0.142.0, src/ts/pure/round-protocol.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from code-kit@0.145.0, src/ts/pure/round-protocol.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /** The protocol side of `review-rounds`: what a format tells the run (`FormatAdapter`), the feedback block of the next request, the
  *  document inside a model answer, and the order in which an answer is checked. Prompts stay with the caller (measured prompts must
  *  not change with a kit release).

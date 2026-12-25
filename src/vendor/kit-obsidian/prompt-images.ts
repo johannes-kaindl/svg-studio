@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.164.9, src/obsidian/prompt-images.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.169.0, src/obsidian/prompt-images.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /** prompt-images — die Bildwahl im Auftrags-Fenster (DrawPad-Brücke 6): ein Foto oder eine Skizze geht als Bild mit dem Auftrag an ein Vision-Modell.
  *
  *  Vertrag: `createPromptImages({ caller, sketchHost? })` hält EIN Bild. Der Träger baut den Speicher neben seinem Halter (er überlebt das Schließen des Fensters), gibt `images.step` als

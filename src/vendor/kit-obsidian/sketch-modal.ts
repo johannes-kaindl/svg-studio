@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.164.9, src/obsidian/sketch-modal.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.169.0, src/obsidian/sketch-modal.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /** sketch-modal — der Wirt der Zeichenfläche: `openSketch(app, opts)` öffnet ein bildschirmfüllendes `Modal` mit der Leiste OBEN (Spec § 4.4; der Wirt ist nach der iPad-Messung vom 2026-12-10 das Modal, nicht der
  *  Tab: „gleich gut“) und der Fläche aus `sketch-surface`. Es erfüllt den Typ `OpenSketch` aus `sketch-types`; `requestSketch` ruft es als Rückfall (`host.openSketch`).
  *

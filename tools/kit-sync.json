@@ -1,10 +1,10 @@
 {
   "sources": {
     "obsidian-kit": {
-      "ref": "0.164.9"
+      "ref": "0.169.0"
     },
     "code-kit": {
-      "ref": "0.142.0"
+      "ref": "0.145.0"
     }
   },
   "targets": [
@@ -156,7 +156,8 @@
         "tasknotes-provider",
         "tasknotes-source",
         "tool-provider",
-        "vault-crews-source"
+        "vault-crews-source",
+        "note-fields"
       ],
       "rewrite": [
         [
@@ -290,7 +291,9 @@
         "sketch-strings",
         "sketch-surface",
         "sketch-types",
-        "chat-archive-css"
+        "chat-archive-css",
+        "note-settled",
+        "trash-path"
       ],
       "rewrite": [
         [

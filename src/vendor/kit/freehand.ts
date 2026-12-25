@@ -1,4 +1,4 @@
-// vendored from code-kit@0.142.0, src/ts/pure/freehand.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from code-kit@0.145.0, src/ts/pure/freehand.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /** freehand — the outline of a pressure-sensitive stroke: `getStroke(points, options)` returns the polygon that surrounds the input points.
  *
  *  **Copy of perfect-freehand 1.2.3** (https://github.com/steveruizok/perfect-freehand), MIT licence, Copyright (c) 2021 Stephen Ruiz Ltd. The licence

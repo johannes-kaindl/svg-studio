@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.164.9, src/obsidian/prompt-history.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.169.0, src/obsidian/prompt-history.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /** Auftrags-Verlauf der Auftrags-Fenster (Welle 50): jeder gelungene Lauf wird als `.json` im Vault abgelegt (Auftrag, Ziel, Modell, Ergebnis), ein Knopf „Verlauf“ neben „Neu“ öffnet den Dialog „Vergangene
  *  Aufträge“: Auftrag wieder ins Feld, Ergebnis als Ausgangslage einer neuen Runde, als Notiz speichern, löschen, optional „In Bibliothek übernehmen“.
  *
@@ -11,16 +11,20 @@
  *
  *  **Schwärzung (nur bekannte Schlüsselformate):** Auftrag, Ziel, Ergebnis und Zusatzdaten laufen vor dem Schreiben durch `redactText` (Schlüssel, Token, Bearer, PEM; ein Schlüssel ohne bekanntes Muster wird nicht erkannt). Auch Titel und
  *  Dateiname entstehen aus dem geschwärzten Text. Ein geschwärzter Eintrag trägt `redacted`; sein Ergebnis wird nicht zur Ausgangslage und nicht in die Bibliothek übernommen (sonst würde ein Platzhalter geschrieben).
+ *  **Umbenennen:** `pathKeys` nennt die Felder aus `roundData`, die einen Vault-Pfad halten; der Träger ruft `history.moveSources(oldPath, file.path)` in seinem `vault.on("rename")` (Datei oder Ordner). Umgeschrieben wird
+ *  nur dieses Feld eigener, lesbarer Einträge; `updated`, unbekannte Felder und alles andere bleiben. Bei Aufbewahrung 0 wird auch hier nichts geschrieben.
  *  Grenzen: Löschen ist endgültig; zwei Geräte oder zwei Plugins im selben Ordner sind über die Serialisierung nicht gedeckt. */
 import { Notice, normalizePath, setIcon, type App, type SettingDefinitionRender } from "obsidian";
-import type { ChatRecord } from "../kit/chat-archive";
-import { createChatArchive, type ChatArchive } from "../kit/chat-archive-store";
+import { parseChatRecord, type ChatRecord } from "../kit/chat-archive";
+import { checkChatArchiveFolder, createChatArchive, type ChatArchive } from "../kit/chat-archive-store";
 import type { ChatArchiveStringsOverride } from "../kit/chat-archive-strings";
 import type { JsonValue } from "../kit/chat-history";
 import type { HostRunCall, HostRunResult } from "../kit/panel-host";
 import type { PanelSession, Target } from "../kit/panel-session";
 import { redactFields, redactText, SECRET_REDACT_RULES } from "../kit/redact";
+import { baseName, pathAfterRename } from "../kit/rel-path";
 import { pushRound } from "../kit/rounds";
+import { runExclusive } from "../kit/run-exclusive";
 import { errorMessage } from "../kit/error-message";
 import { openChatArchive, type ChatArchiveAction } from "./chat-archive-dialog";
 import { chatArchiveSettingDefinitions, type ChatArchiveSettingsOptions } from "./chat-archive-settings";
@@ -57,6 +61,8 @@ export interface PromptHistoryStrings {
   redactedPick: string;
   useResultFailed(reason: string): string;
   libraryFailed(reason: string): string;
+  /** Meldung, wenn ein Eintrag einer Umbenennung nicht folgen konnte. */
+  moveFailed: string;
   /** Die Texte des Dialogs und der Einstellungszeilen (dieselben Felder wie beim Chat-Verlauf). */
   archive: ChatArchiveStringsOverride;
 }
@@ -71,6 +77,7 @@ export const PROMPT_HISTORY_STRINGS_EN: PromptHistoryStrings = {
   useResultFailed: (reason) => `Could not use the result: ${reason}`,
   noResult: "This entry has no result that can be used here.",
   libraryFailed: (reason) => `Could not add to the library: ${reason}`,
+  moveFailed: "The history could not follow the renamed file.",
   archive: {
     untitled: "Untitled request",
     saveFailed: "This request could not be saved to the history.",
@@ -104,6 +111,7 @@ export const PROMPT_HISTORY_STRINGS_DE: PromptHistoryStrings = {
   useResultFailed: (reason) => `Ergebnis nicht verwendbar: ${reason}`,
   noResult: "Dieser Eintrag hat kein Ergebnis, das hier verwendbar ist.",
   libraryFailed: (reason) => `Nicht in die Bibliothek übernommen: ${reason}`,
+  moveFailed: "Der Verlauf konnte der umbenannten Datei nicht folgen.",
   archive: {
     untitled: "Unbenannter Auftrag",
     saveFailed: "Der Auftrag ließ sich nicht im Verlauf ablegen.",
@@ -161,6 +169,8 @@ export interface PromptHistoryOptions<R> {
   roundText: (round: R) => string;
   /** Zusatzdaten der Runde, die `toRound` und `library` brauchen (JSON, ohne Bilder). */
   roundData?: (round: R) => JsonValue;
+  /** Felder aus `roundData`, die einen Vault-Pfad halten; `moveSources` zieht sie beim Umbenennen nach. */
+  pathKeys?: readonly string[];
   /** Baut aus einem Eintrag eine neue Runde (Ausgangslage). Fehlt die Funktion, gibt es die Aktion nicht; `null`: hier nicht verwendbar. */
   toRound?: (entry: PromptHistoryEntry, session: PanelSession<R>) => R | null;
   /** „In Bibliothek übernehmen“ (transmute). Fehlt die Funktion, gibt es die Aktion nicht. */
@@ -177,6 +187,8 @@ export interface PromptHistory<R> {
   wrapRun<S extends PanelSession<R>>(run: (call: HostRunCall<S>) => Promise<HostRunResult<S>>): (call: HostRunCall<S>) => Promise<HostRunResult<S>>;
   /** Der Speicher (für einen eigenen Befehl oder eine Aufräumfunktion). */
   archive: ChatArchive;
+  /** Zieht die Quellpfade (`pathKeys`) nach, nachdem die Datei oder der Ordner `from` nach `to` umbenannt oder verschoben wurde. Wirft nie. */
+  moveSources(from: string, to: string): Promise<void>;
   /** Testnaht: wartet auf die begonnenen Ablagen. */
   settled(): Promise<void>;
 }
@@ -216,6 +228,74 @@ export function createPromptHistory<R>(opts: PromptHistoryOptions<R>): PromptHis
     onError,
   });
   const pending = new Set<Promise<unknown>>();
+  const track = <T>(job: Promise<T>): Promise<T> => {
+    pending.add(job);
+    void job.finally(() => { pending.delete(job); });
+    return job;
+  };
+  /** Die noch nicht begonnenen Umbenennungen: ein Ordner mit vielen Dateien meldet jede einzeln, gelesen wird der Verlauf dafür nur einmal. */
+  let moves: { list: [string, string][]; done: Promise<void> } | null = null;
+
+  /** Schreibt am Eintrag nur die Pfadfelder um; `null`: nichts zu tun (oder nicht lesbar, fremd, neueres Schema). */
+  function movedEntry(raw: string, list: readonly [string, string][]): string | null {
+    let json: unknown;
+    try { json = JSON.parse(raw); } catch { return null; }
+    const record = parseChatRecord(json);
+    if (record === null || record.plugin !== `${opts.pluginId}/prompt-history` || parseEntry(record) === null) return null;
+    // Am gelesenen Objekt, nicht am Record: so bleiben `updated` und unbekannte Felder stehen.
+    const data = (json as { payload: { data?: unknown } }).payload.data;
+    if (typeof data !== "object" || data === null || Array.isArray(data)) return null;
+    const fields = data as Record<string, JsonValue>;
+    let changed = false;
+    for (const key of opts.pathKeys ?? []) {
+      const before = fields[key];
+      if (typeof before !== "string") continue;
+      let path = before.normalize("NFC");
+      for (const [from, to] of list) path = pathAfterRename(path, from.normalize("NFC"), to) ?? path;
+      if (path === before.normalize("NFC")) continue;
+      // Wie beim Ablegen: nie einen bekannten Schlüssel schreiben. Dann bleibt der alte Pfad stehen.
+      if (redactText(path).count > 0) continue;
+      fields[key] = path;
+      changed = true;
+    }
+    return changed ? JSON.stringify(json) : null;
+  }
+
+  async function rewrite(folder: string, list: readonly [string, string][]): Promise<void> {
+    const adapter = opts.app.vault.adapter;
+    const path = normalizePath(folder);
+    if (!(await adapter.exists(path))) return;
+    const { files } = await adapter.list(path);
+    // Zwei Dateien, die unter einem Namen erscheinen: wie der Speicher keine von beiden anfassen.
+    const jsons = files.filter((f) => baseName(f).toLowerCase().endsWith(".json") && files.indexOf(f) === files.lastIndexOf(f));
+    let failure: unknown;
+    for (const file of jsons) {
+      let raw: string;
+      // Unlesbare Dateien zählt der Dialog; hier bleiben sie, wie sie sind.
+      try { raw = await adapter.read(file); } catch { continue; }
+      if (movedEntry(raw, list) === null) continue;
+      // Auf dem Stand schreiben, der jetzt dasteht: zwischen Lesen und Schreiben kann die Synchronisierung den Eintrag ersetzt oder entfernt haben.
+      try { await adapter.process(file, (current) => movedEntry(current, list) ?? current); }
+      catch (e) { if (await adapter.exists(file)) failure ??= e; }
+    }
+    if (failure !== undefined) onError(st.moveFailed, failure);
+  }
+
+  function moveSources(from: string, to: string): Promise<void> {
+    if (from === to || (opts.pathKeys ?? []).length === 0 || !archive.enabled()) return Promise.resolve();
+    if (moves !== null) { moves.list.push([from, to]); return moves.done; }
+    const check = checkChatArchiveFolder(opts.folder(), opts.defaultFolder, opts.app.vault.configDir);
+    // Ein ungültiger Ordner hat nie etwas aufgenommen; die Meldung dazu gibt der Speicher beim Ablegen.
+    if (!check.ok) return Promise.resolve();
+    const list: [string, string][] = [[from, to]];
+    // Derselbe Schlüssel wie im Speicher (`chat-archive-store`): Ablegen, Löschen, Aufräumen und Umziehen überholen sich nicht.
+    const done = runExclusive(`chat-archive:${check.folder}`, async () => {
+      if (moves?.list === list) moves = null;
+      try { await rewrite(check.folder, list); } catch (e) { onError(st.moveFailed, e); }
+    });
+    moves = { list, done };
+    return track(done);
+  }
 
   function record(instruction: string, target: Target, model: string, round: R): void {
     let redacted = false;
@@ -231,16 +311,16 @@ export function createPromptHistory<R>(opts: PromptHistoryOptions<R>): PromptHis
     let data: JsonValue | null = opts.roundData?.(round) ?? null;
     // Zusatzdaten werden nicht stückweise geschwärzt: ein Treffer wirft sie ganz weg. Geprüft wird Wert für Wert, nicht am JSON-Text (dort klebt ein `\n` als Buchstabe vor dem Schlüssel).
     if (data !== null && redactFields(data, { text: SECRET_REDACT_RULES }).redacted.length > 0) { data = null; redacted = true; }
-    const job = archive.save({
+    // Eine spätere Umbenennung darf nicht vor diesem Ablegen laufen.
+    moves = null;
+    void track(archive.save({
       // NFC: `normalizePath` legt NFC ab; ein zerlegter Titel fände den belegten Namen nicht und überschriebe ihn.
       title: cleanInstruction.normalize("NFC"),
       model: model === "" ? null : model,
       thinking: null,
       payloadType: PROMPT_HISTORY_PAYLOAD,
       payload: { instruction: cleanInstruction, target: cleanTarget, text, data, redacted },
-    });
-    pending.add(job);
-    void job.finally(() => { pending.delete(job); });
+    }));
   }
 
   function actions(env: PromptHistoryEnv): ChatArchiveAction[] {
@@ -311,6 +391,7 @@ export function createPromptHistory<R>(opts: PromptHistoryOptions<R>): PromptHis
   return {
     step,
     archive,
+    moveSources,
     wrapRun: (run) => async (call) => {
       const result = await run(call);
       if (result.ok && !call.signal.aborted && archive.enabled()) {

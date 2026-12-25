@@ -1,7 +1,7 @@
 {
   "source": "obsidian-kit",
-  "version": "0.164.9",
-  "sha": "c4411f5",
+  "version": "0.169.0",
+  "sha": "2ca6f17",
   "vendored": "accept.ts, app.ts, cli.ts, entry.ts, export-image.ts, read-target.ts, render-block.ts, settings-tab.ts, export-pdf.ts, cli-run.ts, cli-target.ts, convert.ts, history.ts, mermaid.ts, vision.ts",
   "license": "AGPL-3.0-or-later"
 }

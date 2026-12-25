@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.164.9, src/obsidian/model-image.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.169.0, src/obsidian/model-image.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /** Ein Bild für ein Vision-Modell vorbereiten (DrawPad-Brücke 5 und 6): Foto oder Skizze als Daten-URL, die `imageMessage` (`pure/image-message`) in die Nachricht setzt.
  *
  *  `modelImage(bytes)` nimmt PNG, JPEG, WebP oder GIF (erkannt am Inhalt, nicht am Dateinamen). Ist die längere Seite höchstens `maxEdge`, gehen die Bytes unverändert hinaus; sonst wird verkleinert

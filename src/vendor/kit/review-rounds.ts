@@ -1,4 +1,4 @@
-// vendored from code-kit@0.142.0, src/ts/pure/review-rounds.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from code-kit@0.145.0, src/ts/pure/review-rounds.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /** Rounds with a decision per entry: a model proposes changes, each can be accepted, rejected or commented, and accepting the
  *  session applies what was accepted to the text that is there NOW. The format is the caller's (`RoundEngine<E>`: how two texts
  *  differ and how entries are applied); this module owns the round bookkeeping.

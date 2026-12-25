@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.164.9, src/apps/svg-studio/core/background-fill.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.169.0, src/apps/svg-studio/core/background-fill.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Hintergrundfläche IM SVG (Einstellung „Bildhintergrund“): das Plugin setzt sie selbst ein, nachdem das Modell geantwortet hat (gemeldet 2026-12-23: der Vorschau-Hintergrund steht nie im Bild, das Modell
 // lässt ihn weg). Getrennt vom Vorschau-Hintergrund (`background.ts`), damit nicht jedes SVG ungefragt weiß wird. Pure.
 import { attr, scanElements, type SvgElement } from "./elements";

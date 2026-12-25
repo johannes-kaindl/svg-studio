@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.164.9, src/obsidian/sketch-strings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.169.0, src/obsidian/sketch-strings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /** Texte der Skizzen-Fläche und des Skizzen-Fensters (EN/DE), nach dem Muster von `panel-accept-strings` (Teil-Merge über dem Standard der Sprache, UI-STANDARD § 10).
  *  Die Sprache kommt aus `lang`, sonst aus Obsidian (`readObsidianLanguage`, `pickLang`); fehlt beides, gilt Englisch. Ein ausdrückliches `undefined` überschreibt nichts.
  *  Die Farb- und Breitennamen stehen als Text am Knopf (nie nur Farbe, Johannes ist rot-grün-schwach: die Knöpfe tragen den Namen). */
