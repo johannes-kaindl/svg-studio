@@ -142,7 +142,7 @@ const PUNKTE = [
   "einbettung-zu-block-loeschen-nach-rueckfrage",
   "einbettung-zu-block-bleibt-bei-zweitverweis",
   "einbettung-zu-block-bleibt-ohne-block-auf-platte",
-  "einbettung-zu-block-leseansicht-haelt-an",
+  "einbettung-zu-block-wechsel-zur-leseansicht-haelt-an",
   "block-zu-datei",
   "mermaid-entwurf-ohne-modell",
   "verlauf-ab-werk-aus",
@@ -2625,20 +2625,23 @@ async function punktWelle50(): Promise<void> {
     }
   });
 
-  await lauf("einbettung-zu-block-leseansicht-haelt-an", async () => {
-    await raeume();
+  // In der Leseansicht bietet das Plugin den Befehl nicht an. Gemessen wird der Wechsel dorthin, während die SVG-Datei noch gelesen wird (künstlich 800 ms).
+  await lauf("einbettung-zu-block-wechsel-zur-leseansicht-haelt-an", async () => {
     const notiz = `${SMOKE_PRAEFIX}zublock4.md`;
-    const inhalt = `Vorher\n\n![[${svgDatei}]]\n\nNachher\n`;
-    await schreibe(svgDatei, KLEIN(40, 20));
-    await oeffneNotiz(notiz, inhalt, "preview");
-    await pollUntil(cdp, `const t = app.metadataCache.resolvedLinks[${q(notiz)}]; return t && t[${q(svgDatei)}] ? true : null;`, 8000, 200);
-    await setzeCursor(notiz, 2);
-    if (!(await befehl("embed-to-block"))) throw new Vorbedingung("Befehl embed-to-block ist in der Leseansicht nicht verfügbar");
-    const d = await warteDialog(2500);
-    const m = await meldungen();
-    const platte = await cdp.evaluate<string>(`return await app.vault.adapter.read(${q(notiz)});`);
-    const da = await gibtDatei(svgDatei);
-    record("einbettung-zu-block-leseansicht-haelt-an", d === null && da && platte === inhalt && m.some((x) => x.startsWith("Nothing was replaced:")), `Dialog ${q(d?.title ?? null)} · Datei da ${da} · Notiz auf der Platte unverändert ${platte === inhalt} · Meldungen ${q(m)}`);
+    const ansicht = `app.workspace.getLeavesOfType("markdown").find((x) => x.view.file && x.view.file.path === ${q(notiz)})`;
+    await wandel(notiz, false, `const lies = app.vault.read; window.__svgSmokeLesen = lies; app.vault.read = async function (f) { if (f.path === ${q(svgDatei)}) await new Promise((r) => setTimeout(r, 800)); return await lies.call(this, f); }; return true;`);
+    try {
+      const modus = await cdp.evaluate<string>(`const l = ${ansicht}; const s = l.getViewState(); await l.setViewState({ ...s, state: { ...s.state, mode: "preview" } }); return l.view.getMode();`);
+      if (modus !== "preview") throw new Vorbedingung(`Wechsel in die Leseansicht misslang: ${modus}`);
+      const d = await warteDialog(3000);
+      const m = await meldungen();
+      const platte = await cdp.evaluate<string>(`return await app.vault.adapter.read(${q(notiz)});`);
+      const da = await gibtDatei(svgDatei);
+      const gleich = platte === `Vorher\n\n![[${svgDatei}]]\n\nNachher\n`;
+      record("einbettung-zu-block-wechsel-zur-leseansicht-haelt-an", d === null && da && gleich && m.some((x) => x.startsWith("Nothing was replaced:")), `Dialog ${q(d?.title ?? null)} · Datei da ${da} · Notiz auf der Platte unverändert ${gleich} · Meldungen ${q(m)}`);
+    } finally {
+      await cdp.evaluate(`if (window.__svgSmokeLesen) app.vault.read = window.__svgSmokeLesen; delete window.__svgSmokeLesen; return true;`);
+    }
   });
 
   await lauf("block-zu-datei", async () => {
