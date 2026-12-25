@@ -4,6 +4,29 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Added
+
+- If SVG Studio is turned off or updated while the panel still holds results you have not applied, a notice says how many were lost.
+
+### Changed
+
+- On phones and tablets, a model server that needs an API key must now allow requests from the app (CORS). Servers without a key work as before.
+
+### Fixed
+
+- When you convert an embedded SVG file into a code block, the file is deleted only after the block has been read back from the note on disk. Before, the file could be lost without the block if you switched to reading view, and the note could lose text if you switched to another note at that moment. If you switch to reading view while it converts, nothing is replaced and a notice says so.
+- Applying an answer from the panel as a new file or a new block writes only into the note that was open when you clicked. If you switch notes at that moment, a block stays in the panel and a new file is kept, and a notice says so. Before, the panel could report success without the block or link being in the note, or a note could lose its text.
+- A request is saved to the request history even if the disk refuses the file name made from its text; the entry then carries only its time stamp. Before, it was not saved.
+- If you rename a drawing to the name of a deleted one, it keeps its saved copies. Before, the automatic clean-up could remove most of them. **Versions** now marks the copies of the deleted drawing with "probably an earlier file of this name".
+- If a settings file from another device arrives while the plugin is saving your change, the plugin now reads the file only after saving. Before, your change could be set back to the old value.
+
+### Security
+
+- With an API key, loading the model list and checking the server no longer follow a redirect to another server. Before, the key could be sent on to it.
+- On phones and tablets, a request with an API key no longer follows a redirect. Before, your drawing and the key could be sent on to another address.
+- An SVG with an element inside `<style>` is rejected, because a browser applies other rules than the ones the check reads.
+- More secrets are masked before a request goes to the model or into the request history: `api_key` and `client_secret` fields, `Authorization: Basic` headers, and passwords in `curl` commands and `--password` options.
+
 ## [0.11.0] — 2026-12-24
 
 ### Security
