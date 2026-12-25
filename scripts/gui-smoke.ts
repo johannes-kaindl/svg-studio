@@ -141,6 +141,8 @@ const PUNKTE = [
   "weisser-hintergrund-einstellung",
   "einbettung-zu-block-loeschen-nach-rueckfrage",
   "einbettung-zu-block-bleibt-bei-zweitverweis",
+  "einbettung-zu-block-bleibt-ohne-block-auf-platte",
+  "einbettung-zu-block-leseansicht-haelt-an",
   "block-zu-datei",
   "mermaid-entwurf-ohne-modell",
   "verlauf-ab-werk-aus",
@@ -2558,13 +2560,14 @@ async function punktWelle50(): Promise<void> {
   });
 
   const svgDatei = `${SMOKE_PRAEFIX}wandel.svg`;
-  const wandel = async (notiz: string, zweit: boolean): Promise<void> => {
+  const wandel = async (notiz: string, zweit: boolean, vorBefehl?: string): Promise<void> => {
     await raeume();
     await schreibe(svgDatei, KLEIN(40, 20));
     if (zweit) await schreibe(`${SMOKE_PRAEFIX}zweitverweis.md`, `![[${svgDatei}]]\n`);
     await oeffneNotiz(notiz, `Vorher\n\n![[${svgDatei}]]\n\nNachher\n`, "source");
     await pollUntil(cdp, `const t = app.metadataCache.resolvedLinks[${q(zweit ? `${SMOKE_PRAEFIX}zweitverweis.md` : notiz)}]; return t && t[${q(svgDatei)}] ? true : null;`, 8000, 200);
     await setzeCursor(notiz, 2);
+    if (vorBefehl !== undefined) await cdp.evaluate(vorBefehl);
     if (!(await befehl("embed-to-block"))) throw new Vorbedingung("Befehl embed-to-block ist nicht verfügbar");
   };
 
@@ -2597,6 +2600,45 @@ async function punktWelle50(): Promise<void> {
     const text = (await notizText(notiz)) ?? "";
     record("einbettung-zu-block-bleibt-bei-zweitverweis", d === null && da && text.includes("```svg-studio") && m.some((x) => x.includes("stays")),
       `Dialog ${q(d?.title ?? null)} · Datei da ${da} · Meldungen ${q(m)}`);
+  });
+
+  // Kern des Fixes aus Kit 0.169.0 (ea26a2d31): Gelöscht wird erst, wenn der Block aus der Notiz auf der Platte zurückgelesen ist. Hier sichert die Ansicht nicht, der Block steht also nur im Editor.
+  await lauf("einbettung-zu-block-bleibt-ohne-block-auf-platte", async () => {
+    const notiz = `${SMOKE_PRAEFIX}zublock3.md`;
+    const aufPlatte = (): Promise<string> => cdp.evaluate<string>(`return await app.vault.adapter.read(${q(notiz)});`);
+    const ansicht = `app.workspace.getLeavesOfType("markdown").find((x) => x.view.file && x.view.file.path === ${q(notiz)})`;
+    await wandel(notiz, false, `const v = ${ansicht}.view; window.__svgSmokeSichern = v.requestSave; v.save = async () => undefined; v.requestSave = () => undefined; return true;`);
+    try {
+      const d = await warteDialog(6000);
+      const imEditor = ((await notizText(notiz)) ?? "").includes("```svg-studio");
+      const platteVorher = (await aufPlatte()).includes("```svg-studio");
+      if (d === null || !imEditor || platteVorher) throw new Vorbedingung(`Aufbau trägt nicht: Dialog ${q(d?.title ?? null)}, Block im Editor ${imEditor}, Block auf der Platte ${platteVorher}`);
+      await dialogKlick(/delete file/i);
+      await sleep(1000);
+      const da = await gibtDatei(svgDatei);
+      const m = await meldungen();
+      const platte = await aufPlatte();
+      record("einbettung-zu-block-bleibt-ohne-block-auf-platte", da && !platte.includes("```svg-studio") && platte.includes(`![[${svgDatei}]]`) && m.some((x) => x.includes(`The file ${svgDatei} stays`)),
+        `Block nur im Editor ${imEditor}, nicht auf der Platte ${!platteVorher} · nach „Delete file“ Datei da ${da} · Meldungen ${q(m)}`);
+    } finally {
+      await cdp.evaluate(`const l = ${ansicht}; if (l) { delete l.view.save; if (window.__svgSmokeSichern) l.view.requestSave = window.__svgSmokeSichern; } delete window.__svgSmokeSichern; return true;`);
+    }
+  });
+
+  await lauf("einbettung-zu-block-leseansicht-haelt-an", async () => {
+    await raeume();
+    const notiz = `${SMOKE_PRAEFIX}zublock4.md`;
+    const inhalt = `Vorher\n\n![[${svgDatei}]]\n\nNachher\n`;
+    await schreibe(svgDatei, KLEIN(40, 20));
+    await oeffneNotiz(notiz, inhalt, "preview");
+    await pollUntil(cdp, `const t = app.metadataCache.resolvedLinks[${q(notiz)}]; return t && t[${q(svgDatei)}] ? true : null;`, 8000, 200);
+    await setzeCursor(notiz, 2);
+    if (!(await befehl("embed-to-block"))) throw new Vorbedingung("Befehl embed-to-block ist in der Leseansicht nicht verfügbar");
+    const d = await warteDialog(2500);
+    const m = await meldungen();
+    const platte = await cdp.evaluate<string>(`return await app.vault.adapter.read(${q(notiz)});`);
+    const da = await gibtDatei(svgDatei);
+    record("einbettung-zu-block-leseansicht-haelt-an", d === null && da && platte === inhalt && m.some((x) => x.startsWith("Nothing was replaced:")), `Dialog ${q(d?.title ?? null)} · Datei da ${da} · Notiz auf der Platte unverändert ${platte === inhalt} · Meldungen ${q(m)}`);
   });
 
   await lauf("block-zu-datei", async () => {
