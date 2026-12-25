@@ -4,6 +4,8 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [0.12.0] — 2026-12-25
+
 ### Added
 
 - If SVG Studio is turned off or updated while the panel still holds results you have not applied, a notice says how many were lost.
