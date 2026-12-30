@@ -34,7 +34,7 @@ Ein Sprachmodell schreibt das SVG, SVG Studio hält es exakt. Das SVG selbst ist
 - **Übernehmen als Datei oder Block** — ein neues SVG wird zur Datei im Anhangordner (mit Link am Cursor) oder zum Codeblock in der Notiz.
 - **Aus einem Bild** — gib deinem Auftrag ein Foto oder eine gezeichnete Skizze mit, zeichne über das aktuelle Bild oder lass das Modell es ansehen und verbessern. Dafür braucht es ein Modell, das Bilder liest.
 - **Ohne Modell** — mach aus dem Mermaid-Diagramm am Cursor einen SVG-Entwurf, oder verwandle eine eingebettete SVG-Datei in einen Codeblock und zurück (die Datei wird nur nach Rückfrage gelöscht und nur, wenn nichts sonst sie benutzt).
-- **Eigener Stil und Verlauf** — optionale Stilvorgaben gehen bei Erzeugen und Ändern mit; ein optionaler Auftrags-Verlauf (ab Werk aus) behält, was du gefragt hast.
+- **Eigener Stil und Verlauf** — optionale Stilvorgaben gehen bei Erzeugen und Ändern mit; der Auftrags-Verlauf behält deine letzten 50 Aufträge mit ihren Ergebnissen als Dateien im Vault, zum Wiederverwenden (er lässt sich abschalten).
 
 ## Voraussetzungen
 
@@ -78,9 +78,11 @@ Um ein SVG später zu ändern, setze den Cursor in einen `svg-studio`-Block oder
 |---|---|---|
 | Neues SVG übernehmen als | Welcher Knopf beim Übernehmen eines neuen SVG der Hauptknopf ist: Datei im Anhangordner oder Codeblock am Cursor. Beide bleiben verfügbar. | Datei im Anhangordner |
 | SVG in Notizen automatisch anzeigen | Aus: statt des Bildes ein Knopf, damit sich ein Bild, das Obsidian einfriert, bearbeiten oder entfernen lässt, ohne es zu öffnen. | An |
+| Vorschau-Hintergrund auch in Notizen | Legt den Vorschau-Hintergrund hinter jedes SVG in deinen Notizen. Die Datei bleibt unverändert. | Aus |
+| Kontur um durchsichtige Bilder | In Notizen bekommen Bilder ohne eigene Fläche einen Schatten oder Schein, damit ihre Linien lesbar bleiben. Ohne Wirkung, solange der Vorschau-Hintergrund in den Notizen liegt. Die Datei bleibt unverändert. | Aus |
 | Stilvorgaben | Farben, Strichstärken, Schrift. Werden beim Erzeugen und Ändern nur mitgeschickt, wenn hier etwas steht. | leer |
 | Hintergrund in neuen Bildern | „Weiß“ setzt eine weiße Fläche in jedes neue Bild; sie ist Teil des SVG. | Ohne |
-| Auftrags-Verlauf | Wie viele Aufträge aufbewahrt werden und in welchem Ordner. | aus |
+| Auftrags-Verlauf | Wie viele Aufträge aufbewahrt werden (0 schaltet ihn aus) und in welchem Ordner. Die Dateien enthalten deine Aufträge und die Ergebnisse. | 50 |
 | Sprachmodell | Endpunkt, Modell und Anfrageeinstellungen (aus LLM Endpoint Manager, wenn installiert; mit seinen Modellprofilen füllt das Profil eines Modells, was du hier offen lässt). | — |
 | Modell für Läufe mit Bild | Ein Modell, das Bilder liest, für Anfragen mit Foto, Skizze oder Bildprüfung. Gilt nur am oben gewählten Endpunkt. | Wie oben |
 

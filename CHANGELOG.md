@@ -4,6 +4,21 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Added
+
+- Two new settings change only how SVGs look in notes (code blocks and embedded `.svg` files), never the file; both are off. **Preview background in notes too** puts the preview background behind them, and **Outline around transparent images** gives images without a background of their own a shadow on light themes and a glow on dark themes. `svg-studio:status` reports both.
+
+### Changed
+
+- The request history is on from the start and keeps 50 requests. Its files hold your requests and the results, so this content is now written to your vault by default (folder `SVG Studio/History`). Set **Entries to keep** to 0 to turn it off. A value that is already stored stays as it is; earlier versions store all settings on every save, so after any saved change the history stays off until you set a number.
+- **New** no longer asks when the history holds every round of the panel: the rounds are saved first, then the panel is emptied. It still asks when the history is off, keeps fewer entries than there are rounds, or cannot store a round as it is.
+- In the request section, each field says what it does, an empty field that the backend takes can be filled, and a locked one says why. Where a model has a thinking level, the separate field for `reasoning_effort` is gone; a value stored there keeps working and stays visible until you choose another level or reset it.
+
+### Fixed
+
+- An earlier result from the history can be used on an existing SVG, also without a request of your own before. Applying it stops if the SVG has changed in the meantime.
+- The row **Model for runs with an image** keeps its description and says so when no endpoint answers for runs with an image, instead of calling the endpoint unreachable.
+
 ## [0.13.0] — 2026-12-30
 
 ### Added

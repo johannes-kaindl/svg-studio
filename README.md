@@ -34,7 +34,7 @@ A language model writes the SVG; SVG Studio keeps it exact. The SVG itself is th
 - **Apply as file or block** — a new SVG becomes a file in your attachment folder (with its link at the cursor) or a code block in the note.
 - **From a picture** — add a photo or a drawn sketch to your instruction, draw over the current picture, or let the model look at it and improve it. These need a model that reads images.
 - **Without a model** — turn the Mermaid diagram at the cursor into an SVG draft, or turn an embedded SVG file into a code block and back (the file is deleted only after asking, and only if nothing else uses it).
-- **Your house style and history** — optional style requirements are added to create and change requests; an optional request history (off by default) keeps what you asked.
+- **Your house style and history** — optional style requirements are added to create and change requests; the request history keeps your last 50 requests with their results as files in the vault, to use again (it can be turned off).
 
 ## Requirements
 
@@ -78,9 +78,11 @@ To change an SVG later, put the cursor in an `svg-studio` block or on an embedde
 |---|---|---|
 | Apply new SVG as | Which button is the main one when you apply a new SVG: a file in the attachment folder or a code block at the cursor. Both stay available. | File in the attachment folder |
 | Show SVG in notes automatically | Off: a button instead of the image, so a drawing that freezes Obsidian can be edited or removed without opening it. | On |
+| Preview background in notes too | Puts the preview background behind every SVG in your notes. The file is not changed. | Off |
+| Outline around transparent images | In notes, images without a background of their own get a shadow or glow so that their lines stay readable. No effect while the preview background is shown in notes. The file is not changed. | Off |
 | Style requirements | Colours, stroke widths, font. Added to create and change requests only when filled in. | empty |
 | Background in new images | White puts a white area into every new image; it is part of the SVG. | None |
-| Request history | How many requests to keep, and in which folder. | off |
+| Request history | How many requests to keep (0 turns it off), and in which folder. The files hold your requests and the results. | 50 |
 | Language model | Endpoint, model and request settings (from LLM Endpoint Manager, if installed; with its model profiles, the profile of a model fills what you leave open here). | — |
 | Model for runs with an image | A model that reads images, for requests with a photo, a sketch or a picture check. It applies only at the endpoint chosen above. | Same as above |
 

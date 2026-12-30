@@ -42,9 +42,11 @@ Every element under the root should carry an `id`; changes and the number fields
 |---|---|---|
 | Apply new SVG as (the main button) | File in the attachment folder · Code block at the cursor | File in the attachment folder |
 | Show SVG in notes automatically | on · off | on |
+| Preview background in notes too | on · off (display only, the file is not changed) | off |
+| Outline around transparent images | on · off (display only, the file is not changed) | off |
 | Style requirements | free text, added to create and change requests | empty |
 | Background in new images | None · White | None |
-| Request history | number of entries (0 = off) and folder | off |
+| Request history | number of entries (0 = off) and folder | 50 entries in `SVG Studio/History` |
 | Language model | endpoint, model and request settings (shown from the endpoint source; with LLM Endpoint Manager installed, the endpoints come from there, and a model profile of the manager fills what you leave open) | — |
 | Model for runs with an image | a model that reads images, used at the chosen endpoint for requests with a picture | Same as above |
 
