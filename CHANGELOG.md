@@ -18,6 +18,7 @@ All notable changes to this project are documented here. The format follows [Kee
 
 - An earlier result from the history can be used on an existing SVG, also without a request of your own before. Applying it stops if the SVG has changed in the meantime.
 - The row **Model for runs with an image** keeps its description and says so when no endpoint answers for runs with an image, instead of calling the endpoint unreachable.
+- The version list names the model for runs with an image on the rounds that it answered. Until now it named the model of the panel there.
 
 ## [0.13.0] — 2026-12-30
 
