@@ -8,6 +8,10 @@
 
 A language model writes the SVG; SVG Studio keeps it exact. The SVG itself is the source (no private drawing language), every change is a replacement of a span of text against the current text, and what you did not ask to change stays byte for byte the same. It works with a local or any OpenAI-compatible model and carries no keys of its own.
 
+<p align="center"><img src="https://raw.githubusercontent.com/johannes-kaindl/svg-studio/main/docs/images/hero-clip.webp" width="800" alt="The SVG Studio panel: “A robot painting a starry night on an easel” is typed and sent with Create, the drawing appears, then “Make the apron blue” is sent with Change and the robot's apron turns from orange to blue."></p>
+
+<p align="center">Describe a picture, press Create, then ask for a change. The clip replays recorded answers from Claude Opus 5.6, which took 39 and 33 seconds, and shortens the waiting to about one second.</p>
+
 <p align="center"><img src="https://raw.githubusercontent.com/johannes-kaindl/svg-studio/main/docs/images/hero.png" width="820" alt="SVG Studio next to a note with a floor-plan block: the panel shows the preview of a change round and a checklist of three changes to accept or reject."></p>
 
 ## Features

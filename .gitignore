@@ -7,3 +7,6 @@ data.json
 *.log
 .gui-smoke.mjs
 .shots.mjs
+# Store-Aufnahmen (npm run listing), Rohmaterial für clipwerk
+.listing.mjs
+out/

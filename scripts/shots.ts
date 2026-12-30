@@ -365,10 +365,12 @@ const SHOTS: Shot[] = [
       await sleep(600);
       await cdp.evaluate(`const p = document.querySelector(".svg-studio-panel"); p.scrollTop = 0; return true;`);
       await sleep(400);
+      // Ab der Beschriftung der Vorschau, wie bei review.png: mit Modellzeile und Eingabe wäre das Bild höher als die Grenze der Klasse (H/B 1,6).
       return cdp.evaluate<Rect | null>(`
         const leaf = document.querySelector('.workspace-leaf-content[data-type="${VIEW_TYPE}"]').getBoundingClientRect();
+        const cap = document.querySelector(".okit-prompt-panel-preview-caption").getBoundingClientRect();
         const stands = document.querySelector(".okit-prompt-panel-stands").getBoundingClientRect();
-        return { x: leaf.left, y: leaf.top, width: leaf.width, height: stands.bottom - leaf.top + 14 };
+        return { x: leaf.left, y: cap.top - 4, width: leaf.width, height: stands.bottom - cap.top + 18 };
       `);
     },
     async danach(cdp) {

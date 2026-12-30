@@ -1,0 +1,22 @@
+{
+  "modell": "claude-opus-5-6",
+  "idHinweis": "Use English ids.",
+  "paar": {
+    "auftrag": "A robot painting a starry night on an easel",
+    "aenderung": "Make the apron blue",
+    "ziel": "apron",
+    "antippen": "apron-pocket"
+  },
+  "karten": {
+    "aenderung": "Make the moon white and remove the apron pocket"
+  },
+  "icon": {
+    "auftrag": "A simple icon of a coffee cup"
+  },
+  "bild": {
+    "auftrag": "A small house with a tree and the sun"
+  },
+  "grundriss": {
+    "auftrag": "A floor plan of a small flat with a living room, a bedroom and a bathroom"
+  }
+}

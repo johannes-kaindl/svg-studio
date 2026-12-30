@@ -8,6 +8,10 @@
 
 Ein Sprachmodell schreibt das SVG, SVG Studio hält es exakt. Das SVG selbst ist die Quelle (keine eigene Zeichensprache), jede Änderung ersetzt eine Textspanne gegen den aktuellen Text, und was du nicht ändern wolltest, bleibt Byte für Byte gleich. Es arbeitet mit einem lokalen oder beliebigen OpenAI-kompatiblen Modell und trägt keine eigenen Schlüssel.
 
+<p align="center"><img src="https://raw.githubusercontent.com/johannes-kaindl/svg-studio/main/docs/images/hero-clip.webp" width="800" alt="Das SVG-Studio-Panel (Oberfläche englisch aufgenommen): „A robot painting a starry night on an easel“ wird getippt und mit Create abgeschickt, die Zeichnung erscheint, dann geht „Make the apron blue“ mit Change ab, und die Schürze des Roboters wird von Orange zu Blau."></p>
+
+<p align="center">Ein Bild beschreiben, „Create“ drücken, dann um eine Änderung bitten. Der Clip spielt aufgezeichnete Antworten von Claude Opus 5.6 ab, die 39 und 33 Sekunden brauchten, und rafft das Warten auf rund eine Sekunde.</p>
+
 <p align="center"><img src="https://raw.githubusercontent.com/johannes-kaindl/svg-studio/main/docs/images/hero.png" width="820" alt="SVG Studio neben einer Notiz mit einem Grundriss-Block: Das Panel zeigt die Vorschau einer Änderungsrunde und eine Prüfliste mit drei Änderungen zum Annehmen oder Ablehnen."></p>
 
 ## Features
