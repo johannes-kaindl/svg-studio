@@ -112,6 +112,8 @@ const PUNKTE = [
   "c4f-editor-angaben-entfernen",
   "c4f-namen-vergeben",
   "c4f-namen-vergeben-datei-geaendert",
+  "w50-aendern-vergibt-namen-selbst",
+  "w50-laufende-antwort-markierbar",
   "c4f-reparieren",
   "c4g-nichtzeichen-im-attribut",
   "laufzeit-marke-verhindert-wiederholung",
@@ -1938,6 +1940,56 @@ async function punktBestand(): Promise<void> {
     const ids = (text.match(/ id="[^"]*"/g) ?? []).length;
     const byteTreu = text.replace(/ id="[^"]*"/g, "") === geaendert;
     record("c4f-namen-vergeben-datei-geaendert", runde !== null && r.ok && ids === 4 && byteTreu, `Runde ${q(runde?.labels)} · Übernehmen ${r.ok ? "ok" : q(r.snap.status)} · ${ids} ids · ohne die neuen ids Byte für Byte der geänderte Stand: ${byteTreu}`);
+  });
+  // Ändern an einem Stand ohne Namen: erst eine Regel-Runde „Namen vergeben“, dann die Änderungsrunde. Fehlt die Runde, ist der Punkt rot (deshalb nicht `frage`, das bräche mit „nichts gemessen“ ab).
+  await lauf("w50-aendern-vergibt-namen-selbst", async () => {
+    await raeume();
+    await stelleFixturenHer();
+    try {
+      const ausgang = fixtur("unbenannt.svg");
+      const antwort = mit(ausgang, ["<rect ", `<rect id="rect-1" `], ["<circle ", `<circle id="circle-1" `], [`r="8" fill="#8b7355"`, `r="8" fill="#8b0000"`], ["<line ", `<line id="line-1" `]);
+      await oeffneDateiImPanel("unbenannt.svg");
+      stub.antworten([antwort]);
+      await tippe("Färbe den Kreis dunkelrot.");
+      await klickSenden();
+      const ende = await warteSnap((s) => s.rounds >= 2 || (s.statusClass.includes("is-error") && !s.running), 20000);
+      const s = ende ?? (await snap());
+      const chats = chatAnfragen();
+      const anfrage = chats[0] ? nachrichten(chats[0]).at(-1)?.content ?? "" : "";
+      // Nur das SVG der Anfrage zählt; Wurzel, style, title und desc brauchen keinen Namen.
+      const bild = /<svg[\s\S]*<\/svg>/.exec(anfrage)?.[0] ?? "";
+      const elemente = bild.match(/<(?!svg\b|style\b|title\b|desc\b)[a-zA-Z][^<>]*>/g) ?? [];
+      const ohneName = elemente.filter((e) => !/\sid="[^"]+"/.test(e));
+      const metas = s?.metas ?? [];
+      const unveraendert = (await liesDatei("unbenannt.svg")) === ausgang;
+      record("w50-aendern-vergibt-namen-selbst",
+        chats.length === 1 && elemente.length === 3 && ohneName.length === 0 && s?.rounds === 2 && metas[0] === "names:rule" && s.labels[0] === "Assign names" && (metas[1] ?? "").startsWith("prompt:") && unveraendert,
+        `Chat-Anfragen ${chats.length} · Bild in der Anfrage: ${elemente.length} Elemente, ohne id ${ohneName.length} · Runden ${q(s?.labels)} (${q(metas)}) · Status ${q(s?.status)} · Datei vor dem Übernehmen unverändert: ${unveraendert}`);
+    } finally {
+      await raeume();
+    }
+  });
+  // Obsidian stellt in Seitenleisten das Markieren ab. Gemessen wird mitten im Lauf: der Stub schweigt nach dem ersten Stück, die Antwort bleibt stehen.
+  await lauf("w50-laufende-antwort-markierbar", async () => {
+    await raeume();
+    await stelleFixturenHer();
+    try {
+      await oeffneDateiImPanel("probe.svg");
+      const anfang = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 60">`;
+      stub.antworten([{ stuecke: [anfang, "</svg>"], haengtNach: 1 }]);
+      await tippe(PROMPT_VERFEINERN);
+      await klickSenden();
+      const gelesen = await pollUntil<{ wahl: string; seitenleiste: boolean; text: string }>(cdp, `
+        const b = document.querySelector(".svg-studio-panel .okit-prompt-panel-stream .okit-stream-body");
+        if (!b || !(b.textContent || "").includes("<svg") || b.getBoundingClientRect().height === 0) return null;
+        return { wahl: getComputedStyle(b).userSelect, seitenleiste: Boolean(b.closest(".mod-right-split, .mod-left-split")), text: (b.textContent || "").slice(0, 60) };`, 15000, 200);
+      if (gelesen === null) throw new Vorbedingung(`Keine laufende Antwort im Auftrags-Fenster (Status ${q((await snap())?.status)})`);
+      if (!gelesen.seitenleiste) throw new Vorbedingung("Das Auftrags-Fenster liegt nicht in einer Seitenleiste");
+      record("w50-laufende-antwort-markierbar", gelesen.wahl === "text", `userSelect des Antwortbereichs: ${q(gelesen.wahl)} (soll "text") · in der Seitenleiste · Antwort ${q(gelesen.text)}`);
+    } finally {
+      stub.trenneAlle();
+      await raeume();
+    }
   });
   await lauf("c4f-reparieren", async () => {
     await raeume();
