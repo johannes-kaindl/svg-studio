@@ -46,6 +46,7 @@ import {
   installFakeManager,
   istAbgebrochen,
   ladePluginNeu,
+  oeffnePluginEinstellungen,
   openExisting,
   openNote,
   pollUntil,
@@ -58,6 +59,7 @@ import type { FakeEndpunkt } from "../../../tools/obsidian-cdp/fake-manager.js";
 import { startLlmStub, type LlmStub, type StubAnfrage } from "../../../tools/obsidian-cdp/llm-stub.js";
 import { gegenprobeErreichbarkeit, gegenprobeFokus, messeErreichbarkeit, messeFokusErhalt, mitHoehe, zeichnePflicht, type PflichtTeilurteil } from "../../../tools/obsidian-cdp/pflichtpunkte.js";
 import { boxOf, capture, setWindowSize } from "../../../tools/obsidian-cdp/shot.js";
+import { oeffneBereich } from "../../../tools/obsidian-cdp/uebersicht.js";
 import { buildVault, stagingVaultDir } from "../../../tools/obsidian-cdp/vault.js";
 import { baueZweitinstanzHome, lebendeImProfil, profilMuster, zweitinstanzUmgebung } from "../../../tools/obsidian-cdp/zweitinstanz.js";
 
@@ -151,6 +153,9 @@ const PUNKTE = [
   "verlauf-eintrag-und-dialog",
   "skizzenfenster-draw-sketch",
   "skizzenfenster-ueber-bild",
+  "bild-modell-ohne-wahl",
+  "bild-modell-eigene-wahl",
+  "bild-modell-anderer-endpunkt",
   "mobil-emulation",
   "mobil-trefflaeche-44px",
   "mobil-pruefliste-trefflaeche-44px",
@@ -929,6 +934,17 @@ async function hartNeustart(ud: string, signal: "-9" | "-TERM" | "browser-close"
     neu = await attachTo("workspace", port, REPO_NAME).catch(() => null);
   }
   if (neu === null) throw new Vorbedingung("Die Zweitinstanz kam nach dem Beenden nicht wieder");
+  // Verbunden heißt noch nicht geladen: Obsidian trägt das Plugin erst danach ein (2026-12-25: „reading 'markStore'“ an undefined). Antwortet der Renderer 3 s lang nicht, misst der Aufrufer den Hänger.
+  const verbunden = neu;
+  const frist = Date.now() + 20_000;
+  while (Date.now() < frist) {
+    const geladen = await Promise.race([
+      verbunden.evaluate<boolean>(`return !!app.plugins?.plugins?.[${q(PLUGIN_ID)}]?.markStore;`).catch(() => false),
+      sleep(3000).then(() => null),
+    ]);
+    if (geladen !== false) break;
+    await sleep(100);
+  }
   return neu;
 }
 
@@ -2792,6 +2808,107 @@ async function punktWelle50(): Promise<void> {
   });
 }
 
+/** Eigenes Modell für Läufe mit Bild (Einstellung „Model for runs with an image“, Kit ab 0.170.0). Gemessen wird das Modell, das in der ankommenden Anfrage steht, nicht die Anzeige: der Stub liest das `model`
+ *  der Anfrage, die ein Bild trägt. Bildweg ist „Check picture and improve“ (kein Dateidialog); die Gegenprobe je Punkt ist die Anfrage ohne Bild davor, die beim Modell des Endpunkts bleiben muss. */
+async function punktBildModell(): Promise<void> {
+  if (!gewaehlt("bild-modell-ohne-wahl", "bild-modell-eigene-wahl", "bild-modell-anderer-endpunkt")) return;
+  const EIGEN = "bild-modell";
+  const FELD = `document.querySelector("select[aria-label='Model for runs with an image']")`;
+  const P = `app.plugins.plugins[${q(PLUGIN_ID)}]`;
+  const endpunkte = (): FakeEndpunkt[] => [
+    { ...endpunktStub(), models: ["stub-modell", EIGEN], capabilities: ["chat", "vision"] },
+    { id: "zwei", label: "Zwei", url: stub.url, models: ["zwei-a", EIGEN], defaultModel: "zwei-a", capabilities: ["chat", "vision"] },
+  ];
+  const traegtBild = (a: StubAnfrage): boolean =>
+    ((a.json as { messages?: { content?: unknown }[] } | null)?.messages ?? []).some((m) => Array.isArray(m.content) && m.content.some((c) => (c as { type?: string }).type === "image_url"));
+  const modell = (a: StubAnfrage | undefined): string => String((a?.json as { model?: unknown } | null)?.model ?? "keine Anfrage");
+  /** Die Wahl in den Einstellungen lesen, auf Wunsch vorher treffen; `null`, wenn das Feld nicht erscheint. */
+  const feld = async (waehle?: string): Promise<{ text: string; wert: string; optionen: string[] } | null> => {
+    const e = await oeffnePluginEinstellungen(cdp, PLUGIN_ID);
+    const sicht = e.sicht as Cdp;
+    try {
+      if (e.lage.art !== "abschnitte") await oeffneBereich(sicht, ["Connection", "Verbindung"]);
+      const da = await pollUntil<boolean>(sicht, `const f = ${FELD}; return f && !f.disabled && [...f.options].some((o) => o.value === ${q(EIGEN)}) ? true : null;`, 10000, 200);
+      if (da !== true) return null;
+      if (waehle !== undefined) {
+        await sicht.evaluate(`const f = ${FELD}; f.value = ${q(waehle)}; f.dispatchEvent(new Event("change", { bubbles: true })); return true;`);
+        await sleep(600);
+      }
+      // Ohne Rollen zeigt das Bild den Anfang des Tabs statt der Zeile.
+      await sicht.evaluate(`${FELD}?.scrollIntoView({ block: "center", behavior: "instant" }); return true;`);
+      if (bilderDir !== null) await bildSchreiben(`w50-bild-modell-${waehle ?? "vorher"}.png`, await capture(sicht, undefined, 1, { sichtbarPruefen: false }));
+      return await sicht.evaluate(`const f = ${FELD}; return { text: f.selectedOptions[0]?.textContent ?? "", wert: f.value, optionen: [...f.options].map((o) => o.textContent ?? "") };`);
+    } finally {
+      await e.schliessen();
+    }
+  };
+  /** Erzeugen (ohne Bild), dann „Check picture and improve“ (mit Bild); liefert die Modelle beider Anfragen und die Angaben je Zeile der Versionsliste. `endpunkt`: vorher in der Modellzeile des Fensters wählen. */
+  const beideLaeufe = async (endpunkt?: { gruppe: string; modell: string }): Promise<{ text: string; bild: string; zeilen: string[] }> => {
+    await raeume();
+    await oeffneNeuesPanel();
+    if (endpunkt !== undefined) {
+      const gewechselt = await pollUntil<boolean>(cdp, `
+        const s = document.querySelector(".svg-studio-panel .okit-model-bar-select");
+        const o = s && [...s.querySelectorAll("optgroup")].filter((g) => g.label === ${q(endpunkt.gruppe)}).flatMap((g) => [...g.querySelectorAll("option")]).find((x) => x.textContent === ${q(endpunkt.modell)});
+        if (!o) return null;
+        s.value = o.value; s.dispatchEvent(new Event("change", { bubbles: true })); return true;`, 15000, 250);
+      if (gewechselt !== true) throw new Vorbedingung(`Modellzeile bietet „${endpunkt.modell}“ unter „${endpunkt.gruppe}“ nicht an`);
+      await sleep(1200);
+    }
+    const start = chatAnfragen().length;
+    stub.antworten([ANTWORT_ERZEUGEN]);
+    await frage(PROMPT_ERZEUGEN);
+    const text = chatAnfragen().slice(start).find((a) => !traegtBild(a));
+    const vorBild = chatAnfragen().length;
+    stub.antworten([ANTWORT_VERFEINERN]);
+    if (!(await klick(`Array.from(document.querySelectorAll(".svg-studio-picture-actions button")).find((b) => /check picture/i.test(b.textContent || ""))`))) throw new Vorbedingung("„Check picture and improve“ nicht klickbar");
+    const ende = Date.now() + 20000;
+    let mitBild: StubAnfrage | undefined;
+    while (Date.now() < ende && mitBild === undefined) {
+      await sleep(200);
+      mitBild = chatAnfragen().slice(vorBild).find(traegtBild);
+    }
+    if (mitBild === undefined) throw new Vorbedingung(`Nach „Check picture and improve“ kam keine Anfrage mit Bild an (Status ${q((await snap())?.status)})`);
+    await warteSnap((x) => !x.running && x.rounds === 2, 20000);
+    const zeilen = await cdp.evaluate<string[]>(`return Array.from(document.querySelectorAll(".svg-studio-panel .okit-vlist-row")).map((r) => ((r.querySelector(".okit-vlist-meta") || {}).textContent || "").trim());`);
+    return { text: modell(text), bild: modell(mitBild), zeilen };
+  };
+  const gespeichert = (): Promise<string> => cdp.evaluate<string>(`return JSON.stringify(${P}.settings.llm.functions ?? null);`);
+  try {
+    await raeume();
+    await cdp.evaluate(`delete ${P}.settings.llm.functions; await ${P}.saveSettings(); return true;`);
+    const r = await installFakeManager(cdp, { pluginId: MANAGER_ID, invalidiere: [PLUGIN_ID], endpunkte: endpunkte() });
+    if (!r.installiert) throw new Error(`Fake-Manager nicht eingebaut: ${r.grund ?? "?"}`);
+    await lauf("bild-modell-ohne-wahl", async () => {
+      const f = await feld();
+      const m = await beideLaeufe();
+      const genannt = m.zeilen.length === 2 && m.zeilen.every((z) => z.includes("stub-modell"));
+      record("bild-modell-ohne-wahl", f !== null && f.wert === "" && f.text === "Same as above" && m.text === "stub-modell" && m.bild === "stub-modell" && genannt,
+        `Feld ${q(f)} · ohne Bild „${m.text}“ · mit Bild „${m.bild}“ (soll beide stub-modell) · Versionsliste ${q(m.zeilen)} · gespeichert ${await gespeichert()}`);
+    });
+    await lauf("bild-modell-eigene-wahl", async () => {
+      const f = await feld(EIGEN);
+      if (f === null) throw new Vorbedingung("Das Feld „Model for runs with an image“ erschien nicht mit der Modell-Liste");
+      const m = await beideLaeufe();
+      const genannt = m.zeilen.length === 2 && m.zeilen.filter((z) => z.includes("stub-modell")).length === 1 && m.zeilen.filter((z) => z.includes(EIGEN)).length === 1;
+      record("bild-modell-eigene-wahl", f.wert === EIGEN && m.text === "stub-modell" && m.bild === EIGEN && genannt,
+        `Feld „${f.text}“ · ohne Bild „${m.text}“ (soll stub-modell) · mit Bild „${m.bild}“ (soll ${EIGEN}) · Versionsliste ${q(m.zeilen)} nennt beide: ${genannt} · gespeichert ${await gespeichert()}`);
+    });
+    await lauf("bild-modell-anderer-endpunkt", async () => {
+      // Die Wahl gilt nur an dem Endpunkt, an dem sie getroffen wurde: „Zwei“ bietet denselben Modellnamen an, das Bild geht dort trotzdem an dessen Standardmodell. Zurück am ersten gilt sie wieder.
+      if (!(await gespeichert()).includes(EIGEN)) throw new Vorbedingung("Keine eigene Wahl gespeichert (Punkt davor)");
+      const zwei = await beideLaeufe({ gruppe: "Zwei", modell: "zwei-a" });
+      const zurueck = await beideLaeufe({ gruppe: "Stub", modell: "stub-modell" });
+      record("bild-modell-anderer-endpunkt", zwei.text === "zwei-a" && zwei.bild === "zwei-a" && zurueck.text === "stub-modell" && zurueck.bild === EIGEN,
+        `an „Zwei“: ohne Bild „${zwei.text}“, mit Bild „${zwei.bild}“ (soll beide zwei-a) · zurück an „Stub“: ohne Bild „${zurueck.text}“, mit Bild „${zurueck.bild}“ (soll ${EIGEN})`);
+    });
+  } finally {
+    await raeume().catch(() => undefined);
+    await cdp.evaluate(`delete ${P}.settings.llm.functions; ${P}.settings.llm.choice = {}; await ${P}.saveSettings(); return true;`).catch(() => undefined);
+    await installFakeManager(cdp, { pluginId: MANAGER_ID, invalidiere: [PLUGIN_ID], endpunkte: [endpunktStub()] }).catch(() => undefined);
+  }
+}
+
 /** Rest 11: „Namen vergeben“, Folgerunde eines ECHTEN Modells, Handänderung dazwischen. Nur mit `SMOKE_LLM_URL` und `SMOKE_LLM_MODEL` (der Stub belegt nicht, dass ein Modell
  *  auf den vergebenen ids aufbaut); der Treiber lädt kein Modell. Zwei Handänderungen auf denselben Runden: ein `rect` VOR dem benannten verschiebt `rect-1` (Abbruch mit Meldung,
  *  nichts geschrieben); die Ellipse der Task verschiebt keinen Namen (die Zähler laufen je Tag) und wird deshalb samt Folgerunde übernommen. */
@@ -2929,6 +3046,7 @@ async function main(): Promise<void> {
     await punktFelder();
     await punktGrosseDatei();
     await punktWelle50();
+    await punktBildModell();
 
     await punktFolgerundeNachNamen();
     if (gewaehlt("mobil-geraet-tastatur")) skipped("mobil-geraet-tastatur", "am Gerät zu messen (iPhone, Web-Inspektor, Tastatur offen): Auftrag des Masters, Plan „Mobil am Gerät“ M4 bis M6; die Emulation hat keine Bildschirmtastatur");
