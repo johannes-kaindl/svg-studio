@@ -110,7 +110,7 @@ Das Modell antwortet mit einem SVG oder mit einer Liste von Änderungen, geschl�
 ### Bekannte Grenzen
 
 - **Die Zeichenkosten sind eine Schätzung, kein Schutz.** Der Bereiniger schätzt, wie lange ein SVG zum Zeichnen braucht, und lehnt ab, was deutlich zu viel ist (`too-costly`); ein Block, der ein Viertel der Grenze oder mehr kostet, wird erst nach einem Klick gezeichnet. Die Schätzung wurde in Chromium gemessen und übersieht ganze Klassen (per CSS gesetzte Formen und Clips, große Farb-Emoji, Verläufe mit Tausenden Stopps, CSS-Animationen); WebKit (iOS) und Firefox wurden nicht gemessen, und ein Telefon ist wahrscheinlich um ein Mehrfaches langsamer als der Messrechner. Was Obsidian tatsächlich schützt, ist das Sicherheitsnetz: vor dem Zeichnen wird eine Marke geschrieben, ein Wächter bemerkt ein eingefrorenes Fenster, und ein Block, der Obsidian eingefroren hat, wartet beim nächsten Mal auf einen Klick. Es fängt kein Einfrieren unter etwa einer Sekunde und keines, das spät beginnt; ein Schalter in den Einstellungen schaltet das automatische Zeichnen in Notizen ab. Mit `![[name.svg]]` eingebettete SVGs zeichnet Obsidian selbst, sie sind nicht abgedeckt.
-- **Die Modellqualität schwankt.** Das Panel nennt, was für ein Modell gemessen wurde; bei nicht gemessenen Modellen steht das dort.
+- **Die Modellqualität schwankt.** Das Panel zeigt, was für ein Modell gemessen wurde. Fehlt diese Zeile, wurde das Modell nicht gemessen.
 
 ## Dokumentation
 

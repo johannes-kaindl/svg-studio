@@ -35,7 +35,7 @@ Settings → Community plugins → SVG Studio → „Show SVG in notes automatic
 
 ## Pick the model and the thinking level
 
-The model row at the top of the panel lists the models of your endpoints. The thinking level appears there for models that support it. For some models the panel shows how many of the plugin's test descriptions they turned into an accepted SVG; models that were not measured say so.
+The model row at the top of the panel lists the models of your endpoints. The thinking level appears there for models that support it. For some models the panel shows how many of the plugin's test descriptions they turned into an accepted SVG. If that line is missing, the model was not measured.
 
 ## Start from a picture
 

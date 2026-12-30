@@ -46,6 +46,10 @@ All notable changes to this project are documented here. The format follows [Kee
 - More secrets are masked before a request goes to the model or into the request history: further `curl` logins, password fields and JSON passwords, and credentials in front of a host name.
 - A request with a key goes only to `http` and `https` addresses, and error messages no longer repeat an address with a user name or password, or a header value.
 
+### Known limits
+
+- With a description in English, labels in the drawing can still come out in German.
+
 ## [0.12.0] — 2026-12-25
 
 ### Added

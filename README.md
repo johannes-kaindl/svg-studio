@@ -137,7 +137,7 @@ The model answers with an SVG, or with a list of changes keyed by element `id`. 
 ### Known limits
 
 - **Drawing cost is an estimate, not a protection.** The sanitizer estimates how long an SVG takes to draw and rejects what is clearly too much (`too-costly`); a block that costs a quarter of the limit or more is drawn only after a click. The estimate was measured in Chromium and misses whole classes (shapes and clips set by CSS, large colour emoji, gradients with thousands of stops, CSS animations); WebKit (iOS) and Firefox were not measured, and a phone is probably several times slower than the measuring machine. What actually protects Obsidian is the safety net: a mark is written before an SVG is drawn, a watchdog notices a frozen window, and a block that froze Obsidian waits for a click the next time. It cannot catch a freeze shorter than about one second or one that starts late; a switch in the settings turns off automatic drawing in notes. SVGs embedded with `![[name.svg]]` are drawn by Obsidian itself and are not covered.
-- **Model quality varies.** The panel prints what was measured for a model; for models that were not measured it says so.
+- **Model quality varies.** The panel shows what was measured for a model. If that line is missing, the model was not measured.
 
 ## Documentation
 

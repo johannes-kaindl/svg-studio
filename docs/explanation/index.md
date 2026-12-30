@@ -26,4 +26,4 @@ What protects Obsidian is the safety net: a mark is written before an SVG is dra
 
 ## What the quality line means
 
-For some models the panel prints „Measured: X of Y test descriptions gave an SVG the sanitizer accepted“. That is one run per description with a stub-free model on the plugin's own test set, not a promise for your wording. Models that were not measured say so.
+For some models the panel prints „Measured: X of Y test descriptions gave an SVG the sanitizer accepted“. That is one run per description with a stub-free model on the plugin's own test set, not a promise for your wording. If the line is missing, the model was not measured.
