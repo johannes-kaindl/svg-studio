@@ -4,6 +4,14 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Changed
+
+- Changing an SVG whose elements have no `id` now adds the missing names first, as its own step, instead of refusing. The file changes only when you apply the result.
+
+### Fixed
+
+- The text of a running answer in the sidebar can be selected and copied.
+
 ## [0.12.0] — 2026-12-25
 
 ### Added
