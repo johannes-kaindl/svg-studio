@@ -4,6 +4,8 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [0.14.0] — 2026-12-30
+
 ### Added
 
 - Two new settings change only how SVGs look in notes (code blocks and embedded `.svg` files), never the file; both are off. **Preview background in notes too** puts the preview background behind them, and **Outline around transparent images** gives images without a background of their own a shadow on light themes and a glow on dark themes. `svg-studio:status` reports both.
