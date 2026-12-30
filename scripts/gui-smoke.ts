@@ -149,13 +149,18 @@ const PUNKTE = [
   "einbettung-zu-block-wechsel-zur-leseansicht-haelt-an",
   "block-zu-datei",
   "mermaid-entwurf-ohne-modell",
-  "verlauf-ab-werk-aus",
+  "verlauf-ab-werk-an",
   "verlauf-eintrag-und-dialog",
   "skizzenfenster-draw-sketch",
   "skizzenfenster-ueber-bild",
   "bild-modell-ohne-wahl",
   "bild-modell-eigene-wahl",
   "bild-modell-anderer-endpunkt",
+  "w50-verlauf-ergebnis-auf-bestehendes-svg",
+  "w50-neu-ohne-rueckfrage",
+  "w50-darstellung-in-notizen",
+  "w50-anfrage-abschnitt",
+  "w50-bildmodell-zeile-ohne-endpunkt",
   "mobil-emulation",
   "mobil-trefflaeche-44px",
   "mobil-pruefliste-trefflaeche-44px",
@@ -2582,6 +2587,18 @@ const skizzeGestylt = (z: Skizze | null): boolean => z !== null && z.leiste === 
 async function bildW50(name: string): Promise<void> {
   if (bilderDir !== null) await bildSchreiben(name, await capture(cdp));
 }
+const VERLAUF = "SVG Studio/History";
+const verlaufDateien = (): Promise<string[]> => cdp.evaluate<string[]>(`const a = app.vault.adapter; if (!(await a.exists(${q(VERLAUF)}))) return []; return (await a.list(${q(VERLAUF)})).files;`);
+/** Der Verlauf ist ab Werk an: jeder Lauf früherer Punkte liegt im Ordner. Wer Einträge zählt, leert ihn vorher. */
+const leereVerlauf = async (): Promise<void> => {
+  await cdp.evaluate(`const a = app.vault.adapter; if (await a.exists(${q(VERLAUF)})) await a.rmdir(${q(VERLAUF)}, true); return true;`);
+};
+const knopfSichtbar = (): Promise<boolean> => cdp.evaluate<boolean>(`const b = document.querySelector(".okit-prompt-history"); return !!b && b.getBoundingClientRect().width > 0;`);
+/** Plugin neu laden (frische Verbindungen, Einstellungen von der Platte). */
+async function ladeNeu(): Promise<void> {
+  const neu = await ladePluginNeu(cdp, PLUGIN_ID, { repoMainJs: join(REPO_ROOT, "main.js"), sprache: "en", melde: (m) => console.log(`  ! ${m}`) });
+  if (!neu.geladen) throw new Vorbedingung(`Plugin nach dem Neuladen nicht aktiv — ${neu.hinweis}`);
+}
 async function schliesseSkizze(): Promise<void> {
   await klick(`document.querySelector(".okit-sketch-modal button.mod-warning")`);
   await sleep(400);
@@ -2741,27 +2758,27 @@ async function punktWelle50(): Promise<void> {
       `Runden ${s?.rounds} · Vorschau-ids ${s?.svgIds?.length} · Chat-Anfragen ${chatAnfragen().length} · Mermaid-Block bleibt ${text.includes("```mermaid")} · Status ${q(s?.status)}`);
   });
 
-  const VERLAUF = "SVG Studio/History";
-  const verlaufDateien = (): Promise<string[]> => cdp.evaluate<string[]>(`const a = app.vault.adapter; if (!(await a.exists(${q(VERLAUF)}))) return []; return (await a.list(${q(VERLAUF)})).files;`);
-  const knopfSichtbar = (): Promise<boolean> => cdp.evaluate<boolean>(`const b = document.querySelector(".okit-prompt-history"); return !!b && b.getBoundingClientRect().width > 0;`);
-
-  await lauf("verlauf-ab-werk-aus", async () => {
+  await lauf("verlauf-ab-werk-an", async () => {
     await raeume();
-    const ab = await cdp.evaluate<number>(`const d = await app.plugins.plugins[${q(PLUGIN_ID)}].loadData(); return d && d.historyKeep ? d.historyKeep : 0;`);
-    await oeffneNeuesPanel();
-    const sichtbar = await knopfSichtbar();
-    stub.antworten([ANTWORT_ERZEUGEN]);
-    await frage(PROMPT_ERZEUGEN);
-    await sleep(700);
-    const dateien = await verlaufDateien();
-    await befehl("open-history");
-    await sleep(700);
-    const m = await meldungen();
-    record("verlauf-ab-werk-aus", ab === 0 && !sichtbar && dateien.length === 0 && m.some((x) => x.includes("history is off")), `historyKeep ${ab} · Knopf sichtbar ${sichtbar} · Dateien ${dateien.length} · Meldungen ${q(m)}`);
+    await leereVerlauf();
+    // „Ab Werk“ heißt: data.json ohne historyKeep. Ein früherer Punkt oder Lauf hat einen Wert gespeichert, deshalb geht er raus und das Plugin lädt neu.
+    await cdp.evaluate(`const p = app.plugins.plugins[${q(PLUGIN_ID)}]; const d = (await p.loadData()) ?? {}; delete d.historyKeep; await p.saveData(d); return true;`);
+    await ladeNeu();
+    try {
+      const ab = await cdp.evaluate<number>(`return app.plugins.plugins[${q(PLUGIN_ID)}].settings.historyKeep;`);
+      await oeffneNeuesPanel();
+      const sichtbar = await knopfSichtbar();
+      stub.antworten([ANTWORT_ERZEUGEN]);
+      await frage(PROMPT_ERZEUGEN);
+      await sleep(1000);
+      const dateien = await verlaufDateien();
+      record("verlauf-ab-werk-an", ab === 50 && sichtbar && dateien.length === 1, `historyKeep ${ab} (soll 50) · Knopf sichtbar ${sichtbar} · Dateien ${q(dateien)}`);
+    } finally { await leereVerlauf(); }
   });
 
   await lauf("verlauf-eintrag-und-dialog", async () => {
     await raeume();
+    await leereVerlauf();
     try {
       await setPluginSetting(cdp, PLUGIN_ID, "historyKeep", 10);
       await oeffneNeuesPanel();
@@ -2777,8 +2794,8 @@ async function punktWelle50(): Promise<void> {
       await cdp.send("Input.dispatchKeyEvent", { type: "keyUp", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
       record("verlauf-eintrag-und-dialog", dateien.length === 1 && sichtbar && z !== null && z.zeilen === 1 && z.display === "flex" && z.titel !== "", `Dateien ${q(dateien)} · Knopf sichtbar ${sichtbar} · Dialog ${q(z)}`);
     } finally {
-      await setPluginSetting(cdp, PLUGIN_ID, "historyKeep", 0);
-      await cdp.evaluate(`const a = app.vault.adapter; if (await a.exists(${q(VERLAUF)})) await a.rmdir(${q(VERLAUF)}, true); return true;`);
+      await setPluginSetting(cdp, PLUGIN_ID, "historyKeep", 50);
+      await leereVerlauf();
     }
   });
 
@@ -2906,6 +2923,217 @@ async function punktBildModell(): Promise<void> {
     await raeume().catch(() => undefined);
     await cdp.evaluate(`delete ${P}.settings.llm.functions; ${P}.settings.llm.choice = {}; await ${P}.saveSettings(); return true;`).catch(() => undefined);
     await installFakeManager(cdp, { pluginId: MANAGER_ID, invalidiere: [PLUGIN_ID], endpunkte: [endpunktStub()] }).catch(() => undefined);
+  }
+}
+
+/** Stand obsidian-kit 0.173.0: früheres Ergebnis auf ein bestehendes SVG, „New“ mit Verlauf, Darstellung in Notizen, Anfrage-Abschnitt und die Zeile für das Bild-Modell. Alles am Stub. */
+async function punktKit173(): Promise<void> {
+  const NEU = `document.querySelector(".okit-prompt-panel-new")`;
+  const UEBERNEHMEN = `document.querySelector(".okit-prompt-panel-accept")`;
+
+  await lauf("w50-verlauf-ergebnis-auf-bestehendes-svg", async () => {
+    const name = "w50-verlauf-ergebnis-auf-bestehendes-svg";
+    await raeume();
+    await leereVerlauf();
+    const datei = `${SMOKE_PRAEFIX}verlauf.svg`;
+    const stand = KLEIN(40, 20);
+    const fremd = KLEIN(44, 22);
+    try {
+      // Der Eintrag im Verlauf; die Zahl ist gesetzt, damit der Punkt nicht an der Vorgabe hängt.
+      await setPluginSetting(cdp, PLUGIN_ID, "historyKeep", 10);
+      await oeffneNeuesPanel();
+      stub.antworten([ANTWORT_ERZEUGEN]);
+      await frage(PROMPT_ERZEUGEN);
+      await sleep(1000);
+      const dateien = await verlaufDateien();
+      if (dateien.length !== 1) throw new Vorbedingung(`Der Verlauf hat nicht genau einen Eintrag: ${q(dateien)}`);
+      // Bestehendes SVG, ohne eigenen Auftrag in diesem Fenster.
+      await raeume();
+      await schreibe(datei, stand);
+      await oeffneDateiImPanel(datei);
+      if (!(await klick(`document.querySelector(".svg-studio-panel .okit-prompt-history")`))) throw new Vorbedingung("Verlauf-Knopf nicht klickbar");
+      const verwenden = `document.querySelector(".prompt .okit-chat-archive-use-result")`;
+      if ((await pollUntil<boolean>(cdp, `return ${verwenden} ? true : null;`, 6000, 150)) !== true) throw new Vorbedingung("Der Verlauf-Dialog bietet das Verwenden des Ergebnisses nicht an");
+      if (!(await klick(verwenden))) throw new Vorbedingung("„Use result as starting point“ nicht klickbar");
+      const runde = await warteSnap((s) => s.rounds === 1, 8000);
+      if (runde === null) {
+        record(name, false, `keine Runde auf ${datei} · Meldungen ${q(await meldungen())}`);
+        return;
+      }
+      // Die Datei ändert sich, bevor übernommen wird: nichts darf geschrieben werden.
+      await schreibe(datei, fremd);
+      await sleep(500);
+      if (!(await klick(UEBERNEHMEN))) throw new Vorbedingung("Übernehmen-Knopf nicht klickbar");
+      const halt = await warteSnap((s) => !s.running && (s.statusClass.includes("is-error") || s.rounds === 0), 15000);
+      const meldung = `${halt?.status ?? ""} ${halt?.hint ?? ""} ${(await meldungen()).join(" ")}`;
+      const angehalten = halt !== null && halt.rounds === 1 && meldung.includes("The target has changed since the round");
+      const unberuehrt = (await liesDatei(datei)) === fremd;
+      if (!angehalten) {
+        record(name, false, `nach der Änderung: Übernehmen nicht angehalten (Runden ${halt?.rounds}, Meldung ${q(meldung)}) · Datei unberührt ${unberuehrt}`);
+        return;
+      }
+      // Wieder im gelesenen Stand: jetzt greift das Übernehmen.
+      await schreibe(datei, stand);
+      await sleep(500);
+      if (!(await klick(UEBERNEHMEN))) throw new Vorbedingung("Zweites Übernehmen: Knopf nicht klickbar");
+      const fertig = await warteSnap((s) => s.rounds === 0, 20000);
+      const nachher = (await liesDatei(datei)) ?? "";
+      const uebernommen = fertig !== null && nachher !== stand && nachher.includes(`id="wand-nord"`);
+      record(name, unberuehrt && uebernommen, `Runde ohne eigenen Auftrag: ja · nach fremder Änderung angehalten, Datei unberührt ${unberuehrt} · im gelesenen Stand übernommen ${uebernommen}`);
+    } finally {
+      await setPluginSetting(cdp, PLUGIN_ID, "historyKeep", 50);
+      await leereVerlauf();
+    }
+  });
+
+  await lauf("w50-neu-ohne-rueckfrage", async () => {
+    await raeume();
+    await leereVerlauf();
+    try {
+      await setPluginSetting(cdp, PLUGIN_ID, "historyKeep", 10);
+      await oeffneNeuesPanel();
+      stub.antworten([ANTWORT_ERZEUGEN]);
+      await frage(PROMPT_ERZEUGEN);
+      if (!(await klick(NEU))) throw new Vorbedingung("„New“ nicht klickbar");
+      const dialog = await warteDialog(2500);
+      if (dialog !== null) await dialogKlick(/discard/i);
+      const leer = await warteSnap((s) => s.rounds === 0, 5000);
+      const dateien = await verlaufDateien();
+      // Gegenprobe: ohne Verlauf fragt „New“ weiter.
+      await raeume();
+      await setPluginSetting(cdp, PLUGIN_ID, "historyKeep", 0);
+      await oeffneNeuesPanel();
+      stub.antworten([ANTWORT_ERZEUGEN]);
+      await frage(PROMPT_ERZEUGEN);
+      if (!(await klick(NEU))) throw new Vorbedingung("Gegenprobe: „New“ nicht klickbar");
+      const ohneVerlauf = await warteDialog(4000);
+      if (ohneVerlauf !== null) await dialogKlick(/keep/i);
+      record("w50-neu-ohne-rueckfrage", dialog === null && leer !== null && dateien.length === 1 && ohneVerlauf !== null,
+        `mit Verlauf: Rückfrage ${q(dialog?.paras ?? null)}, Fenster leer ${leer !== null}, Einträge ${dateien.length} · Verlauf aus: Rückfrage ${q(ohneVerlauf?.paras ?? null)}`);
+    } finally {
+      await setPluginSetting(cdp, PLUGIN_ID, "historyKeep", 50);
+      await leereVerlauf();
+    }
+  });
+
+  await lauf("w50-darstellung-in-notizen", async () => {
+    await raeume();
+    const svg = (inhalt: string): string => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 120">${inhalt}</svg>`;
+    const durchsichtig = svg(`<circle id="punkt" cx="100" cy="60" r="40" fill="none" stroke="black" stroke-width="4"/>`);
+    const flaechig = svg(`<rect id="flaeche" x="0" y="0" width="200" height="120" fill="tomato"/>`);
+    const datei = `${SMOKE_PRAEFIX}durchsichtig.svg`;
+    const notiz = `${SMOKE_PRAEFIX}darstellung.md`;
+    const text = `\`\`\`svg-studio\n${durchsichtig}\n\`\`\`\n\n\`\`\`svg-studio\n${flaechig}\n\`\`\`\n\n![[${datei}]]\n`;
+    interface Stil { kontur: string; grund: string }
+    interface Lage { durch: Stil; flaeche: Stil; einbettung: Stil }
+    const LESE = `
+      const v = document.querySelector(".workspace-leaf.mod-active .markdown-preview-view");
+      if (!v) return null;
+      const bloecke = v.querySelectorAll(".svg-studio-block > img.svg-studio-img");
+      const ein = v.querySelector(".internal-embed.image-embed > img");
+      if (bloecke.length < 2 || !ein) return null;
+      const stil = (e) => { const c = getComputedStyle(e); return { kontur: c.filter, grund: c.backgroundColor }; };
+      return { durch: stil(bloecke[0]), flaeche: stil(bloecke[1]), einbettung: stil(ein) };`;
+    /** Wartet auf die erwartete Darstellung und liefert sonst den letzten Stand (für die Meldung). */
+    const messe = async (passt: (l: Lage) => boolean): Promise<{ ok: boolean; lage: Lage | null }> => {
+      const ende = Date.now() + 8000;
+      let lage: Lage | null = null;
+      while (Date.now() < ende) {
+        lage = await cdp.evaluate<Lage | null>(LESE);
+        if (lage !== null && passt(lage)) return { ok: true, lage };
+        await sleep(250);
+      }
+      return { ok: false, lage };
+    };
+    const kontur = (s: Stil): boolean => s.kontur.includes("drop-shadow");
+    const MARKE = "rgb(255, 0, 255)";
+    const alt = await cdp.evaluate<unknown>(`return JSON.parse(JSON.stringify(app.plugins.plugins[${q(PLUGIN_ID)}].settings.background));`);
+    try {
+      await setPluginSetting(cdp, PLUGIN_ID, "noteBackground", false);
+      await setPluginSetting(cdp, PLUGIN_ID, "noteOutline", false);
+      await setPluginSetting(cdp, PLUGIN_ID, "background", { on: true, tone: "custom", hex: "#ff00ff" });
+      await schreibe(datei, durchsichtig);
+      await oeffneNotiz(notiz, text, "preview");
+      const aus = await messe((l) => !kontur(l.durch) && !kontur(l.einbettung) && l.durch.grund !== MARKE && l.einbettung.grund !== MARKE);
+      await setPluginSetting(cdp, PLUGIN_ID, "noteOutline", true);
+      const mitKontur = await messe((l) => kontur(l.durch) && kontur(l.einbettung) && !kontur(l.flaeche));
+      await bildW50("w50-notiz-kontur");
+      await setPluginSetting(cdp, PLUGIN_ID, "noteBackground", true);
+      const mitGrund = await messe((l) => l.durch.grund === MARKE && l.flaeche.grund === MARKE && l.einbettung.grund === MARKE && !kontur(l.durch) && !kontur(l.einbettung));
+      await bildW50("w50-notiz-hintergrund");
+      await setPluginSetting(cdp, PLUGIN_ID, "noteOutline", false);
+      await setPluginSetting(cdp, PLUGIN_ID, "noteBackground", false);
+      const wieder = await messe((l) => !kontur(l.durch) && !kontur(l.einbettung) && l.durch.grund !== MARKE && l.einbettung.grund !== MARKE);
+      const unveraendert = (await liesDatei(datei)) === durchsichtig && (await notizText(notiz)) === text;
+      record("w50-darstellung-in-notizen", aus.ok && mitKontur.ok && mitGrund.ok && wieder.ok && unveraendert,
+        `beide aus ${aus.ok} · Kontur nur um durchsichtige ${mitKontur.ok} ${q(mitKontur.lage)} · Hintergrund statt Kontur ${mitGrund.ok} ${q(mitGrund.lage)} · wieder aus ${wieder.ok} · Datei und Notiz unverändert ${unveraendert}`);
+    } finally {
+      await setPluginSetting(cdp, PLUGIN_ID, "noteOutline", false);
+      await setPluginSetting(cdp, PLUGIN_ID, "noteBackground", false);
+      await setPluginSetting(cdp, PLUGIN_ID, "background", alt);
+    }
+  });
+
+  /** Frisches Plugin an genau diesem Endpunkt: die Verbindungen (Text und Bild) merken sich sonst den vorigen. */
+  const mitEndpunkt = async (endpunkt: FakeEndpunkt): Promise<void> => {
+    await raeume();
+    const r = await installFakeManager(cdp, { pluginId: MANAGER_ID, invalidiere: [PLUGIN_ID], endpunkte: [endpunkt] });
+    if (!r.installiert) throw new Vorbedingung(`Fake-Manager nicht eingebaut: ${r.grund ?? "?"}`);
+    // Eine gespeicherte Wahl aus einem früheren Punkt oder Lauf bände sonst auch die Bild-Verbindung an ihren Endpunkt.
+    await cdp.evaluate(`const p = app.plugins.plugins[${q(PLUGIN_ID)}]; delete p.settings.llm.functions; p.settings.llm.choice = {}; await p.saveSettings(); return true;`);
+    await ladeNeu();
+  };
+  const inVerbindung = async <T>(fn: (sicht: Cdp) => Promise<T>): Promise<T> => {
+    const e = await oeffnePluginEinstellungen(cdp, PLUGIN_ID);
+    const sicht = e.sicht as Cdp;
+    try {
+      if (e.lage.art !== "abschnitte") await oeffneBereich(sicht, ["Connection", "Verbindung"]);
+      return await fn(sicht);
+    } finally {
+      await e.schliessen();
+    }
+  };
+
+  try {
+    await lauf("w50-anfrage-abschnitt", async () => {
+      // Familie und Backend nennt der Manager: nur dann gibt es die Zeile „Thinking level“.
+      await mitEndpunkt({ ...endpunktStub(), family: "qwen3.8", backend: "lmstudio" });
+      const r = await inVerbindung(async (sicht) => {
+        const z = await pollUntil<{ temperatur: string; denkaufwand: number }>(sicht, `
+          const t = document.querySelector('input[data-field="temperature"]');
+          const stufe = Array.from(document.querySelectorAll(".setting-item-name")).some((n) => (n.textContent || "").trim() === "Thinking level");
+          if (!t || !stufe) return null;
+          const d = t.closest(".setting-item").querySelector(".setting-item-description");
+          return { temperatur: ((d && d.textContent) || "").trim(), denkaufwand: document.querySelectorAll('input[data-field="reasoning_effort"]').length };`, 15000, 250);
+        await sicht.evaluate(`document.querySelector('input[data-field="temperature"]')?.scrollIntoView({ block: "center", behavior: "instant" }); return true;`);
+        if (bilderDir !== null) await bildSchreiben("w50-anfrage-abschnitt.png", await capture(sicht, undefined, 1, { sichtbarPruefen: false }));
+        return z;
+      });
+      if (r === null) throw new Vorbedingung("Der Anfrage-Abschnitt zeigte nach 15 s weder das Temperatur-Feld noch die Denkstufe");
+      record("w50-anfrage-abschnitt", r.temperatur.startsWith("How much the answers vary") && r.denkaufwand === 0,
+        `Beschreibung „Temperature“ ${q(r.temperatur)} · eigene reasoning_effort-Felder neben der Denkstufe: ${r.denkaufwand}`);
+    });
+
+    await lauf("w50-bildmodell-zeile-ohne-endpunkt", async () => {
+      // Der Stub-Endpunkt kann nur „chat“: für Läufe mit Bild antwortet keiner.
+      await mitEndpunkt(endpunktStub());
+      const GRUND = "No endpoint answers for this function";
+      const ZEILE = `Array.from(document.querySelectorAll(".setting-item")).find((x) => ((x.querySelector(".setting-item-name") || {}).textContent || "").trim() === "Model for runs with an image")`;
+      const desc = await inVerbindung(async (sicht) => {
+        const lies = `const i = ${ZEILE}; const d = i && i.querySelector(".setting-item-description"); return d ? (d.textContent || "").trim() : null;`;
+        await pollUntil<boolean>(sicht, `const i = ${ZEILE}; const d = i && i.querySelector(".setting-item-description"); return d && (d.textContent || "").includes(${q(GRUND)}) ? true : null;`, 12000, 250);
+        await sicht.evaluate(`(${ZEILE})?.scrollIntoView({ block: "center", behavior: "instant" }); return true;`);
+        if (bilderDir !== null) await bildSchreiben("w50-bild-modell-ohne-endpunkt.png", await capture(sicht, undefined, 1, { sichtbarPruefen: false }));
+        return await sicht.evaluate<string | null>(lies);
+      });
+      record("w50-bildmodell-zeile-ohne-endpunkt", desc !== null && desc.includes("Used when an image or a sketch goes to the model") && desc.includes(GRUND), `Beschreibung der Zeile: ${q(desc)}`);
+    });
+  } finally {
+    if (gewaehlt("w50-anfrage-abschnitt", "w50-bildmodell-zeile-ohne-endpunkt")) {
+      await raeume().catch(() => undefined);
+      await installFakeManager(cdp, { pluginId: MANAGER_ID, invalidiere: [PLUGIN_ID], endpunkte: [endpunktStub()] }).catch(() => undefined);
+      await ladeNeu().catch(() => undefined);
+    }
   }
 }
 
@@ -3047,6 +3275,7 @@ async function main(): Promise<void> {
     await punktGrosseDatei();
     await punktWelle50();
     await punktBildModell();
+    await punktKit173();
 
     await punktFolgerundeNachNamen();
     if (gewaehlt("mobil-geraet-tastatur")) skipped("mobil-geraet-tastatur", "am Gerät zu messen (iPhone, Web-Inspektor, Tastatur offen): Auftrag des Masters, Plan „Mobil am Gerät“ M4 bis M6; die Emulation hat keine Bildschirmtastatur");
