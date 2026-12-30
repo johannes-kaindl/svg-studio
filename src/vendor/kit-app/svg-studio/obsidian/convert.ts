@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.172.0, src/apps/svg-studio/obsidian/convert.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.173.0, src/apps/svg-studio/obsidian/convert.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Zwei Befehle (gemeldet 2026-12-23): eine eingebettete SVG-Datei in einen ```svg-studio-Block umwandeln und umgekehrt, beides an derselben Stelle der Notiz.
 // Geschrieben wird immer zuerst, gelöscht nur danach und nur nach Rückfrage: die Datei geht nach der Einstellung „Gelöschte Dateien“ von Obsidian weg (`fileManager.trashFile`), und nur, wenn KEINE andere
 // Stelle im Vault (Notizen, Canvas-Karten, weitere Vorkommen in dieser Notiz) noch auf sie zeigt.

@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.172.0, src/apps/svg-studio/core/settings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.173.0, src/apps/svg-studio/core/settings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Einstellungen des Plugins. Pure.
 // `loadSettings` liest, was in `data.json` steht, und gibt Vorgaben für alles Fehlende oder Ungültige; unbekannte Schlüssel melden sich in `dropped`
 // (das Plugin schreibt sie beim nächsten Speichern nicht zurück, sagt es aber nicht still: der Aufrufer darf sie loggen).
@@ -18,6 +18,10 @@ export interface SvgStudioSettings {
   /** Notausschalter „SVG in Notizen automatisch anzeigen“: aus, zeigt ein Block erst nach Klick sein Bild (ein SVG, das Obsidian einfriert, lässt sich so lösen). */
   autoShow: boolean;
   background: BackgroundState;
+  /** Den Vorschau-Hintergrund (`background`) auch hinter die SVG-Bilder in Notizen legen; nur Anzeige. */
+  noteBackground: boolean;
+  /** Kontur in der Textfarbe des Themes um Bilder ohne eigene Fläche in Notizen (hell: Schatten, dunkel: Schein); nur Anzeige. */
+  noteOutline: boolean;
   /** Fläche, die das Plugin in neu erzeugte Bilder einsetzt (`background-fill`); der Vorschau-Hintergrund steht nie im Bild. */
   svgBackground: SvgBackground;
   /** Freie Stilvorgaben (Farben, Strichstärken, Schrift); nur bei Inhalt an Erzeugen und Verfeinern angehängt, die gemessenen Grundtexte bleiben unberührt. */
@@ -41,10 +45,12 @@ export const DEFAULT_SETTINGS: SvgStudioSettings = {
   showStatusBar: true,
   autoShow: true,
   background: { ...DEFAULT_BACKGROUND },
+  noteBackground: false,
+  noteOutline: false,
   svgBackground: "none",
   styleHints: "",
   historyFolder: "",
-  historyKeep: 0,
+  historyKeep: 50,
   llm: defaultLlmSettings({ defaultEndpoints: [] }),
 };
 
@@ -68,6 +74,11 @@ export function loadSettings(raw: unknown): { settings: SvgStudioSettings; dropp
   if (typeof rawBackground.hex === "string" && !isHexColor(rawBackground.hex)) dropped.push("background.hex");
   const background: BackgroundState = sanitizeBackground(rawBackground);
 
+  const noteBackground = typeof src.noteBackground === "boolean" ? src.noteBackground : DEFAULT_SETTINGS.noteBackground;
+  if ("noteBackground" in src && typeof src.noteBackground !== "boolean") dropped.push("noteBackground");
+  const noteOutline = typeof src.noteOutline === "boolean" ? src.noteOutline : DEFAULT_SETTINGS.noteOutline;
+  if ("noteOutline" in src && typeof src.noteOutline !== "boolean") dropped.push("noteOutline");
+
   const svgBackground: SvgBackground = src.svgBackground === "white" ? "white" : DEFAULT_SETTINGS.svgBackground;
   if ("svgBackground" in src && src.svgBackground !== svgBackground) dropped.push("svgBackground");
 
@@ -76,7 +87,7 @@ export function loadSettings(raw: unknown): { settings: SvgStudioSettings; dropp
 
   const historyFolder = typeof src.historyFolder === "string" ? src.historyFolder : DEFAULT_SETTINGS.historyFolder;
   if ("historyFolder" in src && typeof src.historyFolder !== "string") dropped.push("historyFolder");
-  const historyKeep = typeof src.historyKeep === "number" && Number.isInteger(src.historyKeep) && src.historyKeep >= 0 && src.historyKeep <= 500 ? src.historyKeep : DEFAULT_SETTINGS.historyKeep;
+  const historyKeep = typeof src.historyKeep === "number" && Number.isInteger(src.historyKeep) && src.historyKeep >= 0 && src.historyKeep <= 500 ? src.historyKeep : "historyKeep" in src ? 0 : DEFAULT_SETTINGS.historyKeep;
   if ("historyKeep" in src && src.historyKeep !== historyKeep) dropped.push("historyKeep");
 
   const l = isRecord(src.llm) ? src.llm : {};
@@ -85,5 +96,5 @@ export function loadSettings(raw: unknown): { settings: SvgStudioSettings; dropp
   // Ohne eigenen Endpunkt läuft das Plugin über den Endpoint Manager: die Vorgabe der Liste ist leer (Kit `llm-settings`).
   const read = loadLlmSettings(l, {}, { defaultEndpoints: [] });
   for (const d of read.dropped) dropped.push(`llm.${d}`);
-  return { settings: { acceptAs, showStatusBar, autoShow, background, svgBackground, styleHints, historyFolder, historyKeep, llm: read.llm }, dropped };
+  return { settings: { acceptAs, showStatusBar, autoShow, background, noteBackground, noteOutline, svgBackground, styleHints, historyFolder, historyKeep, llm: read.llm }, dropped };
 }

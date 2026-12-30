@@ -1,10 +1,11 @@
-// vendored from obsidian-kit@0.172.0, src/apps/svg-studio/obsidian/render-block.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.173.0, src/apps/svg-studio/obsidian/render-block.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // ```svg-studio-Block als Bild (Spec § 5.3): in der Notiz läuft nie ein Skript, und kein `<style>` wirkt auf Obsidian, weil das SVG als `<img>` mit Data-URL
 // steht. Es kommt NIE Markup aus dem Quelltext in den DOM: bei Ablehnung steht eine Liste der Probleme, kein Bild.
 import { setIcon } from "obsidian";
 import { binaryToDataUrl } from "../../../kit/data-url";
 import type { checkSvg } from "../../../kit/svg-guard";
 import { quietMarks, unquietMarks } from "../../../kit/quiet-marks";
+import { applySvgBackground } from "../core/background-fill";
 import { distinctGuardProblems } from "../core/protocol";
 import { CLICK_COST, COST_LIMIT } from "../core/render-guard";
 import { guardProblemText, type T } from "../strings";
@@ -49,6 +50,9 @@ function textButton(parent: HTMLElement, cls: string, label: string, onClick: ()
   });
   return b;
 }
+
+/** Hat das SVG keine eigene Fläche? Bekäme es mit „Weiß“ eine dazu, hat es keine (`background-fill`). Für die Kontur in Notizen. */
+export const isTransparent = (svg: string): boolean => applySvgBackground(svg, "white") !== svg;
 
 /** Eine feste Länge (Zahl, mit oder ohne Einheit); Prozent und Unbrauchbares nicht. */
 const FIXED_LENGTH = /^\s*\+?(?:\d+\.?\d*|\.\d+)(?:px|pt|pc|mm|cm|in|em|ex)?\s*$/i;
@@ -112,6 +116,7 @@ export function renderSvgBlock(source: string, el: HTMLElement, o: RenderBlockOp
     // Der Bereiniger hat ein führendes BOM abgetrennt (`bom`) und genau den Text ohne BOM geprüft: gezeichnet wird derselbe Text, nicht die Quelle mit BOM.
     img.setAttribute("src", binaryToDataUrl(new TextEncoder().encode(checked.bom === true ? text.slice(1) : text), "svg"));
     iconButton(wrap, "svg-studio-edit", "pencil", o.t("block.edit"), o.onEdit);
+    if (isTransparent(text)) img.addClass("svg-studio-transparent");
     return "image";
   }
   // Abgelehnt: es wird nichts gezeichnet, die Marke fällt (mit Lückenprüfung: hat der Bereiniger gehangen, bleibt sie).

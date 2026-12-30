@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.172.0, src/apps/svg-studio/obsidian/read-target.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.173.0, src/apps/svg-studio/obsidian/read-target.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Die Stelle eines Block-Ziels in seiner Notiz (nach einem Zurückholen neu bestimmen). Den Text eines Ziels liest `readTargetText` aus `obsidian/panel-accept` des Kits.
 import { type App } from "obsidian";
 import type { Target } from "../../../kit/panel-session";

@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.172.0, src/apps/svg-studio/obsidian/app.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.173.0, src/apps/svg-studio/obsidian/app.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /** Der Ablauf von SVG Studio: Einstellungen, Verbindung, Panel, Befehle, Codeblock, Einbettungsknopf und CLI (früher die Plugin-Klasse in `main.ts`). */
 import { MarkdownRenderChild, MarkdownView, Notice, TFile, type App, type Plugin } from "obsidian";
 import { DEFAULT_SETTINGS, FUNCTION_IMAGE, loadSettings, type SvgStudioSettings } from "../core/settings";
@@ -9,7 +9,9 @@ import { kitSketchHost } from "../../../kit-obsidian/sketch-host";
 import { createSvgHistory } from "./history";
 import { buildAcceptEnv, svgAcceptWays } from "./accept";
 import { cliState, svgCliActions, type SvgCliDeps } from "./cli";
-import { installEmbedButtons } from "../../../kit-obsidian/embed-buttons";
+import { installEmbedButtons, installEmbedMarks } from "../../../kit-obsidian/embed-buttons";
+import { openDocuments } from "../../../kit-obsidian/open-documents";
+import { backgroundColor } from "../core/background";
 import { blockToFile, canBlockToFile, canEmbedToBlock, embedToBlock } from "./convert";
 import { exportSvgImage, type ImageFormat } from "./export-image";
 import { exportSvgPdf } from "./export-pdf";
@@ -19,7 +21,7 @@ import { runSvgPrompt, type SvgRunDeps } from "./panel/run";
 import { freshSession } from "./panel/slots";
 import { SvgStudioView } from "./panel/view";
 import { readTargetText, type BlockTarget, anchorTarget } from "../../../kit-obsidian/panel-accept";
-import { renderSvgBlock, VIEW_TYPE_SVG_STUDIO } from "./render-block";
+import { isTransparent, renderSvgBlock, VIEW_TYPE_SVG_STUDIO } from "./render-block";
 import { createRenderGuard, type RenderGuard } from "../../../kit/render-guard";
 import { createMarkStore, openMarkStore, type MarkStore } from "../../../kit/render-mark-store";
 import { SvgStudioSettingTab } from "./settings-tab";
@@ -99,6 +101,7 @@ export class SvgStudioApp {
     Object.assign(this.settings, loadSettings(data).settings);
     this.reconnectModel();
     this.host.setStatusBarVisible(this.settings.showStatusBar);
+    this.applyNoteLook();
     this.refreshPanels();
     this.settingTab?.update();
   }
@@ -160,7 +163,7 @@ export class SvgStudioApp {
     // Sampling wie in der Messung (Plan 2, Entscheidung 2): Modus `transform` (Temperatur 0,2, Denken aus als Vorgabe), `max_tokens` 16384.
     this.llm = this.connect("chat");
     this.images = createPromptImages({ caller: "svg-studio", sketchHost: kitSketchHost() });
-    this.history = createSvgHistory({ app: this.app, pluginId: this.plugin.manifest.id, folder: () => this.settings.historyFolder, keep: () => this.settings.historyKeep });
+    this.history = createSvgHistory({ app: this.app, pluginId: this.plugin.manifest.id, folder: () => this.settings.historyFolder, keep: () => this.settings.historyKeep, readTarget: (target) => readTargetText(this.app, target, BLOCK_LANG) });
     // Der Halter lebt, solange das Plugin lebt: ein Lauf geht weiter, auch wenn die Ansicht zu ist (Statusleiste und Meldung zeigen ihn dann an).
     this.host = createPromptPanelHost<SvgSession>({
       plugin: this.plugin,
@@ -303,11 +306,16 @@ export class SvgStudioApp {
 
     installEmbedButtons(this.plugin, {
       className: "svg-studio-embed-button",
+      hostClass: "svg-studio-svg-embed",
       icon: "pencil",
       label: () => t("embed.edit"),
       extensions: ["svg"],
       onClick: (file: TFile) => { void this.openPanel(fileTarget(file)); },
     });
+    // Darstellung in Notizen (nur CSS an Block und Einbettung, die Datei bleibt): Marke für Dateien ohne eigene Fläche, Klassen und Farbe je Fenster.
+    installEmbedMarks(this.plugin, { className: "svg-studio-transparent", extensions: ["svg"], contentMatches: isTransparent });
+    this.applyNoteLook();
+    this.plugin.registerEvent(this.app.workspace.on("window-open", (_win, win) => { this.applyNoteLook([win.document]); }));
     registerFileMenu(this.plugin, (file) => { void this.openPanel(fileTarget(file)); }, (file, format) => { void this.exportImage(fileTarget(file), format); });
 
     // Die Befehle am Obsidian-CLI (`svg-studio:status` und die Aktionen aus `obsidian/cli.ts`); ohne die API wird nichts angemeldet.
@@ -341,7 +349,19 @@ export class SvgStudioApp {
     else if (target.kind === "file" || target.kind === "block") await exportSvgPdf(d, target);
   }
 
+  /** Die Klassen am `body` jedes Fensters, an denen die Regeln für Bilder in Notizen hängen (`styles.ts`). */
+  private applyNoteLook(docs: Document[] = openDocuments(this.app)): void {
+    const color = this.settings.noteBackground ? backgroundColor(this.settings.background) : null;
+    for (const doc of docs) {
+      doc.body.classList.toggle("svg-studio-notes-bg", color !== null);
+      doc.body.classList.toggle("svg-studio-notes-outline", this.settings.noteOutline);
+      if (color === null) doc.body.style.removeProperty("--svg-studio-note-bg");
+      else doc.body.style.setProperty("--svg-studio-note-bg", color);
+    }
+  }
+
   async saveSettings(): Promise<void> {
+    this.applyNoteLook();
     await this.plugin.saveData(this.settings);
   }
 
@@ -363,6 +383,10 @@ export class SvgStudioApp {
     // Laufende Tickets enden mit Lückenprüfung (ein Neuladen des Plugins lässt keine Marke und keinen Zähler zurück), dann die Verbindung schließen.
     this.renderGuard.dispose();
     this.markStore.close();
+    for (const doc of openDocuments(this.app)) {
+      doc.body.classList.remove("svg-studio-notes-bg", "svg-studio-notes-outline");
+      doc.body.style.removeProperty("--svg-studio-note-bg");
+    }
   }
 
   private panels(): SvgStudioView[] {

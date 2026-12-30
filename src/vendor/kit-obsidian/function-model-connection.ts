@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.172.0, src/obsidian/function-model-connection.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.173.0, src/obsidian/function-model-connection.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /** Eine Verbindung, deren Anfragen das eigene Modell einer Funktion nutzen („Modell je Funktion“, Wahl in `functions` der Einstellungen).
  *
  *  Der Endpunkt bleibt der der Verbindung. Das Modell wird je Anfrage bestimmt und gilt nur an dem Endpunkt, an dem es gewählt wurde

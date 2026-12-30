@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.172.0, src/apps/svg-studio/obsidian/settings-tab.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.173.0, src/apps/svg-studio/obsidian/settings-tab.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Einstellungen, deklarativ: `getSettingDefinitions()` ist die einzige Definition, der Host zeichnet daraus (Floor 1.15.1, kein `display()`). Die Seite kommt aus der Kit-Übersicht (`settings-overview`): Hilfe-Zeile zuerst
 // (UI-STANDARD § 8), dann die festen Bereiche Ablage (Übernehmen als), Darstellung (Statusleiste, automatisch anzeigen) und Verbindung (Sprachmodell der Kit-Verbindung: Endpunkte, Modell, Anfrage-Einstellungen; ein
 // `render`-Notausgang der deklarativen Liste). Drei Zeilen und ein Hatch liegen unter der Schwelle: eine Seite mit Abschnitten, keine Unterseiten.
@@ -73,6 +73,8 @@ export class SvgStudioSettingTab extends PluginSettingTab {
             },
           }),
           { name: t("settings.autoShow"), desc: t("settings.autoShow.desc"), control: { type: "toggle", key: "autoShow" } },
+          { name: t("settings.noteBackground"), desc: t("settings.noteBackground.desc"), control: { type: "toggle", key: "noteBackground" } },
+          { name: t("settings.noteOutline"), desc: t("settings.noteOutline.desc"), control: { type: "toggle", key: "noteOutline" } },
           { name: t("settings.styleHints"), desc: t("settings.styleHints.desc"), control: { type: "textarea", key: "styleHints", rows: 4 } },
           { name: t("settings.svgBackground"), desc: t("settings.svgBackground.desc"), control: { type: "dropdown", key: "svgBackground", options: { none: t("bg.image.none"), white: t("bg.image.white") } } },
         ] satisfies SettingDefinitionItem<keyof SvgStudioSettings>[],

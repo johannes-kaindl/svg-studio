@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.172.0, src/apps/svg-studio/strings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.173.0, src/apps/svg-studio/strings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Oberflächentexte, englisch und deutsch (UI-STANDARD § i18n). Die Engine kommt aus code-kit `i18n`; die Sprache setzt `mountSvgStudio` einmal im `onload`.
 // Befehlsnamen: Verb plus Gegenstand, ohne Plugin-Namen (Obsidian stellt „SVG Studio:“ voran, UI-STANDARD).
 import { HELP_SETTING_TEXTS_DE, HELP_SETTING_TEXTS_EN } from "../../kit-obsidian/help-setting";
@@ -93,6 +93,10 @@ const EN: Record<string, string> = {
   "settings.acceptAs.block": "Code block at the cursor",
   "settings.autoShow": "Show SVG in notes automatically",
   "settings.autoShow.desc": "Turn this off to show a button instead of the image. A safety switch: a drawing that freezes Obsidian can then be edited or removed without opening it.",
+  "settings.noteBackground": "Preview background in notes too",
+  "settings.noteBackground.desc": "Puts the preview background behind every SVG in your notes (code blocks and embedded .svg files). Color and on or off come from the switch above the preview in the sidebar. The file is not changed.",
+  "settings.noteOutline": "Outline around transparent images",
+  "settings.noteOutline.desc": "In notes, images without a background of their own get a shadow on light themes and a glow on dark themes, so that light and dark lines stay readable. No effect while the preview background is shown in notes. The file is not changed.",
   "panel.placeholder.create": "Describe the image, e.g. “A moon icon, 48 × 48, flat, one colour.”",
   "panel.placeholder.refine": "What should change? e.g. “Make the door 10 cm wider.”",
   "panel.accept": "Apply",
@@ -394,6 +398,10 @@ const DE: Record<string, string> = {
   "settings.acceptAs.block": "Codeblock am Cursor",
   "settings.autoShow": "SVG in Notizen automatisch anzeigen",
   "settings.autoShow.desc": "Aus: statt des Bildes steht ein Knopf. Ein Notausschalter: ein Bild, das Obsidian einfriert, lässt sich so bearbeiten oder entfernen, ohne es zu öffnen.",
+  "settings.noteBackground": "Vorschau-Hintergrund auch in Notizen",
+  "settings.noteBackground.desc": "Legt den Vorschau-Hintergrund hinter jedes SVG in deinen Notizen (Codeblöcke und eingebettete .svg-Dateien). Farbe und An oder Aus kommen vom Schalter über der Vorschau in der Seitenleiste. Die Datei bleibt unverändert.",
+  "settings.noteOutline": "Kontur um durchsichtige Bilder",
+  "settings.noteOutline.desc": "In Notizen bekommen Bilder ohne eigene Fläche auf hellem Theme einen Schatten und auf dunklem einen Schein, damit helle und dunkle Linien lesbar bleiben. Ohne Wirkung, solange der Vorschau-Hintergrund in den Notizen liegt. Die Datei bleibt unverändert.",
   "panel.placeholder.create": "Beschreibe das Bild, zum Beispiel „Ein Mond-Icon, 48 × 48, flach, einfarbig.“",
   "panel.placeholder.refine": "Was soll sich ändern? Zum Beispiel „Mach die Tür 10 cm breiter.“",
   "panel.accept": "Übernehmen",

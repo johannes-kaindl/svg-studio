@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.172.0, src/obsidian/embed-buttons.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.173.0, src/obsidian/embed-buttons.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /** Ein Knopf an passenden Einbettungen (`.internal-embed[src]`), in Lese- und Live-Vorschau, auch in Popouts. Obsidian zeigt die Einbettung selbst.
  *
  *  Ein Post-Processor sieht die Live-Vorschau nicht (dort sind Einbettungen Widgets des Editors), deshalb beobachtet je Dokument ein
@@ -37,8 +37,19 @@ export interface EmbedButtonsOptions {
   delayMs?: number;
 }
 
+export type EmbedMarkOptions = Pick<EmbedButtonsOptions, "className" | "extensions" | "contentMatches" | "documents" | "delayMs">;
+
+/** Nur die Klasse `className` an passende Einbettungen, ohne Knopf (für eigenes CSS an der Einbettung). Beobachtung, Prüfung und Aufräumen wie bei den Knöpfen. */
+export function installEmbedMarks(plugin: Plugin, options: EmbedMarkOptions): void {
+  install(plugin, { ...options, hostClass: options.className }, null);
+}
+
 /** Meldet Beobachter und Aufräumen am Plugin an. */
 export function installEmbedButtons(plugin: Plugin, options: EmbedButtonsOptions): void {
+  install(plugin, options, options);
+}
+
+function install(plugin: Plugin, options: EmbedMarkOptions & { hostClass?: string }, knob: Pick<EmbedButtonsOptions, "icon" | "label" | "onClick"> | null): void {
   const app = plugin.app;
   const cache = new Map<string, { mtime: number; matches: boolean }>();
   const stops = new Map<Document, () => void>();
@@ -70,7 +81,7 @@ export function installEmbedButtons(plugin: Plugin, options: EmbedButtonsOptions
   };
 
   // Nur direkte Kinder: eine eingebettete Notiz enthält weitere Einbettungen mit eigenem Knopf.
-  const buttonOf = (embed: HTMLElement): Element | null => Array.from(embed.children).find((c) => c.classList.contains(options.className)) ?? null;
+  const buttonOf = (embed: HTMLElement): Element | null => knob === null ? null : Array.from(embed.children).find((c) => c.classList.contains(options.className)) ?? null;
 
   // Nur zurücknehmen, was diese Instanz selbst gesetzt hat: zwei Aufrufe dürfen sich eine `hostClass` teilen.
   const dressed = new WeakSet<Element>();
@@ -81,17 +92,21 @@ export function installEmbedButtons(plugin: Plugin, options: EmbedButtonsOptions
   // Die Lesesicht nimmt lange Notizen abschnittsweise aus dem DOM und hängt sie später unverändert wieder ein; eine Abfrage am Dokument fände diese Einbettungen beim Entladen nicht.
   const touched = new Set<WeakRef<HTMLElement>>();
 
-  const addButton = (embed: HTMLElement): void => {
+  const dress = (embed: HTMLElement): void => {
     touched.add(new WeakRef(embed));
     if (options.hostClass) { embed.addClass(options.hostClass); dressed.add(embed); }
-    const label = options.label();
+  };
+
+  const addButton = (embed: HTMLElement, knob: Pick<EmbedButtonsOptions, "icon" | "label" | "onClick">): void => {
+    dress(embed);
+    const label = knob.label();
     const button = embed.createEl("button", { cls: `${options.className} clickable-icon`, attr: { type: "button", "aria-label": label } });
-    setIcon(button, options.icon);
+    setIcon(button, knob.icon);
     setTooltip(button, label);
     button.addEventListener("click", (event) => {
       event.preventDefault();
       event.stopPropagation();
-      void target(embed).then((file) => { if (file) options.onClick(file); });
+      void target(embed).then((file) => { if (file) knob.onClick(file); });
     });
   };
 
@@ -101,7 +116,8 @@ export function installEmbedButtons(plugin: Plugin, options: EmbedButtonsOptions
       if (stopped) return;
       const existing = buttonOf(embed);
       if (file === null) { existing?.remove(); undress(embed); }
-      else if (existing === null) addButton(embed);
+      else if (knob === null) { if (!dressed.has(embed)) dress(embed); }
+      else if (existing === null) addButton(embed, knob);
     }
   };
 
@@ -134,7 +150,8 @@ export function installEmbedButtons(plugin: Plugin, options: EmbedButtonsOptions
     stopped = true;
     for (const [doc, stop] of stops) {
       stop();
-      for (const button of Array.from(doc.body.querySelectorAll(`.${options.className}`))) button.remove();
+      // Ohne Knopf trägt die Einbettung selbst die Klasse: nur die Klasse geht (unten), nie das Element.
+      if (knob !== null) for (const button of Array.from(doc.body.querySelectorAll(`.${options.className}`))) button.remove();
       for (const embed of Array.from(doc.body.querySelectorAll<HTMLElement>(EMBED_SELECTOR))) undress(embed);
     }
     stops.clear();

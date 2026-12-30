@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.172.0, src/apps/svg-studio/obsidian/cli.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.173.0, src/apps/svg-studio/obsidian/cli.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Die Aktionen des Plugins am Obsidian-CLI (`svg-studio:<name>`), unter dem Vertrag des Kits (`cli-actions`).
 // Jede Aktion übersetzt Parameter in den Aufruf, den auch die Oberfläche macht, und dessen Ergebnis in eine Antwort; die Arbeit steht in
 // `panel/bestand.ts`, `export-image.ts`, `core/session.ts`, `core/format.ts` und `core/editor-metadata.ts`. Antworten sind Englisch und gehen nicht durch das i18n.
@@ -55,6 +55,8 @@ export function cliState(d: SvgCliDeps): Record<string, unknown> {
     local_endpoints: s.llm.endpoints.length,
     apply_new_svg_as: s.acceptAs,
     image_background: s.svgBackground,
+    preview_background_in_notes: s.noteBackground,
+    outline_transparent_images_in_notes: s.noteOutline,
     style_hints_set: s.styleHints.trim() !== "",
     show_status_bar: s.showStatusBar,
     show_svg_in_notes_automatically: s.autoShow,

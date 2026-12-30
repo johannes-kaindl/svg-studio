@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.172.0, src/apps/svg-studio/styles.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.173.0, src/apps/svg-studio/styles.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /** Die eigenen Regeln von SVG Studio (nur Theme-Variablen). Reines Literal: das Plugin erzeugt daraus und aus den `*_CSS`-Konstanten der Kit-Bausteine seine `styles.css`. */
 export const SVG_STUDIO_CSS = `/* ── SVG Studio ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── */
 /* Nur Theme-Variablen, keine festen Farben. */
@@ -65,6 +65,18 @@ export const SVG_STUDIO_CSS = `/* ── SVG Studio ─────────�
   display: inline-flex;
   align-items: center;
   justify-content: center;
+}
+
+/* Darstellung in Notizen (Einstellungen): nur Anzeige. Die Farbe kommt aus dem Vorschau-Regler (Custom Property am body). */
+.svg-studio-notes-bg .svg-studio-block > .svg-studio-img,
+.svg-studio-notes-bg .internal-embed.svg-studio-svg-embed > img {
+  background-color: var(--svg-studio-note-bg);
+}
+
+/* Kontur um Bilder ohne eigene Fläche. Die Textfarbe ist auf hellem Theme dunkel (Schatten) und auf dunklem hell (Schein). Mit Hintergrund in Notizen läge der Schein nur ums Rechteck. */
+.svg-studio-notes-outline:not(.svg-studio-notes-bg) .svg-studio-block > .svg-studio-img.svg-studio-transparent,
+.svg-studio-notes-outline:not(.svg-studio-notes-bg) .internal-embed.svg-studio-transparent > img {
+  filter: drop-shadow(0 0 1px var(--text-normal)) drop-shadow(0 0 2px var(--text-normal));
 }
 
 /* Platzhalter statt Bild (Absturzmarke oder Notausschalter „SVG in Notizen automatisch anzeigen“): eine ruhige Fläche mit Hinweis und Knopf. */
