@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.169.0, src/apps/svg-studio/core/settings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.172.0, src/apps/svg-studio/core/settings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Einstellungen des Plugins. Pure.
 // `loadSettings` liest, was in `data.json` steht, und gibt Vorgaben für alles Fehlende oder Ungültige; unbekannte Schlüssel melden sich in `dropped`
 // (das Plugin schreibt sie beim nächsten Speichern nicht zurück, sagt es aber nicht still: der Aufrufer darf sie loggen).
@@ -28,6 +28,9 @@ export interface SvgStudioSettings {
   /** Die LLM-Anbindung (Kit `createLlmConnection`): lokale Endpunkt-Zeilen (Schlüssel liegen im Schlüsselbund, nie hier), die Wahl bei einem Endpunkt-Manager und die Anfrage-Einstellungen (Denkstufe, Überschreibungen). */
   llm: LlmSettings;
 }
+
+/** Kennung der Läufe mit Bild in `llm.functions` („Modell je Funktion“). */
+export const FUNCTION_IMAGE = "image";
 
 /** Mehr hält die Anfrage nicht aus, ohne das Bild zu verdrängen. */
 export const STYLE_HINTS_MAX = 2000;
@@ -77,7 +80,8 @@ export function loadSettings(raw: unknown): { settings: SvgStudioSettings; dropp
   if ("historyKeep" in src && src.historyKeep !== historyKeep) dropped.push("historyKeep");
 
   const l = isRecord(src.llm) ? src.llm : {};
-  for (const k of Object.keys(l)) if (!(k in DEFAULT_SETTINGS.llm)) dropped.push(`llm.${k}`);
+  // `functions` (Modell je Funktion) fehlt in den Vorgaben, solange nichts gewählt ist.
+  for (const k of Object.keys(l)) if (k !== "functions" && !(k in DEFAULT_SETTINGS.llm)) dropped.push(`llm.${k}`);
   // Ohne eigenen Endpunkt läuft das Plugin über den Endpoint Manager: die Vorgabe der Liste ist leer (Kit `llm-settings`).
   const read = loadLlmSettings(l, {}, { defaultEndpoints: [] });
   for (const d of read.dropped) dropped.push(`llm.${d}`);

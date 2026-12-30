@@ -1,7 +1,8 @@
-// vendored from obsidian-kit@0.169.0, src/apps/svg-studio/obsidian/read-target.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.172.0, src/apps/svg-studio/obsidian/read-target.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Die Stelle eines Block-Ziels in seiner Notiz (nach einem Zurückholen neu bestimmen). Den Text eines Ziels liest `readTargetText` aus `obsidian/panel-accept` des Kits.
 import { type App } from "obsidian";
 import type { Target } from "../../../kit/panel-session";
+import type { BlockTarget } from "../../../kit-obsidian/panel-accept";
 import { listFences } from "../../../kit/fences";
 import { BLOCK_LANG } from "./entry";
 
@@ -13,17 +14,18 @@ export interface BlockPlace {
   bodies: readonly string[];
 }
 
-async function svgBlocks(app: App, path: string): Promise<ReturnType<typeof listFences> | null> {
+async function svgBlocks(app: App, path: string): Promise<{ note: string; blocks: ReturnType<typeof listFences> } | null> {
   const file = app.vault.getFileByPath(path);
   if (!file) return null;
-  return listFences(await app.vault.read(file)).filter((f) => f.lang === BLOCK_LANG && f.closed);
+  const note = await app.vault.read(file);
+  return { note, blocks: listFences(note).filter((f) => f.lang === BLOCK_LANG && f.closed) };
 }
 
 /** Merkt die Stelle, solange das Ziel noch passt (Öffnungszeile UND Rumpf). `null`: kein Block-Ziel oder die Notiz steht schon anders. Wirft nie. */
 export async function blockPlace(app: App, target: Target): Promise<BlockPlace | null> {
   if (target.kind !== "block") return null;
   try {
-    const blocks = (await svgBlocks(app, target.path)) ?? [];
+    const blocks = (await svgBlocks(app, target.path))?.blocks ?? [];
     const index = blocks.findIndex((f) => f.openLine === target.lineStart && f.body === target.body);
     return index < 0 ? null : { path: target.path, lineStart: target.lineStart, index, bodies: blocks.map((f) => f.body) };
   } catch {
@@ -38,11 +40,13 @@ export async function blockPlace(app: App, target: Target): Promise<BlockPlace |
  *  Datei-Ziel, keine gemerkte Stelle, Notiz weg, andere Blockzahl, ein anderer Block verändert (nichts raten). */
 export async function rereadTarget(app: App, target: Target, place: BlockPlace | null): Promise<Target | null> {
   if (target.kind !== "block" || place === null || place.path !== target.path || place.lineStart !== target.lineStart) return null;
-  const blocks = await svgBlocks(app, target.path);
-  if (blocks === null || blocks.length !== place.bodies.length) return null;
+  const now = await svgBlocks(app, target.path);
+  if (now === null || now.blocks.length !== place.bodies.length) return null;
+  const { note, blocks } = now;
   if (blocks.some((f, i) => i !== place.index && f.body !== place.bodies[i])) return null;
   const hit = blocks[place.index];
   if (hit === undefined) return null;
   const label = `${target.label.replace(/:\d+$/, "")}:${String(hit.openLine + 1)}`;
-  return { kind: "block", path: target.path, lineStart: hit.openLine, lineEnd: hit.closeLine, label, body: hit.body };
+  const block: BlockTarget = { kind: "block", path: target.path, lineStart: hit.openLine, lineEnd: hit.closeLine, label, body: hit.body, seen: note };
+  return block;
 }

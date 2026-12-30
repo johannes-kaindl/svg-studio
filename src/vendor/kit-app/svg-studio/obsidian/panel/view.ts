@@ -1,8 +1,9 @@
-// vendored from obsidian-kit@0.169.0, src/apps/svg-studio/obsidian/panel/view.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.172.0, src/apps/svg-studio/obsidian/panel/view.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Das Panel als Seitenleisten-Ansicht (Spec § 7.2). Die Ansicht trägt nur, was Obsidian verlangt (Typ, Titel, Symbol, Auf- und Abbau); den Inhalt zeichnet der Rahmen
 // des Kits (`buildPromptPanel`) mit den SVG-Slots aus `slots.ts`. Lauf, Sitzung und der halb getippte Auftrag liegen im Halter (`main.ts`, `createPromptPanelHost`) und
 // überstehen das Schließen der Ansicht; jeder Zielwechsel geht an `host.offer`, auch bei geschlossener Ansicht.
 import { ItemView, type App, type WorkspaceLeaf } from "obsidian";
+import { letModEnterThrough } from "../../../../kit-obsidian/mod-enter";
 import type { SvgSession } from "../../core/session";
 import { getLang, panelStrings, t } from "../../strings";
 import type { PanelHost } from "../../../../kit/panel-host";
@@ -72,6 +73,7 @@ export class SvgStudioView extends ItemView {
   }
 
   onOpen(): Promise<void> {
+    letModEnterThrough(this);
     this.contentEl.empty();
     this.contentEl.addClass("svg-studio-panel");
     const d = this.deps;

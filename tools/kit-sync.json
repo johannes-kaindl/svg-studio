@@ -1,10 +1,10 @@
 {
   "sources": {
     "obsidian-kit": {
-      "ref": "0.169.0"
+      "ref": "0.172.0"
     },
     "code-kit": {
-      "ref": "0.145.0"
+      "ref": "0.152.0"
     }
   },
   "targets": [
@@ -103,7 +103,12 @@
         "local-stamp",
         "sketch-svg",
         "sketch-view",
-        "stroke"
+        "stroke",
+        "kept-lines",
+        "model-profiles",
+        "placeholder",
+        "quiet-text",
+        "read-value"
       ]
     },
     {
@@ -157,7 +162,17 @@
         "tasknotes-source",
         "tool-provider",
         "vault-crews-source",
-        "note-fields"
+        "note-fields",
+        "edit-confirmed",
+        "editor-write",
+        "frontmatter",
+        "marked-path",
+        "quiet-code",
+        "quiet-marks",
+        "quiet-note",
+        "quiet-places",
+        "round-model",
+        "strict-text"
       ],
       "rewrite": [
         [
@@ -293,7 +308,19 @@
         "sketch-types",
         "chat-archive-css",
         "note-settled",
-        "trash-path"
+        "trash-path",
+        "edit-note",
+        "foreign-note",
+        "function-model-connection",
+        "function-models-setting",
+        "key-servers",
+        "mod-enter",
+        "note-flush",
+        "plugin-dir",
+        "settings-file-notices",
+        "short-name",
+        "transport-error-texts",
+        "write-in-view"
       ],
       "rewrite": [
         [

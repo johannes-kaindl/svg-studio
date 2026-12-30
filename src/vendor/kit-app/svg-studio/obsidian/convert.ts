@@ -1,16 +1,23 @@
-// vendored from obsidian-kit@0.169.0, src/apps/svg-studio/obsidian/convert.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.172.0, src/apps/svg-studio/obsidian/convert.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Zwei Befehle (gemeldet 2026-12-23): eine eingebettete SVG-Datei in einen ```svg-studio-Block umwandeln und umgekehrt, beides an derselben Stelle der Notiz.
 // Geschrieben wird immer zuerst, gelöscht nur danach und nur nach Rückfrage: die Datei geht nach der Einstellung „Gelöschte Dateien“ von Obsidian weg (`fileManager.trashFile`), und nur, wenn KEINE andere
 // Stelle im Vault (Notizen, Canvas-Karten, weitere Vorkommen in dieser Notiz) noch auf sie zeigt.
 import { TFile, type App, type Editor, type MarkdownView } from "obsidian";
+import { editConfirmed } from "../../../kit/edit-confirmed";
+import { readNoteText } from "../../../kit/note-edit";
+import { errorMessage } from "../../../kit/error-message";
+import { replaceLinesIfUnchanged } from "../../../kit/fence-body";
 import { findFenceAt, wrapInFence } from "../../../kit/fences";
 import { slugify } from "../../../kit/slug";
 import type { checkSvg } from "../../../kit/svg-guard";
 import { confirmAction } from "../../../kit-obsidian/confirm";
+import { NoteNotSavedError } from "../../../kit-obsidian/edit-note";
 import { mainMarkdownView } from "../../../kit-obsidian/main-markdown-view";
-import { noteSettled } from "../../../kit-obsidian/note-settled";
+import { saveSeen } from "../../../kit-obsidian/note-settled";
 import { createAttachmentFile } from "../../../kit-obsidian/panel-accept";
 import { resolveLinkTarget } from "../../../kit-obsidian/resolve-link";
+import { obsidianWritePorts } from "../../../kit-obsidian/write-ports";
+import { quietMarks, unquietMarks } from "../../../kit/quiet-marks";
 import { distinctGuardProblems } from "../core/protocol";
 import { guardProblemText, t } from "../strings";
 import { fileNameFor } from "./accept";
@@ -28,17 +35,25 @@ interface Here { note: TFile; editor: Editor; view: MarkdownView }
 /** Nach einem `await`: zeigt der Editor noch dieselbe Notiz? Das Blatt kann inzwischen eine andere tragen, deren Zeile zufällig gleich lautet. */
 const stillOn = (h: Here): boolean => h.view.file === h.note;
 
-/** Vor dem Schreiben: Die Notiz steht fertig geladen und zum Bearbeiten offen da. In der Leseansicht ist der Editor verborgen, was dort hineingeschrieben wird, sichert Obsidian nicht. Danach ohne weiteres
- *  `await` prüfen und schreiben. */
-async function writable(app: App, h: Here): Promise<boolean> {
-  const settled = await noteSettled(app, h.view, h.note);
-  return settled && stillOn(h) && h.view.getMode() === "source";
+type Swapped = { ok: true } | { ok: false; why: "closed" } | { ok: false; why: "moved" } | { ok: false; why: "error"; message: string };
+
+/** Tauscht die Zeilen `from` bis `to`, solange dort noch `was` steht, über den gemeinsamen Schreibweg: Er wartet, bis Obsidian die Notiz geladen und gesichert hat, und sichert danach. `ok` heißt, die
+ *  Änderung steht in der Notiz auf der Platte. In der Leseansicht oder nach einem Wechsel wird nichts geschrieben. */
+async function swapLines(app: App, h: Here, from: number, to: number, was: string, by: string): Promise<Swapped> {
+  if (!stillOn(h) || h.view.getMode() !== "source") return { ok: false, why: "closed" };
+  const r = await editConfirmed(obsidianWritePorts(app), h.note.path, (text) => {
+    const next = replaceLinesIfUnchanged(text, from, to, was, by);
+    return { outcome: next !== null, next };
+  });
+  if (r.kind === "error") return { ok: false, why: "error", message: errorMessage(r.error) };
+  if (!r.outcome) return { ok: false, why: "moved" };
+  return r.persisted ? { ok: true } : { ok: false, why: "error", message: new NoteNotSavedError(h.note.path).message };
 }
 
 /** Steht `block` in der Notiz auf der Platte? Vorher wird die Ansicht gesichert. Im Zweifel nein. */
 async function onDisk(app: App, h: Here, block: string): Promise<boolean> {
   try {
-    if (stillOn(h)) await h.view.save();
+    if (stillOn(h)) await saveSeen(app, h.view);
     return (await app.vault.read(h.note)).replace(/\r\n/g, "\n").includes(block);
   } catch {
     return false;
@@ -136,14 +151,16 @@ export async function embedToBlock(d: ConvertDeps): Promise<void> {
     d.notify(t("convert.rejected", distinctGuardProblems(checked.problems).map((p) => guardProblemText(p)).join("; ")));
     return;
   }
-  // Kein `await` zwischen Prüfen und Schreiben: die Zeile muss noch die sein, die gewählt war.
-  if (!(await writable(d.app, h))) { d.notify(t("convert.notOpen", h.note.path)); return; }
-  if (h.editor.getLine(found.line) !== found.text) { d.notify(t("convert.moved")); return; }
-  const block = wrapInFence(BLOCK_LANG, svg);
-  h.editor.replaceRange(block, { line: found.line, ch: 0 }, { line: found.line, ch: found.text.length });
+  // Woher die Datei kommt, weiß hier niemand: In der Notiz bleibt ihr Text Text, wie bei „Als Block“ im Fenster.
+  const block = wrapInFence(BLOCK_LANG, quietMarks(svg.replace(/\r\n?/g, "\n")));
+  const put = await swapLines(d.app, h, found.line, found.line, found.text, block);
+  if (!put.ok) { d.notify(put.why === "closed" ? t("convert.notOpen", h.note.path) : put.why === "moved" ? t("convert.moved") : put.message); return; }
 
   const file = found.file;
-  const others = await references(d.app, file, h.note, h.editor.getValue(), block);
+  // Der Reiter kann inzwischen eine andere Notiz zeigen, der Text kommt deshalb aus der Notiz und nicht aus seinem Editor.
+  const text = await readNoteText(obsidianWritePorts(d.app), h.note.path).catch(() => null);
+  if (text === null) { d.notify(t("convert.keptChanged", file.path)); return; }
+  const others = await references(d.app, file, h.note, text, block);
   if (others > 0) { d.notify(t("convert.keptUsed", file.path, others)); return; }
   const yes = await (d.confirm ?? confirmAction)(d.app, {
     title: t("convert.delete.title"),
@@ -189,19 +206,21 @@ export async function blockToFile(d: ConvertDeps): Promise<void> {
   const h = here(d.app);
   const block = h === null ? null : blockAt(h);
   if (h === null || block === null) return;
-  const checked = d.guard(block.body);
+  // Die Datei bekommt den Text ohne das Zeichen, das ihn in der Notiz Text bleiben lässt.
+  const body = unquietMarks(block.body);
+  const checked = d.guard(body);
   if (!checked.ok) {
     d.notify(t("convert.rejected", distinctGuardProblems(checked.problems).map((p) => guardProblemText(p)).join("; ")));
     return;
   }
   const title = checked.svg.querySelector(":scope > title")?.textContent?.trim() ?? "";
   const name = fileNameFor(title !== "" ? title : slugify(h.note.basename, { maxLength: 60 }));
-  const created = await createAttachmentFile(d.app, { name, notePath: h.note.path, content: `${block.body}\n` });
+  const created = await createAttachmentFile(d.app, { name, notePath: h.note.path, content: `${body}\n` });
   if (!created.ok) { d.notify(t("convert.createFailed", created.message)); return; }
-  if (!(await writable(d.app, h))) { d.notify(t("convert.fileOnlyNotOpen", created.path, h.note.path)); return; }
-  const now = h.editor.getValue().split("\n").slice(block.open, block.close + 1).join("\n");
-  if (now !== block.text) { d.notify(t("convert.fileOnly", created.path)); return; }
   const link = `![[${d.app.metadataCache.fileToLinktext(created.file, h.note.path, false)}]]`;
-  h.editor.replaceRange(link, { line: block.open, ch: 0 }, { line: block.close, ch: h.editor.getLine(block.close).length });
-  d.notify(t("convert.created", created.path));
+  const put = await swapLines(d.app, h, block.open, block.close, block.text, link);
+  if (put.ok) d.notify(t("convert.created", created.path));
+  else if (put.why === "closed") d.notify(t("convert.fileOnlyNotOpen", created.path, h.note.path));
+  else if (put.why === "moved") d.notify(t("convert.fileOnly", created.path));
+  else d.notify(t("convert.fileOnlyError", created.path, put.message));
 }

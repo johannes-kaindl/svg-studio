@@ -1,9 +1,10 @@
-// vendored from obsidian-kit@0.169.0, src/apps/svg-studio/obsidian/render-block.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.172.0, src/apps/svg-studio/obsidian/render-block.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // ```svg-studio-Block als Bild (Spec § 5.3): in der Notiz läuft nie ein Skript, und kein `<style>` wirkt auf Obsidian, weil das SVG als `<img>` mit Data-URL
 // steht. Es kommt NIE Markup aus dem Quelltext in den DOM: bei Ablehnung steht eine Liste der Probleme, kein Bild.
 import { setIcon } from "obsidian";
 import { binaryToDataUrl } from "../../../kit/data-url";
 import type { checkSvg } from "../../../kit/svg-guard";
+import { quietMarks, unquietMarks } from "../../../kit/quiet-marks";
 import { distinctGuardProblems } from "../core/protocol";
 import { CLICK_COST, COST_LIMIT } from "../core/render-guard";
 import { guardProblemText, type T } from "../strings";
@@ -71,33 +72,35 @@ function viewBoxWidth(svg: Element): string | null {
 
 export function renderSvgBlock(source: string, el: HTMLElement, o: RenderBlockOptions): "image" | "held" | "error" {
   el.empty();
+  // Das Zeichen, das den Text in der Notiz Text bleiben lässt (`quiet-marks`), gehört nicht ins Bild: geprüft und gezeichnet wird der Text ohne es.
+  const text = unquietMarks(source);
   const wrap = el.createDiv({ cls: "svg-studio-block" });
   const win = el.ownerDocument.defaultView ?? window;
   /** Der Block nach einem Klick auf „Anzeigen“: ohne erneute Prüfung von Marke und Notausschalter, aber mit dem vollen Weg (Marke, Bereiniger, Bild). */
   const again = (): void => { renderSvgBlock(source, el, { ...o, forced: true }); };
   // Statt des Bildes ein Platzhalter mit einem Knopf: nach einer Absturzmarke oder bei ausgeschaltetem Notausschalter. Der Bereiniger läuft dann gar nicht erst: er ist selbst
   // ein Teil des Zeichnens, das hängen kann (verschachtelte Selektoren im DOMParser).
-  const hold = (text: string, button: string, before: () => void): "held" => {
+  const hold = (why: string, button: string, before: () => void): "held" => {
     const box = wrap.createDiv({ cls: "svg-studio-held" });
-    box.createEl("p", { text });
+    box.createEl("p", { text: why });
     textButton(box, "svg-studio-show", button, () => { before(); again(); });
     iconButton(wrap, "svg-studio-edit", "pencil", o.t("block.edit"), o.onEdit);
     return "held";
   };
   if (o.forced !== true) {
-    if (o.marks?.isMarked(source) === true) return hold(o.t("block.blocked"), o.t("block.showAnyway"), () => { o.marks?.clear(source); });
+    if (o.marks?.isMarked(text) === true) return hold(o.t("block.blocked"), o.t("block.showAnyway"), () => { o.marks?.clear(text); });
     if (o.autoShow !== undefined && !o.autoShow()) return hold(o.t("block.manual"), o.t("block.show"), () => undefined);
   }
   // Die Marke steht VOR dem Bereiniger und vor der `src` des Bildes: beides kann den Hauptthread blockieren, und eine danach gesetzte Marke käme zu spät.
-  const ticket = o.marks?.begin(source, win);
+  const ticket = o.marks?.begin(text, win);
   if (ticket !== undefined) o.onDispose?.(() => { ticket.abort(); });
-  const checked = o.guard(source);
+  const checked = o.guard(text);
   if (checked.ok) {
     // Nahe der Kostengrenze erst nach einem Klick (der Kostenwert ist erst nach dem Bereiniger bekannt); die Marke fällt wieder, es wurde nichts gezeichnet.
     // Eine Freigabe im Panel oder in einem anderen Block mit demselben Text gilt auch hier (gleicher Zustand im Wächter).
-    if (o.forced !== true && o.marks?.released(source) !== true && checked.cost >= (o.clickCost ?? CLICK_COST)) {
+    if (o.forced !== true && o.marks?.released(text) !== true && checked.cost >= (o.clickCost ?? CLICK_COST)) {
       ticket?.abort();
-      return hold(o.t("block.costly", Math.round((checked.cost / COST_LIMIT) * 100)), o.t("block.show"), () => { o.marks?.release(source); });
+      return hold(o.t("block.costly", Math.round((checked.cost / COST_LIMIT) * 100)), o.t("block.show"), () => { o.marks?.release(text); });
     }
     const title = checked.svg.querySelector(":scope > title")?.textContent?.trim();
     const alt = title !== undefined && title !== "" ? title : o.t("block.alt");
@@ -107,7 +110,7 @@ export function renderSvgBlock(source: string, el: HTMLElement, o: RenderBlockOp
     img.addEventListener("load", () => { ticket?.settle(); });
     img.addEventListener("error", () => { ticket?.abort(); });
     // Der Bereiniger hat ein führendes BOM abgetrennt (`bom`) und genau den Text ohne BOM geprüft: gezeichnet wird derselbe Text, nicht die Quelle mit BOM.
-    img.setAttribute("src", binaryToDataUrl(new TextEncoder().encode(checked.bom === true ? source.slice(1) : source), "svg"));
+    img.setAttribute("src", binaryToDataUrl(new TextEncoder().encode(checked.bom === true ? text.slice(1) : text), "svg"));
     iconButton(wrap, "svg-studio-edit", "pencil", o.t("block.edit"), o.onEdit);
     return "image";
   }
@@ -116,7 +119,7 @@ export function renderSvgBlock(source: string, el: HTMLElement, o: RenderBlockOp
   const box = wrap.createDiv({ cls: "svg-studio-error" });
   box.createEl("p", { cls: "svg-studio-error-head", text: o.t("block.rejected") });
   const list = box.createEl("ul");
-  for (const p of distinctGuardProblems(checked.problems)) list.createEl("li", { text: guardProblemText(p, o.t) });
+  for (const p of distinctGuardProblems(checked.problems)) list.createEl("li", { text: quietMarks(guardProblemText(p, o.t)) });
   const row = box.createDiv({ cls: "svg-studio-error-actions" });
   textButton(row, "svg-studio-repair mod-cta", o.t("block.repair"), o.onRepair);
   textButton(row, "svg-studio-edit-text", o.t("block.editShort"), o.onEdit);

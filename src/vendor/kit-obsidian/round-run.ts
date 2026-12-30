@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.169.0, src/obsidian/round-run.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.172.0, src/obsidian/round-run.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /** The run of a prompt panel with rounds: create or refine (and repair) over a `FormatAdapter`, with the retry on an invalid answer,
  *  the check against the model's context and the mapping of failures to the panel host. The result is a new round (`review-rounds`).
  *  Sampling, model and endpoint are set on the connection; prompts, checks and every sentence come from the caller.
@@ -17,6 +17,7 @@ import { activeRound } from "../kit/rounds";
 import { askFor, LlmAskError } from "./llm-ask";
 import type { LlmConnection } from "./llm-connection";
 import { isManagerErrorCode, noEndpointText, resolveLlmConnectionStrings } from "./llm-connection-strings";
+import { transportErrorSentence } from "./transport-error-texts";
 
 /** The first request plus at most this many retries. */
 export const ROUND_MAX_RETRIES = 2;
@@ -97,6 +98,7 @@ function asking<S, E, F, Rule extends string, P extends RoundProblem>(call: Host
 
 function failedRun<S, E, F, Rule extends string, P extends RoundProblem>(e: unknown, call: HostRunCall<S>, d: RoundRunDeps<E, F, Rule, P>): HostRunResult<S> {
   if (call.signal.aborted) return { ok: false, kind: "aborted" };
+  const shown = (detail: string): string => transportErrorSentence(detail, d.strings.lang) ?? detail;
   if (e instanceof LlmAskError) {
     if (e.kind === "aborted") return { ok: false, kind: "aborted" };
     if (e.kind === "no-endpoint") {
@@ -104,9 +106,9 @@ function failedRun<S, E, F, Rule extends string, P extends RoundProblem>(e: unkn
       const detail = manager ? noEndpointText(resolveLlmConnectionStrings({ lang: d.strings.lang }), { kind: "manager" }, e.detail) : d.strings.noEndpoint(e.detail);
       return { ok: false, kind: "no-endpoint", detail };
     }
-    return error(d.strings.error(e.detail));
+    return error(d.strings.error(shown(e.detail)));
   }
-  return error(d.strings.error(errorMessage(e)));
+  return error(d.strings.error(shown(errorMessage(e))));
 }
 
 /** The answer stayed invalid. Cut off means a budget, not the model; the raw text stays in the answer area. */

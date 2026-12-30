@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.169.0, src/apps/svg-studio/core/format.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.172.0, src/apps/svg-studio/core/format.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Formatierer: Werte, die nur beim ersten Erzeugen oder beim Öffnen gesetzt werden. Pure.
 // Wie `changes.ts` rührt jede Funktion nur die betroffenen Spannen an; alles andere bleibt byte-gleich.
 import { applySpans, attrAppendSpan, type TextSpan } from "./changes";
@@ -8,6 +8,8 @@ import { scanElements, type ScanIssue } from "./elements";
  * Vergibt `<tag>-<n>` an Elemente ohne `id` (n zählt je Tag, belegte ids und Schlüssel werden übersprungen).
  * NUR für das erste Erzeugen: danach sind ids stabil und werden nie umnummeriert.
  * Wurzel, `style`, `title` und `desc` (feste Schlüssel) bekommen keine.
+ * Ein Name, den der Text nur nennt (`url(#…)`, `href`, ein Selektor im Stilblatt, `begin="rect-1.click"`), gilt als belegt: das neu benannte Element sähe sonst anders aus.
+ * Nicht erfasst sind Selektoren auf Namensanfänge (`[id^=…]`, `:not([id])`) und verschlüsselte Schreibweisen.
  * Hat der Text Syntax-Befunde (etwa ein unquotiertes `id=x`, das nicht in `attrs` steht), bleibt er unverändert und die
  * Befunde stehen in `issues`: sonst würde ein zweites `id` danebengesetzt.
  */
@@ -22,6 +24,7 @@ export function assignMissingIds(text: string): { text: string; assigned: string
     taken.add(e.key);
     if (e.id !== null) taken.add(e.id);
   }
+  for (const word of text.match(/[\w-]+/g) ?? []) taken.add(word);
   const counters = new Map<string, number>();
   const assigned: string[] = [];
   const spans: TextSpan[] = [];

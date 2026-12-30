@@ -1,7 +1,7 @@
-// vendored from obsidian-kit@0.169.0, src/apps/svg-studio/obsidian/app.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.172.0, src/apps/svg-studio/obsidian/app.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /** Der Ablauf von SVG Studio: Einstellungen, Verbindung, Panel, Befehle, Codeblock, Einbettungsknopf und CLI (früher die Plugin-Klasse in `main.ts`). */
 import { MarkdownRenderChild, MarkdownView, Notice, TFile, type App, type Plugin } from "obsidian";
-import { DEFAULT_SETTINGS, loadSettings, type SvgStudioSettings } from "../core/settings";
+import { DEFAULT_SETTINGS, FUNCTION_IMAGE, loadSettings, type SvgStudioSettings } from "../core/settings";
 import { getLang, t } from "../strings";
 import type { SvgSession } from "../core/session";
 import { createPromptImages, type PromptImages } from "../../../kit-obsidian/prompt-images";
@@ -15,10 +15,10 @@ import { exportSvgImage, type ImageFormat } from "./export-image";
 import { exportSvgPdf } from "./export-pdf";
 import { BLOCK_LANG, fileTarget, registerFileMenu, targetFromContext } from "./entry";
 import { mermaidAt, mermaidToDraft } from "./mermaid";
-import { runSvgPrompt } from "./panel/run";
+import { runSvgPrompt, type SvgRunDeps } from "./panel/run";
 import { freshSession } from "./panel/slots";
 import { SvgStudioView } from "./panel/view";
-import { readTargetText } from "../../../kit-obsidian/panel-accept";
+import { readTargetText, type BlockTarget, anchorTarget } from "../../../kit-obsidian/panel-accept";
 import { renderSvgBlock, VIEW_TYPE_SVG_STUDIO } from "./render-block";
 import { createRenderGuard, type RenderGuard } from "../../../kit/render-guard";
 import { createMarkStore, openMarkStore, type MarkStore } from "../../../kit/render-mark-store";
@@ -29,6 +29,7 @@ import { onLevelFor, thinkingFor, withThinkingLevel, type ThinkingLevel } from "
 import { onEndpointManagerChanged } from "../../../kit-obsidian/endpoint-source";
 import { fetchEndpointContext } from "../../../kit-obsidian/backend-probe";
 import { effectiveContext } from "../../../kit/model-context";
+import { withFunctionModel, type FunctionModelConnection } from "../../../kit-obsidian/function-model-connection";
 import { createLlmConnection, type LlmConnection } from "../../../kit-obsidian/llm-connection";
 import { createPromptPanelHost, type PromptPanelHost } from "../../../kit-obsidian/prompt-panel-host";
 import { obsidianWritePorts } from "../../../kit-obsidian/write-ports";
@@ -50,11 +51,12 @@ export class SvgStudioApp {
   private contextMemo = new Map<string, { at: number; limit: number | null }>();
 
   /** Der Kontext des Modells, das die nächste Anfrage nutzt (Token), `null` wenn der Endpunkt ihn nicht nennt oder nichts aufgelöst ist. Wirft nicht (Gesamtreview Befund 9). */
-  async modelContextLimit(): Promise<number | null> {
+  async modelContextLimit(image = false): Promise<number | null> {
     try {
-      const r = await this.llm.resolve();
+      const llm = image ? this.imageLlm() : this.llm;
+      const r = await llm.resolve();
       const url = r.config?.url;
-      const model = this.llm.modelInUse() || r.model;
+      const model = image ? await this.vision().modelName() : llm.modelInUse() || r.model;
       if (url === undefined || model === "") return null;
       const key = `${url}\n${model}`;
       const hit = this.contextMemo.get(key);
@@ -72,6 +74,8 @@ export class SvgStudioApp {
   private images!: PromptImages;
   /** Zweite Verbindung mit der Fähigkeit „vision“, erst beim ersten Bild gebaut. */
   private visionLlm: LlmConnection | null = null;
+  /** Dieselbe Verbindung mit dem eigenen Modell für Läufe mit Bild. */
+  private visionRun: FunctionModelConnection | null = null;
 
   constructor(private readonly plugin: Plugin) {
     this.app = plugin.app;
@@ -80,8 +84,14 @@ export class SvgStudioApp {
   /** Die gemerkte Auflösung verwerfen und neu auflösen: erst danach nennt die Modellzeile eines offenen Panels das richtige Modell. */
   private reconnectModel(): void {
     this.llm.invalidate();
-    this.visionLlm?.invalidate();
+    this.reconnectImages();
     void this.llm.resolve().catch(() => undefined).then(() => { for (const v of this.panels()) v.reloadModels(); });
+  }
+
+  private reconnectImages(): void {
+    this.visionLlm?.invalidate();
+    // Neu auflösen meldet der Zeile „Modell für Läufe mit Bild“ in einer offenen Einstellungsseite den Wechsel.
+    void this.visionLlm?.resolve().catch(() => undefined);
   }
 
   /** data.json kam von außen (Sync): derselbe Prüfweg wie beim Start; abhängige Zustände und der Einstellungs-Tab ziehen nach. */
@@ -109,6 +119,8 @@ export class SvgStudioApp {
         if (patch.endpoints !== undefined) this.settings.llm.endpoints = patch.endpoints;
         if (patch.choice !== undefined) this.settings.llm.choice = patch.choice;
         if (patch.request !== undefined) this.settings.llm.request = patch.request;
+        // Die Verbindung für Bilder merkt sich ihren Endpunkt selbst: ohne das ginge ein Bild nach dem Wechsel noch an den alten.
+        if (capability === "chat" && (patch.endpoints !== undefined || patch.choice !== undefined)) this.reconnectImages();
         // Modell, Endpunkt oder Denkstufe haben sich geändert (auch im Einstellungen-Tab): die Modellzeile des Panels zieht nach.
         this.refreshPanels();
         return this.saveSettings();
@@ -116,9 +128,23 @@ export class SvgStudioApp {
     });
   }
 
-  private vision(): LlmConnection {
+  imageLlm(): LlmConnection {
     this.visionLlm ??= this.connect("vision");
     return this.visionLlm;
+  }
+
+  private vision(): FunctionModelConnection {
+    this.visionRun ??= withFunctionModel(this.imageLlm(), FUNCTION_IMAGE, () => this.settings.llm.functions);
+    return this.visionRun;
+  }
+
+  /** Was ein Lauf braucht, ohne die Bilder: das Fenster und die Knöpfe unter dem Bild nutzen dasselbe. */
+  private runDeps(): SvgRunDeps {
+    return {
+      llm: this.llm, vision: () => this.vision(), readTargetText: (target) => readTargetText(this.app, target, BLOCK_LANG),
+      contextLimit: () => this.modelContextLimit(), imageContextLimit: () => this.modelContextLimit(true),
+      background: () => this.settings.svgBackground, styleHints: () => this.settings.styleHints,
+    };
   }
 
   /** Aufrufort: `mountSvgStudio` aus `onload`; die Sprache ist dann gesetzt. */
@@ -143,7 +169,7 @@ export class SvgStudioApp {
       statusBar: () => this.settings.showStatusBar,
       lang: getLang(),
       fresh: freshSession,
-      run: this.history.wrapRun<SvgSession>((call) => runSvgPrompt(call, { llm: this.llm, readTargetText: (target) => readTargetText(this.app, target, BLOCK_LANG), contextLimit: () => this.modelContextLimit(), background: () => this.settings.svgBackground, styleHints: () => this.settings.styleHints, images: () => this.images.dataUrls(), vision: () => this.vision() })),
+      run: this.history.wrapRun<SvgSession>((call) => runSvgPrompt(call, { ...this.runDeps(), images: () => this.images.dataUrls() })),
       model: () => this.modelName(),
     });
     // Der Manager kommt, geht oder wechselt den Endpunkt: frisch auflösen, die Modellzeile eines offenen Panels lädt ihre Liste neu.
@@ -159,17 +185,17 @@ export class SvgStudioApp {
       thinking: {
         family: () => this.llm.source().family,
         backend: () => this.llm.source().backend,
-        current: () => thinkingFor(this.settings.llm.request, "transform"),
+        current: () => thinkingFor(this.settings.llm.request, "transform", this.llm.thinkingContext()),
         onLevel: () => onLevelFor(this.settings.llm.request, "transform"),
         levelPicker: () => this.settings.llm.request.levelPickerInChat,
         // Dieselbe Schreibregel wie die Einstellungen (Kit `withThinkingLevel`).
         setLevel: async (level: ThinkingLevel) => {
-          this.settings.llm.request = withThinkingLevel(this.settings.llm.request, "transform", level);
+          this.settings.llm.request = withThinkingLevel(this.settings.llm.request, "transform", level, this.llm.thinkingContext());
           await this.saveSettings();
           this.refreshPanels();
         },
       },
-      thinkingOn: () => thinkingFor(this.settings.llm.request, "transform") !== "off",
+      thinkingOn: () => thinkingFor(this.settings.llm.request, "transform", this.llm.thinkingContext()) !== "off",
       // Die letzte Stellung bleibt gespeichert (Spec § 7.3); sie betrifft nur die Vorschau.
       background: { get: () => this.settings.background, set: (s) => { this.settings.background = s; void this.saveSettings(); } },
       svgBackground: { get: () => this.settings.svgBackground, set: (v) => { this.settings.svgBackground = v; void this.saveSettings(); } },
@@ -178,10 +204,7 @@ export class SvgStudioApp {
       picture: {
         app: this.app,
         draft: () => this.host.live().draft,
-        run: {
-          llm: this.llm, vision: () => this.vision(), readTargetText: (target) => readTargetText(this.app, target, BLOCK_LANG), contextLimit: () => this.modelContextLimit(),
-          background: () => this.settings.svgBackground, styleHints: () => this.settings.styleHints,
-        },
+        run: this.runDeps(),
       },
       renderGuard: this.renderGuard,
       contextLimit: () => this.modelContextLimit(),
@@ -267,7 +290,8 @@ export class SvgStudioApp {
         const info = ctx.getSectionInfo(el);
         if (info === null) return null;
         // Die Abschnitt-Zeilen sind die des Zauns (open bis close).
-        return { kind: "block", path: ctx.sourcePath, lineStart: info.lineStart, lineEnd: info.lineEnd, label: `${ctx.sourcePath}:${String(info.lineStart + 1)}`, body: source };
+        const block: BlockTarget = { kind: "block", path: ctx.sourcePath, lineStart: info.lineStart, lineEnd: info.lineEnd, label: `${ctx.sourcePath}:${String(info.lineStart + 1)}`, body: source, seen: info.text };
+        return block;
       };
       const open = (): void => {
         const tg = target();
@@ -352,6 +376,14 @@ export class SvgStudioApp {
   /** Das Panel öffnen (Kit `openSidebarView`: vorhandenes Blatt oder neues in der rechten Seitenleiste, ohne Seitenleisten-Blatt ein Tab); mit `target` zuerst das Ziel anbieten. Das Angebot geht direkt an den Halter, auch wenn die Ansicht zu ist:
    *  ohne offene Runden gilt es sofort, sonst bleibt das alte Ziel festgehalten und das neue wartet auf „Verwerfen“. */
   async openPanel(target?: Target): Promise<void> {
+    if (target?.kind === "block") {
+      const placed = await anchorTarget(obsidianWritePorts(this.app), target);
+      if (placed === null) {
+        new Notice(t("notice.noTarget"));
+        return;
+      }
+      target = placed;
+    }
     if (target !== undefined) this.host.offer(target);
     await openSidebarView(this.app.workspace, VIEW_TYPE_SVG_STUDIO);
   }

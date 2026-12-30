@@ -62,15 +62,21 @@ To change an SVG later, put the cursor in an `svg-studio` block or on an embedde
 
 ### {n} element(s) have no name (id). Changing needs a name on every element.
 
-**Cause:** Changes are anchored to the `id` of each element, and an SVG from another tool often has none.
+**Cause:** Changes are anchored to the `id` of each element, and an SVG from another tool often has none. A change request normally adds the missing names by itself, as a round of its own; this message appears when they cannot be added, for example because the SVG has a syntax error.
 
-**Fix:** Press **Assign names**. No model is involved; you see the change as a round and apply it.
+**Fix:** Press **Assign names** (no model is involved; you see the change as a round and apply it) or **Repair** if the SVG is broken.
 
 ### Nothing was written (Block changed / The target changed while applying / The note is in reading view)
 
 **Cause:** SVG Studio writes only if the text it would change is still the text the round started from. A hand edit in the meantime, a block that moved, or a note in reading view stops it before anything is written.
 
 **Fix:** Read the line in the notice, switch the note to editing if it says reading view, then press **Apply** again. Rounds you have not applied stay in the panel.
+
+### SVG Studio has not started, because its settings file cannot be read.
+
+**Cause:** `data.json` in the plugin folder is damaged, half written or empty, for example after a sync conflict or a full disk. The plugin does not run with default settings in that case.
+
+**Fix:** Restore the file from a backup or from the version history of Obsidian Sync; the plugin then starts by itself. Or choose **Start over with default settings** in the notice (the command **SVG Studio: Check settings file** shows it again). The damaged file is kept as `data-unreadable-….json` in the plugin folder; it can contain keys or tokens, so delete it when you no longer need it.
 
 ## Getting help
 

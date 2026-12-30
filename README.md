@@ -16,7 +16,7 @@ A language model writes the SVG; SVG Studio keeps it exact. The SVG itself is th
 
 <img src="https://raw.githubusercontent.com/johannes-kaindl/svg-studio/main/docs/images/create.png" width="820" alt="The SVG Studio panel after a prompt: a floor plan appears as a preview with its measurements, ready to apply or discard.">
 
-- **Refine in rounds** — each answer is a round; every changed element is a card you accept or reject on its own, with a comment that goes to the model with your next request.
+- **Refine in rounds** — each answer is a round; every changed element is a card you accept or reject on its own, with a comment that goes to the model with your next request. If elements have no `id` yet, changing adds the names first, as a round of its own.
 
 <img src="https://raw.githubusercontent.com/johannes-kaindl/svg-studio/main/docs/images/review.png" width="820" alt="Three proposed changes as cards with the old value struck through and the new one next to it; two are accepted, one rejected, and the preview shows the result.">
 
@@ -39,7 +39,7 @@ A language model writes the SVG; SVG Studio keeps it exact. The SVG itself is th
 ## Requirements
 
 - **Obsidian 1.16.2+** (desktop and mobile).
-- **A language model**: an OpenAI-compatible endpoint (for example a local server) set up in the plugin [LLM Endpoint Manager](https://github.com/johannes-kaindl/llm-endpoint-manager) or in this plugin's own settings. Small models work, larger ones are more reliable; the panel shows measured results for models that were tested. An endpoint key is sent only over `https`, to this computer, or, for a plain `http` address on another device (such as a server in your home network), after you switch on *Allow unencrypted in the home network* for that endpoint, either in LLM Endpoint Manager or in this plugin's own endpoint list.
+- **A language model**: an OpenAI-compatible endpoint (for example a local server) set up in the plugin [LLM Endpoint Manager](https://github.com/johannes-kaindl/llm-endpoint-manager) or in this plugin's own settings. Small models work, larger ones are more reliable; the panel shows measured results for models that were tested. An endpoint key is sent only over `https`, to this computer, or, for a plain `http` address on another device (such as a server in your home network), after you switch on *Allow unencrypted in the home network* for that endpoint, either in LLM Endpoint Manager or in this plugin's own endpoint list. A key belongs to the server it was entered for; after you change the address to another server, the row offers **Use it here too**.
 
 ## Install
 
@@ -81,7 +81,8 @@ To change an SVG later, put the cursor in an `svg-studio` block or on an embedde
 | Style requirements | Colours, stroke widths, font. Added to create and change requests only when filled in. | empty |
 | Background in new images | White puts a white area into every new image; it is part of the SVG. | None |
 | Request history | How many requests to keep, and in which folder. | off |
-| Language model | Endpoint, model and request settings (from LLM Endpoint Manager, if installed). | — |
+| Language model | Endpoint, model and request settings (from LLM Endpoint Manager, if installed; with its model profiles, the profile of a model fills what you leave open here). | — |
+| Model for runs with an image | A model that reads images, for requests with a photo, a sketch or a picture check. It applies only at the endpoint chosen above. | Same as above |
 
 ## Command line
 

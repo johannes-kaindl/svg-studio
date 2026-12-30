@@ -1,10 +1,15 @@
-// vendored from obsidian-kit@0.169.0, src/obsidian/insert-at-cursor.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.172.0, src/obsidian/insert-at-cursor.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Einfügen am Cursor, ohne Nutzerinhalt zu zerstören. Aus `panel-accept` herausgezogen (kuro-gamification „Statusblock einfügen“): wer nur einfügt, vendort dieses Modul und nicht das Übernehmen
 // samt Schnappschüssen, Prüfdialog und Notiz-Anlegen. `panel-accept` exportiert alles weiter; die Texte stehen hier und `ACCEPT_STRINGS_*` übernimmt sie.
+// `insertAtCursor` schreibt sofort und passt nur, solange seit dem Klick nichts gewartet wurde; nach jedem `await` gehört `insertIntoNote` hierher (wartet Laden und Sichern ab, sichert danach).
 
-import { getFrontMatterInfo, type MarkdownView } from "obsidian";
+import { getFrontMatterInfo, type Editor, type EditorPosition, type MarkdownView, type TFile } from "obsidian";
+import type { WritePorts } from "../kit/block-writer";
+import { KEEP_LISTS } from "../kit/editor-write";
+import type { EditFailure } from "../kit/note-edit";
 import { findFenceAt, findNestedFenceAt } from "../kit/fences";
 import { detectEol } from "../kit/text-window";
+import { writeInView, type ViewChange } from "./write-in-view";
 
 /** Wo `insertAtCursor` den Text hingesetzt hat. */
 export type InsertWhere = "after-block-at-selection" | "after-block-at-cursor" | "after-frontmatter" | "after-selection" | "at-cursor";
@@ -85,14 +90,14 @@ export function insertAtCursor(view: Pick<MarkdownView, "editor">, text: string,
   const eol = detectEol(value);
   const fmEnd = frontmatterCloseLine(value);
   if (fmEnd !== null && anchor.line <= fmEnd) {
-    editor.replaceRange(`${eol}${text.replace(/\r?\n/g, eol)}`, { line: fmEnd, ch: (lines[fmEnd] ?? "").length });
+    editor.replaceRange(`${eol}${text.replace(/\r?\n/g, eol)}`, { line: fmEnd, ch: (lines[fmEnd] ?? "").length }, undefined, KEEP_LISTS);
     return "after-frontmatter";
   }
   const fence = findFenceAt(value, anchor.line);
   if (!fence && findNestedFenceAt(value, anchor.line)) throw new NestedFenceError(selected);
   if (fence) {
     if (!fence.closed) throw new UnclosedFenceError(selected);
-    editor.replaceRange(`${eol}${text.replace(/\r?\n/g, eol)}`, { line: fence.closeLine, ch: (lines[fence.closeLine] ?? "").length });
+    editor.replaceRange(`${eol}${text.replace(/\r?\n/g, eol)}`, { line: fence.closeLine, ch: (lines[fence.closeLine] ?? "").length }, undefined, KEEP_LISTS);
     return selected ? "after-block-at-selection" : "after-block-at-cursor";
   }
   // Mitten in einer Zeile, die als Ganzes gelesen wird (Tabellenzeile, Zeile eines Zitats oder Callouts, Zeile einer nie geschlossenen `---`-Kopfzeile), fügt der Text am Zeilenende ein:
@@ -100,13 +105,40 @@ export function insertAtCursor(view: Pick<MarkdownView, "editor">, text: string,
   const at = opts?.inline !== true && splitsWholeLine(lines, anchor, fmEnd === null) ? { line: anchor.line, ch: (lines[anchor.line] ?? "").length } : anchor;
   const fitted = text.replace(/\r?\n/g, eol);
   if (selected) {
-    editor.replaceRange(fitted, at);
+    editor.replaceRange(fitted, at, undefined, KEEP_LISTS);
     return "after-selection";
   }
   // Nicht `replaceSelection`: bei mehreren Cursorn fügt CodeMirror an jedem ein, an den Nebencursorn ohne die Prüfungen oben (gemessen in Obsidian 1.15.1, `pilot/insert-cursor.ts`:
   // zwei Cursor, zweimal der Block, einer davon mitten in einem Zaun). `replaceRange` am Hauptcursor fügt genau einmal ein, bei einem Cursor wie vorher.
-  editor.replaceRange(fitted, at);
+  editor.replaceRange(fitted, at, undefined, KEEP_LISTS);
   return "at-cursor";
+}
+
+/** `switched`: in der Ansicht steht nicht mehr diese Notiz zum Bearbeiten. `error`: bei `busy` nennt `error.message` die Notiz. In beiden Fällen ist nichts geschrieben.
+ *  `before` und `after` sind der Notiztext vor und nach dem Einfügen (LF). `persisted`: Das Eingefügte steht auf der Platte (`pure/edit-confirmed`). */
+export type InsertResult =
+  | { kind: "inserted"; where: InsertWhere; before: string; after: string; persisted: boolean }
+  | { kind: "switched" }
+  | { kind: "error"; reason: EditFailure; error: unknown };
+
+/** `insertAtCursor` für die Zeit nach einem `await`: wartet, bis Obsidian `file` geladen und gesichert hat, fügt in genau dieser Ansicht an ihrer Schreibmarke ein und sichert sofort.
+ *  Ein Zaun, der das Einfügen verbietet, wirft wie dort (`fenceRefusal`). `text` darf erst aus der Stelle entstehen (`text(editor)`, im selben Zug wie das Schreiben). */
+export async function insertIntoNote(
+  ports: WritePorts, view: Pick<MarkdownView, "editor" | "file" | "getMode">, file: TFile, text: string | ((editor: Editor) => string), opts?: { inline?: boolean },
+): Promise<InsertResult> {
+  const r = await writeInView<InsertWhere>(ports, view, file, (editor) => {
+    let change: ViewChange | null = null;
+    const where = insertAtCursor({
+      editor: {
+        getValue: () => editor.getValue(),
+        somethingSelected: () => editor.somethingSelected(),
+        getCursor: (which?: "from" | "to" | "head" | "anchor") => editor.getCursor(which),
+        replaceRange: (piece: string, from: EditorPosition) => { change = { text: piece, from }; },
+      } as unknown as Editor,
+    }, typeof text === "string" ? text : text(editor), opts);
+    return { outcome: where, change };
+  });
+  return r.kind === "done" ? { kind: "inserted", where: r.outcome, before: r.before, after: r.after, persisted: r.persisted } : r;
 }
 
 /** Steht die Marke mitten in einer Zeile, die ein Einschub zerrisse: eine Tabellenzeile (`|`), eine Zeile in Zitat oder Callout (`>`), oder eine Zeile der Kopfzeile einer Notiz, die mit `---`

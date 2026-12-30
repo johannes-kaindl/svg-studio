@@ -1,5 +1,6 @@
-// vendored from obsidian-kit@0.169.0, src/apps/svg-studio/obsidian/cli-target.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.172.0, src/apps/svg-studio/obsidian/cli-target.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Das Ziel eines CLI-Befehls: eine `.svg`-Datei oder mit `block=<n>` der n-te ```svg-studio-Block einer Notiz (ab 1 gezählt).
+import { unquietMarks } from "../../../kit/quiet-marks";
 import { cliTargetFile, type CliCall } from "../../../kit-obsidian/cli-actions";
 import type { TFile } from "obsidian";
 import { listFences } from "../../../kit/fences";
@@ -32,9 +33,10 @@ export async function svgSource(call: CliCall): Promise<SvgSource> {
     if (text === null) throw new CliActionError("failed", `${file.path} cannot be read`);
     return { file, target, text, label: file.path };
   }
-  const blocks = listFences(await call.app.vault.read(file)).filter((f) => f.lang === BLOCK_LANG && f.closed);
+  const note = await call.app.vault.read(file);
+  const blocks = listFences(note).filter((f) => f.lang === BLOCK_LANG && f.closed);
   const hit = blocks[block - 1];
   if (hit === undefined) throw new CliActionError("not-found", `${file.path} has ${blocks.length} svg-studio block(s), there is no block ${block}`);
-  const target = { kind: "block" as const, path: file.path, lineStart: hit.openLine, lineEnd: hit.closeLine, label: `${file.basename}:${String(hit.openLine + 1)}`, body: hit.body };
-  return { file, target, text: hit.body, label: `block ${block} of ${file.path}` };
+  const target = { kind: "block" as const, path: file.path, lineStart: hit.openLine, lineEnd: hit.closeLine, label: `${file.basename}:${String(hit.openLine + 1)}`, body: hit.body, seen: note };
+  return { file, target, text: unquietMarks(hit.body), label: `block ${block} of ${file.path}` };
 }

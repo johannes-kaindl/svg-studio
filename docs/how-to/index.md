@@ -23,7 +23,7 @@ Every round the model makes is a list of cards, one per changed element, each ma
 
 ## Repair an SVG from another tool
 
-Open the file or block in the panel. If the SVG carries editor data (for example from Inkscape), the panel offers **Remove editor data**; if it has elements without an id, **Assign names**. Both work without a model and show the result as a round before anything is written. **Repair** asks the model to fix an SVG the sanitizer rejects; you check that result as a round too.
+Open the file or block in the panel. A change request on an SVG with unnamed elements adds the names first by itself. If the SVG carries editor data (for example from Inkscape), the panel offers **Remove editor data**; if it has elements without an id, **Assign names**. Both work without a model and show the result as a round before anything is written. **Repair** asks the model to fix an SVG the sanitizer rejects; you check that result as a round too.
 
 ## Decide where a new SVG goes
 
@@ -39,7 +39,7 @@ The model row at the top of the panel lists the models of your endpoints. The th
 
 ## Start from a picture
 
-Under the instruction field, **Add image** takes a photo or screenshot and **Draw sketch** opens a drawing surface; the picture is sent with your instruction. With an SVG open, **Draw over this picture** lets you mark changes on it and **Check picture and improve** asks the model to fix visible mistakes. All of this needs a model that reads images.
+Under the instruction field, **Add image** takes a photo or screenshot and **Draw sketch** opens a drawing surface; the picture is sent with your instruction. With an SVG open, **Draw over this picture** lets you mark changes on it and **Check picture and improve** asks the model to fix visible mistakes. All of this needs a model that reads images. If your text model cannot, pick one under **Model for runs with an image** in the settings.
 
 ## Turn a Mermaid diagram into an SVG
 

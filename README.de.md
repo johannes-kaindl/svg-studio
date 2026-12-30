@@ -16,7 +16,7 @@ Ein Sprachmodell schreibt das SVG, SVG Studio hält es exakt. Das SVG selbst ist
 
 <img src="https://raw.githubusercontent.com/johannes-kaindl/svg-studio/main/docs/images/create.png" width="820" alt="Das SVG-Studio-Panel nach einem Prompt: Ein Grundriss erscheint als Vorschau mit seinen Maßen, bereit zum Übernehmen oder Verwerfen.">
 
-- **In Runden verbessern** — jede Antwort ist eine Runde; jedes geänderte Element ist eine Karte, die du einzeln annimmst oder ablehnst, mit Kommentar, der bei deiner nächsten Anfrage zum Modell geht.
+- **In Runden verbessern** — jede Antwort ist eine Runde; jedes geänderte Element ist eine Karte, die du einzeln annimmst oder ablehnst, mit Kommentar, der bei deiner nächsten Anfrage zum Modell geht. Haben Elemente noch keine `id`, ergänzt das Ändern die Namen zuerst, als eigene Runde.
 
 <img src="https://raw.githubusercontent.com/johannes-kaindl/svg-studio/main/docs/images/review.png" width="820" alt="Drei vorgeschlagene Änderungen als Karten mit durchgestrichenem altem und daneben neuem Wert; zwei sind angenommen, eine abgelehnt, die Vorschau zeigt das Ergebnis.">
 
@@ -39,7 +39,7 @@ Ein Sprachmodell schreibt das SVG, SVG Studio hält es exakt. Das SVG selbst ist
 ## Voraussetzungen
 
 - **Obsidian 1.16.2+** (Desktop und Mobil).
-- **Ein Sprachmodell**: ein OpenAI-kompatibler Endpunkt (etwa ein lokaler Server), eingerichtet im Plugin [LLM Endpoint Manager](https://github.com/johannes-kaindl/llm-endpoint-manager) oder in den Einstellungen dieses Plugins. Kleine Modelle funktionieren, größere sind verlässlicher; das Panel zeigt gemessene Ergebnisse für Modelle, die getestet wurden. Ein Endpunkt-Schlüssel wird nur über `https`, an diesen Rechner oder, bei einer reinen `http`-Adresse auf einem anderen Gerät (etwa einem Server im Heimnetz), erst gesendet, wenn du für diesen Endpunkt *Unverschlüsselt im Heimnetz erlauben* einschaltest, im LLM Endpoint Manager oder in der eigenen Endpunktliste dieses Plugins.
+- **Ein Sprachmodell**: ein OpenAI-kompatibler Endpunkt (etwa ein lokaler Server), eingerichtet im Plugin [LLM Endpoint Manager](https://github.com/johannes-kaindl/llm-endpoint-manager) oder in den Einstellungen dieses Plugins. Kleine Modelle funktionieren, größere sind verlässlicher; das Panel zeigt gemessene Ergebnisse für Modelle, die getestet wurden. Ein Endpunkt-Schlüssel wird nur über `https`, an diesen Rechner oder, bei einer reinen `http`-Adresse auf einem anderen Gerät (etwa einem Server im Heimnetz), erst gesendet, wenn du für diesen Endpunkt *Unverschlüsselt im Heimnetz erlauben* einschaltest, im LLM Endpoint Manager oder in der eigenen Endpunktliste dieses Plugins. Ein Schlüssel gehört zu dem Server, für den er eingegeben wurde; änderst du die Adresse auf einen anderen Server, bietet die Zeile **Hier auch verwenden** an.
 
 ## Installation
 
@@ -81,7 +81,8 @@ Um ein SVG später zu ändern, setze den Cursor in einen `svg-studio`-Block oder
 | Stilvorgaben | Farben, Strichstärken, Schrift. Werden beim Erzeugen und Ändern nur mitgeschickt, wenn hier etwas steht. | leer |
 | Hintergrund in neuen Bildern | „Weiß“ setzt eine weiße Fläche in jedes neue Bild; sie ist Teil des SVG. | Ohne |
 | Auftrags-Verlauf | Wie viele Aufträge aufbewahrt werden und in welchem Ordner. | aus |
-| Sprachmodell | Endpunkt, Modell und Anfrageeinstellungen (aus LLM Endpoint Manager, wenn installiert). | — |
+| Sprachmodell | Endpunkt, Modell und Anfrageeinstellungen (aus LLM Endpoint Manager, wenn installiert; mit seinen Modellprofilen füllt das Profil eines Modells, was du hier offen lässt). | — |
+| Modell für Läufe mit Bild | Ein Modell, das Bilder liest, für Anfragen mit Foto, Skizze oder Bildprüfung. Gilt nur am oben gewählten Endpunkt. | Wie oben |
 
 ## Kommandozeile
 

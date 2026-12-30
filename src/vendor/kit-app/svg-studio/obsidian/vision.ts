@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.169.0, src/apps/svg-studio/obsidian/vision.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.172.0, src/apps/svg-studio/obsidian/vision.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Bilder an ein Vision-Modell (DrawPad-Brücke 5 und 8, Selbstprüfung): ein Foto oder eine Skizze geht mit dem Auftrag hinaus, Striche über dem gezeigten Bild gehen als Änderungswunsch, und „Prüfen und
 // verbessern“ schickt das gerasterte eigene Ergebnis. Immer mit der Fähigkeit „vision“; das Ergebnis ist wie jedes andere eine Runde, die man prüft und übernimmt.
 import type { App } from "obsidian";
@@ -26,12 +26,12 @@ export interface PictureDeps {
   sketch?: typeof sketchForModel;
 }
 
-/** Das SVG als PNG mit `SIDE` an der längeren Seite, `null` wenn es sich nicht zeichnen lässt. */
+/** Das SVG als PNG mit `SIDE` an der längeren Seite, `null` wenn es sich nicht zeichnen lässt. Der Grund ist weiß: Modelle sehen Transparenz uneinheitlich. */
 async function toPng(svg: string, raster: typeof rasterizeSvg): Promise<{ bytes: Uint8Array; width: number; height: number } | null> {
   const root = scanElements(svg).elements.find((e) => e.key === "#wurzel");
   const box = (root === undefined ? "" : attr(root, "viewBox") ?? "").trim().split(/[\s,]+/).map(Number);
   const tall = box.length === 4 && (box[3] ?? 0) > (box[2] ?? 0);
-  const r = await raster(svg, tall ? { height: SIDE } : { width: SIDE });
+  const r = await raster(svg, { ...(tall ? { height: SIDE } : { width: SIDE }), background: "#ffffff" });
   return r.ok ? { bytes: r.bytes, width: r.width, height: r.height } : null;
 }
 

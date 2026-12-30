@@ -12,7 +12,9 @@ import { readFileSync, statSync } from "node:fs";
 // Schlüsselbund, llm-answer, unknown-overrides); main.js 558 → 567 KB, keine neue Dependency.
 // 2026-12-24 von 600 auf 760 angehoben (gewollt, Welle 50): obsidian-kit 411c35d35 und code-kit 0.133.0 mit Skizze und Foto an das Modell (sketch-*, prompt-images),
 // Auftrags-Verlauf (chat-archive, prompt-history), Mermaid-Entwurf und Vision-Prüfung; main.js 567 → 713 KB, keine neue Dependency.
-const LIMIT_KB = 760;
+// 2026-12-30 von 760 auf 900 angehoben (gewollt, Welle 50): obsidian-kit 0.172.0 und code-kit 0.152.0 (Schutz der Einstellungsdatei, Schlüssel je Server, Modellprofile und
+// Modell je Funktion, Fremdtext bleibt Text, gesichertes Schreiben in offene Notizen); main.js 713 → 848 KB, keine neue Dependency.
+const LIMIT_KB = 900;
 const sizeKb = statSync("main.js").size / 1024;
 
 if (sizeKb > LIMIT_KB) {

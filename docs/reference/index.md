@@ -18,6 +18,8 @@ summary: "Reference of the menu entries, commands and features of SVG Studio."
 | **SVG Studio: Open request history** | Lists earlier requests; says so when the history is off. |
 | **SVG Studio: Save SVG as PNG** / **JPG** / **PDF** | Saves the open file, the block at the cursor or the embed beside the note. |
 
+If the settings file (`data.json`) cannot be read, only the command **SVG Studio: Check settings file** is there; see [Troubleshooting](../README.md#troubleshooting).
+
 The file menu of an `.svg` file also offers **Edit SVG**. The block and the `![[name.svg]]` embed show an edit button.
 
 ## The `svg-studio` code block
@@ -43,7 +45,8 @@ Every element under the root should carry an `id`; changes and the number fields
 | Style requirements | free text, added to create and change requests | empty |
 | Background in new images | None · White | None |
 | Request history | number of entries (0 = off) and folder | off |
-| Language model | endpoint, model and request settings (shown from the endpoint source; with LLM Endpoint Manager installed, the endpoints come from there) | — |
+| Language model | endpoint, model and request settings (shown from the endpoint source; with LLM Endpoint Manager installed, the endpoints come from there, and a model profile of the manager fills what you leave open) | — |
+| Model for runs with an image | a model that reads images, used at the chosen endpoint for requests with a picture | Same as above |
 
 ## Fields you can edit by hand
 

@@ -603,7 +603,7 @@ const endpunktStub = (): FakeEndpunkt => ({ id: "smoke-stub", label: "Stub", url
 
 async function bereiteVor(c: Cdp): Promise<Vorbereitet> {
   await requireVisible(c);
-  const klar = await bereiteInstanzVor(c, { pluginIds: [PLUGIN_ID], nurVault: REPO_NAME, sprache: "en", erwarteteVersion: "1.15" });
+  const klar = await bereiteInstanzVor(c, { pluginIds: [PLUGIN_ID], nurVault: REPO_NAME, sprache: "en", erwarteteVersion: "1.16" });
   const neu = await ladePluginNeu(c, PLUGIN_ID, { repoMainJs: join(REPO_ROOT, "main.js"), sprache: "en", melde: (m) => console.log(`  ! ${m}`) });
   if (!neu.geladen) throw new Error(`Plugin nicht aktiv — ${neu.hinweis}`);
   if (!neu.aktuell) throw new Error(neu.hinweis);
@@ -2892,7 +2892,7 @@ async function main(): Promise<void> {
     await raeume();
     await stelleFixturenHer();
     await lauf("plugin-geladen", async () => {
-      record("plugin-geladen", true, `${v.hinweis} · ${v.neu} · Obsidian ${v.version ?? "?"}${v.versionPasst === false ? " (NICHT 1.15)" : ""}`);
+      record("plugin-geladen", true, `${v.hinweis} · ${v.neu} · Obsidian ${v.version ?? "?"}${v.versionPasst === false ? " (NICHT 1.16)" : ""}`);
     });
 
     await punktBlock();

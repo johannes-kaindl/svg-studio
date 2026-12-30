@@ -4,13 +4,45 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Added
+
+- New setting **Model for runs with an image** (under **Language model**): a request with a photo, a sketch or a picture check can use a model that reads images, while the panel keeps its text model. The default is **Same as above**.
+- With model profiles in LLM Endpoint Manager (a manager version that offers them), the sampling values, thinking level, context window and answer length of the profile are sent with your requests; your own request settings take precedence. The request section names the profile a value comes from, and a thinking level you pick for such a model is remembered for that model.
+- The panel names the model that answered each round, and the request history shows it next to the date.
+
 ### Changed
 
-- Changing an SVG whose elements have no `id` now adds the missing names first, as its own step, instead of refusing. The file changes only when you apply the result.
+- Changing an SVG whose elements have no `id` now adds the missing names first, as its own step, instead of refusing. The file changes only when you apply the result. Names that the SVG already mentions, for example in a style block or a reference, are not reused.
+- An API key in the plugin's own endpoint list belongs to the server it was entered for. If you change the address to another server, the row says so and offers **Use it here too**. Endpoints that are set up already keep working. A row whose key is not stored on this device says so.
+- If the settings file (`data.json`) is there but cannot be read, SVG Studio no longer starts with default settings. A notice offers **Start over with default settings** (the damaged file is kept under another name), and the command **Check settings file** shows the notice again. As soon as a readable file arrives, the plugin starts by itself.
+- While LLM Endpoint Manager waits for a readable settings file, SVG Studio no longer falls back to its own list of endpoints; nothing is sent until the manager has started.
+- Text that goes into a note from a model, or from a file you turn into a code block, stays plain text there, so that other plugins do not run it as a query. In rare places an invisible character (U+2060) is added; pictures, files and exports are drawn and written without it.
+- In a German interface, messages about a request that was not sent or was stopped (key over plain http, redirect, certificate, timeout, server off) are German sentences, and the hint for opening the settings says „Externe Erweiterungen“, as Obsidian does.
 
 ### Fixed
 
 - The text of a running answer in the sidebar can be selected and copied.
+- On a Mac, Cmd+Enter in the instruction field did nothing; it sends the request now.
+- **Apply**, and turning an embed into a code block or back, report success only when the change is saved in the note. If the note cannot be saved, a message names it. They wait while Obsidian is still loading or saving the note.
+- A note that is being edited in a Canvas card, in the page preview or in a second window is no longer overwritten by the older text of that view.
+- Writing next to a numbered list no longer changes the numbers of your own lines.
+- In an embedded section (`![[Note#Section]]`), and in a note with two identical blocks, the block you see is the one that changes; if that cannot be proven, nothing is written.
+- A note or file that is not saved as UTF-8 is not changed any more (its umlauts were lost); the panel points it out before anything is sent.
+- After you changed the endpoint, a run with a picture still went to the old one until the next start.
+- The picture of a drawing that goes to the model has a white background; some models read transparency as black.
+- A server that accepts the connection but never answers no longer holds up the first request for minutes.
+- An endpoint address that cannot be read is named as such, instead of saying that the key is not sent unencrypted.
+- A long text cut in the middle of an emoji no longer makes a request fail with HTTP 400.
+- A request history entry without an instruction is named after its target.
+- When the panel refuses to write, the reason stands next to the buttons.
+- On a phone, the buttons of the sketch window no longer sit under the clock and the battery.
+- The rows in **Versions** are centred. On Windows, restoring a saved version can no longer write to a hidden file through its short name.
+- Rare losses of settings were fixed, mainly with settings synced from another device or a failed save: a change that could not be saved is now reported.
+
+### Security
+
+- More secrets are masked before a request goes to the model or into the request history: further `curl` logins, password fields and JSON passwords, and credentials in front of a host name.
+- A request with a key goes only to `http` and `https` addresses, and error messages no longer repeat an address with a user name or password, or a header value.
 
 ## [0.12.0] — 2026-12-25
 

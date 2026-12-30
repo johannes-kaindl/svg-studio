@@ -1,9 +1,10 @@
-// vendored from obsidian-kit@0.169.0, src/apps/svg-studio/obsidian/entry.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.172.0, src/apps/svg-studio/obsidian/entry.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Einstiege (Spec § 7.1): welche Stelle meint der Nutzer, wenn er „SVG bearbeiten“ wählt? Die aktive `.svg`-Datei; sonst im Quellmodus der Block am
 // Cursor oder die `![[….svg]]`-Einbettung am Cursor. Im Lesemodus gibt es keinen Cursor (und `view.editor` zeigt dort nicht den angezeigten Puffer):
 // dort ist die Antwort `null`, der Weg läuft über den Knopf am Block bzw. an der Einbettung.
 import { TFile, type App, type Plugin } from "obsidian";
 import type { Target } from "../../../kit/panel-session";
+import type { BlockTarget } from "../../../kit-obsidian/panel-accept";
 import { findFenceAt } from "../../../kit/fences";
 import { resolveLinkTarget } from "../../../kit-obsidian/resolve-link";
 import { t } from "../strings";
@@ -32,7 +33,8 @@ export function targetFromContext(app: App): Target | null {
   const cursor = editor.getCursor();
   const fence = findFenceAt(editor.getValue(), cursor.line);
   if (fence !== null && fence.lang === BLOCK_LANG) {
-    return { kind: "block", path: note.path, lineStart: fence.openLine, lineEnd: fence.closeLine, label: `${note.basename}:${String(fence.openLine + 1)}`, body: fence.body };
+    const block: BlockTarget = { kind: "block", path: note.path, lineStart: fence.openLine, lineEnd: fence.closeLine, label: `${note.basename}:${String(fence.openLine + 1)}`, body: fence.body, seen: editor.getValue() };
+    return block;
   }
   const line = editor.getLine(cursor.line);
   for (const m of line.matchAll(EMBED)) {

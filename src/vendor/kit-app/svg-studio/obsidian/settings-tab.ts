@@ -1,9 +1,10 @@
-// vendored from obsidian-kit@0.169.0, src/apps/svg-studio/obsidian/settings-tab.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.172.0, src/apps/svg-studio/obsidian/settings-tab.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Einstellungen, deklarativ: `getSettingDefinitions()` ist die einzige Definition, der Host zeichnet daraus (Floor 1.15.1, kein `display()`). Die Seite kommt aus der Kit-Übersicht (`settings-overview`): Hilfe-Zeile zuerst
 // (UI-STANDARD § 8), dann die festen Bereiche Ablage (Übernehmen als), Darstellung (Statusleiste, automatisch anzeigen) und Verbindung (Sprachmodell der Kit-Verbindung: Endpunkte, Modell, Anfrage-Einstellungen; ein
 // `render`-Notausgang der deklarativen Liste). Drei Zeilen und ein Hatch liegen unter der Schwelle: eine Seite mit Abschnitten, keine Unterseiten.
 import { PluginSettingTab, type App, type Plugin, type Setting, type SettingDefinitionItem } from "obsidian";
-import { DEFAULT_SETTINGS, loadSettings, type SvgStudioSettings } from "../core/settings";
+import { functionChoiceStore, functionModelSettingDefinition } from "../../../kit-obsidian/function-models-setting";
+import { DEFAULT_SETTINGS, FUNCTION_IMAGE, loadSettings, type SvgStudioSettings } from "../core/settings";
 import { getLang, t } from "../strings";
 import { promptHistorySettingDefinitions } from "../../../kit-obsidian/prompt-history";
 import { DEFAULT_HISTORY_FOLDER } from "./history";
@@ -15,6 +16,8 @@ import { installSettingsOverviewRefresh, settingsOverviewDefinitions, type Setti
 export interface SettingsHost {
   settings: SvgStudioSettings;
   llm: LlmConnection;
+  /** Die Verbindung für Läufe mit Bild; ihre Modelle zeigt die Zeile „Modell für Läufe mit Bild“. */
+  imageLlm(): LlmConnection;
   /** Der Halter des Fensters: der Schalter „Statusleiste“ legt seinen Eintrag an oder hängt ihn ab. */
   host: { setStatusBarVisible(on: boolean): void };
   saveSettings(): Promise<void>;
@@ -77,7 +80,18 @@ export class SvgStudioSettingTab extends PluginSettingTab {
       {
         kind: "connection",
         // Die Texte des Abschnitts kommen aus dem Kit (EN/DE nach `lang`), kein eigenes Bündel.
-        items: [{ name: t("settings.model"), desc: "", render: (setting: Setting) => { this.host.llm.renderSettings(settingBodyHost(setting), { lang: getLang() }); } }] satisfies SettingDefinitionItem<keyof SvgStudioSettings>[],
+        items: [
+          { name: t("settings.model"), desc: "", render: (setting: Setting) => { this.host.llm.renderSettings(settingBodyHost(setting), { lang: getLang() }); } },
+          functionModelSettingDefinition({
+            llm: () => this.host.imageLlm(),
+            id: FUNCTION_IMAGE,
+            choices: functionChoiceStore(() => this.host.settings.llm, () => this.host.saveSettings()),
+            name: t("settings.imageModel"),
+            desc: t("settings.imageModel.desc"),
+            emptyLabel: t("settings.imageModel.empty"),
+            lang: getLang(),
+          }),
+        ] satisfies SettingDefinitionItem<keyof SvgStudioSettings>[],
       },
     ];
   }

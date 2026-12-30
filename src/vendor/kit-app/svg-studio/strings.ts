@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.169.0, src/apps/svg-studio/strings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.172.0, src/apps/svg-studio/strings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Oberflächentexte, englisch und deutsch (UI-STANDARD § i18n). Die Engine kommt aus code-kit `i18n`; die Sprache setzt `mountSvgStudio` einmal im `onload`.
 // Befehlsnamen: Verb plus Gegenstand, ohne Plugin-Namen (Obsidian stellt „SVG Studio:“ voran, UI-STANDARD).
 import { HELP_SETTING_TEXTS_DE, HELP_SETTING_TEXTS_EN } from "../../kit-obsidian/help-setting";
@@ -43,6 +43,7 @@ const EN: Record<string, string> = {
   "convert.createFailed": "The file could not be created: {0}",
   "convert.fileOnly": "Saved as {0}, but the code block changed in the meantime and was left as it is.",
   "convert.fileOnlyNotOpen": "Saved as {0}, but the code block was left as it is: {1} is no longer open for editing in that tab.",
+  "convert.fileOnlyError": "The file is saved as {0}, the code block may still be there. {1}",
   "convert.created": "Saved: {0}",
   "menu.edit": "Edit SVG",
   "cmd.exportPng": "Save SVG as PNG",
@@ -111,6 +112,7 @@ const EN: Record<string, string> = {
   "run.failed": "The answer could not be used: {0}",
   "run.inputTooBig": "The request is too big for this model: about {0} tokens, but the model has {1}. Nothing was asked. Use a model with a larger context, or load it with more.",
   "run.unnamed": "{0} element(s) have no name (id). Changing needs a name on every element.",
+  "run.named": "Added {0} missing name(s) (id) first.",
   "run.targetGone": "The target is gone or cannot be read any more; nothing was asked.",
   "run.noRound": "The answer could not be added as a round: {0}",
   "run.error": "Error: {0}",
@@ -308,6 +310,9 @@ const EN: Record<string, string> = {
   "tag.marker": "Marker",
   "tag.filter": "Filter",
   "settings.model": "Language model",
+  "settings.imageModel": "Model for runs with an image",
+  "settings.imageModel.desc": "Used when an image or a sketch goes to the model. It runs at the endpoint chosen above and applies only there: if another endpoint answers, the model from above is used. Choose again after you change the address of a row in the local list.",
+  "settings.imageModel.empty": "Same as above",
   "help.docs": "https://github.com/johannes-kaindl/svg-studio/blob/main/docs/README.md",
 };
 
@@ -339,6 +344,7 @@ const DE: Record<string, string> = {
   "convert.createFailed": "Die Datei ließ sich nicht anlegen: {0}",
   "convert.fileOnly": "Als {0} gespeichert, aber der Codeblock hat sich inzwischen geändert und blieb stehen.",
   "convert.fileOnlyNotOpen": "Als {0} gespeichert, aber der Codeblock blieb stehen: {1} ist in diesem Tab nicht mehr zum Bearbeiten offen.",
+  "convert.fileOnlyError": "Die Datei ist als {0} gespeichert, der Codeblock steht vielleicht noch da. {1}",
   "convert.created": "Gespeichert: {0}",
   "menu.edit": "SVG bearbeiten",
   "cmd.exportPng": "SVG als PNG speichern",
@@ -392,7 +398,7 @@ const DE: Record<string, string> = {
   "panel.placeholder.refine": "Was soll sich ändern? Zum Beispiel „Mach die Tür 10 cm breiter.“",
   "panel.accept": "Übernehmen",
   "panel.noEndpointDetail": "Grund: {0}",
-  "panel.settingsFallback": "Öffne Einstellungen → Community-Plugins → SVG Studio.",
+  "panel.settingsFallback": "Öffne Einstellungen → Externe Erweiterungen → SVG Studio.",
   "panel.roundNew": "neu",
   "panel.roundWhole": "ganzes Bild",
   "panel.roundRepair": "Reparatur",
@@ -407,6 +413,7 @@ const DE: Record<string, string> = {
   "run.failed": "Die Antwort war nicht brauchbar: {0}",
   "run.inputTooBig": "Die Anfrage ist zu groß für dieses Modell: rund {0} Token, das Modell hat {1}. Es wurde nichts gefragt. Nimm ein Modell mit größerem Kontext oder lade es mit mehr.",
   "run.unnamed": "{0} Element(e) ohne Namen (id). Ändern braucht an jedem Element einen Namen.",
+  "run.named": "Zuerst {0} fehlende Namen (id) ergänzt.",
   "run.targetGone": "Das Ziel ist weg oder nicht mehr lesbar; es wurde nichts gefragt.",
   "run.noRound": "Die Antwort ließ sich nicht als Runde hinzufügen: {0}",
   "run.error": "Fehler: {0}",
@@ -604,6 +611,9 @@ const DE: Record<string, string> = {
   "tag.marker": "Marker",
   "tag.filter": "Filter",
   "settings.model": "Sprachmodell",
+  "settings.imageModel": "Modell für Läufe mit Bild",
+  "settings.imageModel.desc": "Gilt, wenn ein Bild oder eine Skizze an das Modell geht. Es läuft am oben gewählten Endpunkt und gilt nur dort: Antwortet ein anderer, gilt das Modell von oben. Änderst du die Adresse einer Zeile der lokalen Liste, wähle neu.",
+  "settings.imageModel.empty": "Wie oben",
   "help.docs": "https://github.com/johannes-kaindl/svg-studio/blob/main/docs/README.md",
 };
 
