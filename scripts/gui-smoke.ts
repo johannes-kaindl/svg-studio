@@ -2893,7 +2893,8 @@ async function punktBildModell(): Promise<void> {
   const gespeichert = (): Promise<string> => cdp.evaluate<string>(`return JSON.stringify(${P}.settings.llm.functions ?? null);`);
   try {
     await raeume();
-    await cdp.evaluate(`delete ${P}.settings.llm.functions; await ${P}.saveSettings(); return true;`);
+    // Die Wahl der Verbindung stammt sonst von einem früheren Prüfpunkt (im vollen Lauf stand „zwei-b“ aus modellzeile-gruppen-je-endpunkt).
+    await cdp.evaluate(`delete ${P}.settings.llm.functions; ${P}.settings.llm.choice = {}; await ${P}.saveSettings(); return true;`);
     const r = await installFakeManager(cdp, { pluginId: MANAGER_ID, invalidiere: [PLUGIN_ID], endpunkte: endpunkte() });
     if (!r.installiert) throw new Error(`Fake-Manager nicht eingebaut: ${r.grund ?? "?"}`);
     await lauf("bild-modell-ohne-wahl", async () => {
