@@ -2654,24 +2654,24 @@ async function punktWelle50(): Promise<void> {
       `Dialog ${q(d?.title ?? null)} · Datei da ${da} · Meldungen ${q(m)}`);
   });
 
-  // Kern des Fixes aus Kit 0.169.0 (ea26a2d31): Gelöscht wird erst, wenn der Block aus der Notiz auf der Platte zurückgelesen ist. Hier sichert die Ansicht nicht, der Block steht also nur im Editor.
+  // Kern des Fixes aus Kit 0.169.0 (ea26a2d31): Gelöscht wird nie, solange der Block nicht in der Notiz auf der Platte steht. Hier sichert die Ansicht nicht, der Block steht also nur im Editor.
+  // Seit Kit 0.172.0 meldet schon das Schreiben „nicht gesichert“: dann gibt es keine Rückfrage zum Löschen mehr.
   await lauf("einbettung-zu-block-bleibt-ohne-block-auf-platte", async () => {
     const notiz = `${SMOKE_PRAEFIX}zublock3.md`;
     const aufPlatte = (): Promise<string> => cdp.evaluate<string>(`return await app.vault.adapter.read(${q(notiz)});`);
     const ansicht = `app.workspace.getLeavesOfType("markdown").find((x) => x.view.file && x.view.file.path === ${q(notiz)})`;
     await wandel(notiz, false, `const v = ${ansicht}.view; window.__svgSmokeSichern = v.requestSave; v.save = async () => undefined; v.requestSave = () => undefined; return true;`);
     try {
-      const d = await warteDialog(6000);
+      // Zuerst die Meldung abholen: eine Notice verschwindet nach wenigen Sekunden.
+      const gemeldet = await pollUntil<string[]>(cdp, `const m = Array.from(document.querySelectorAll(".notice")).map((n) => (n.textContent || "").trim()); return m.some((x) => x.includes("was not saved")) ? m : null;`, 8000, 200);
+      const d = await warteDialog(2500);
       const imEditor = ((await notizText(notiz)) ?? "").includes("```svg-studio");
-      const platteVorher = (await aufPlatte()).includes("```svg-studio");
-      if (d === null || !imEditor || platteVorher) throw new Vorbedingung(`Aufbau trägt nicht: Dialog ${q(d?.title ?? null)}, Block im Editor ${imEditor}, Block auf der Platte ${platteVorher}`);
-      await dialogKlick(/delete file/i);
-      await sleep(1000);
-      const da = await gibtDatei(svgDatei);
-      const m = await meldungen();
       const platte = await aufPlatte();
-      record("einbettung-zu-block-bleibt-ohne-block-auf-platte", da && !platte.includes("```svg-studio") && platte.includes(`![[${svgDatei}]]`) && m.some((x) => x.includes(`The file ${svgDatei} stays`)),
-        `Block nur im Editor ${imEditor}, nicht auf der Platte ${!platteVorher} · nach „Delete file“ Datei da ${da} · Meldungen ${q(m)}`);
+      if (!imEditor || platte.includes("```svg-studio")) throw new Vorbedingung(`Aufbau trägt nicht: Block im Editor ${imEditor}, Block auf der Platte ${platte.includes("```svg-studio")}`);
+      const da = await gibtDatei(svgDatei);
+      const m = gemeldet ?? (await meldungen());
+      record("einbettung-zu-block-bleibt-ohne-block-auf-platte", d === null && da && platte.includes(`![[${svgDatei}]]`) && gemeldet !== null,
+        `Block nur im Editor ${imEditor}, nicht auf der Platte · Rückfrage zum Löschen ${q(d?.title ?? null)} · Datei da ${da} · Meldungen ${q(m)}`);
     } finally {
       await cdp.evaluate(`const l = ${ansicht}; if (l) { delete l.view.save; if (window.__svgSmokeSichern) l.view.requestSave = window.__svgSmokeSichern; } delete window.__svgSmokeSichern; return true;`);
     }
