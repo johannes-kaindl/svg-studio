@@ -4,6 +4,8 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [0.14.1] — 2026-12-30
+
 ### Changed
 
 - Documentation only, the plugin itself is unchanged: both READMEs start with a short clip that shows creating and changing a drawing, and the pictures of the panel show the current version.
