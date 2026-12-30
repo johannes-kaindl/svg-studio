@@ -4,6 +4,8 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [0.13.0] — 2026-12-30
+
 ### Added
 
 - New setting **Model for runs with an image** (under **Language model**): a request with a photo, a sketch or a picture check can use a model that reads images, while the panel keeps its text model. The default is **Same as above**.
